@@ -56,6 +56,7 @@ const CRON_SCHEDULE = process.env.CRON_SCHEDULE || '0 18 * * 1-6';
 const AUTO_CHECKOUT_CRON = process.env.AUTO_CHECKOUT_CRON || '30 17 * * 1-6';
 const TIME_ZONE = process.env.TIME_ZONE || 'Asia/Colombo';
 const TEST_NOW = process.argv.includes('--test-now');
+const RUN_ONCE = process.argv.includes('--run-once');
 const testToArg = process.argv.find(a => a.startsWith('--test-to='));
 const TEST_TO_PHONE = testToArg ? testToArg.split('=')[1].replace(/\D+/g, '') : '';
 const testDateArg = process.argv.find(a => a.startsWith('--test-date='));
@@ -323,18 +324,19 @@ async function startBot() {
         }, { timezone: TIME_ZONE });
       }
 
-      if ((TEST_NOW || TEST_TO_PHONE) && !testSent) {
+      if ((TEST_NOW || RUN_ONCE || TEST_TO_PHONE) && !testSent) {
         testSent = true;
-        console.log(`🧪 Test send triggered${TEST_TO_PHONE ? ` to ${TEST_TO_PHONE}` : ''}${TEST_DATE ? ` for ${TEST_DATE}` : ''}...`);
+        const shouldExit = RUN_ONCE || Boolean(TEST_TO_PHONE);
+        console.log(`${RUN_ONCE ? '🚀 Run-once' : '🧪 Test'} send triggered${TEST_TO_PHONE ? ` to ${TEST_TO_PHONE}` : ''}${TEST_DATE ? ` for ${TEST_DATE}` : ''}...`);
         try {
           await sendDailyWorkReportPdfs(sock, TEST_TO_PHONE, TEST_DATE);
-          if (TEST_TO_PHONE) {
+          if (shouldExit) {
             console.log('⏳ Keeping connection open 30s for delivery/retry receipts...');
             setTimeout(() => process.exit(0), 30000);
           }
         } catch (err) {
-          console.error('❌ Test send failed:', err);
-          if (TEST_TO_PHONE) process.exit(1);
+          console.error('❌ Send failed:', err);
+          if (shouldExit) process.exit(1);
         }
       }
     }

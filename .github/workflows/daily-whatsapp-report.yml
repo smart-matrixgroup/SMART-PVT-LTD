@@ -1,0 +1,63 @@
+name: Daily WhatsApp Attendance & Work Report
+
+on:
+  schedule:
+    # 6:00 PM Asia/Colombo (UTC+5:30) = 12:30 UTC, Mon-Sat
+    - cron: '30 12 * * 1-6'
+  workflow_dispatch:
+
+jobs:
+  send-daily-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          npm install --no-audit --no-fund
+          cd whatsapp-bot && npm install --no-audit --no-fund
+
+      - name: Restore WhatsApp session cache
+        id: wa-cache
+        uses: actions/cache@v4
+        with:
+          path: whatsapp-bot/whatsapp_session
+          key: wa-session-${{ github.run_id }}
+          restore-keys: |
+            wa-session-
+
+      - name: Seed WhatsApp session from secret on first run
+        env:
+          WA_SESSION_B64: ${{ secrets.WA_SESSION_B64 }}
+        run: |
+          mkdir -p whatsapp-bot/whatsapp_session
+          if [ ! -f whatsapp-bot/whatsapp_session/creds.json ]; then
+            if [ -z "$WA_SESSION_B64" ]; then
+              echo "❌ WA_SESSION_B64 secret is missing!"
+              exit 1
+            fi
+            echo "$WA_SESSION_B64" | base64 -d | tar -xzf - -C whatsapp-bot/whatsapp_session
+          fi
+
+      - name: Run Auto-Checkout (5:30 PM) & Send Daily Report PDF
+        env:
+          SIR_PHONE: ${{ secrets.SIR_PHONE }}
+          CC_PHONE: ${{ secrets.CC_PHONE }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          TIME_ZONE: Asia/Colombo
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: node whatsapp-bot/index.js --run-once
