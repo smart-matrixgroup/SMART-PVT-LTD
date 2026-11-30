@@ -6,6 +6,20 @@ import { useAuth } from '../../context/AuthContext';
 import ERPSidebar from './ERPSidebar';
 import ERPTopbar from './ERPTopbar';
 import { accentForPath } from '../config/moduleAccents';
+import {
+  LayoutDashboard, Bell, Users, FolderKanban,
+  UserCheck, BarChart3, Settings, MessageCircle,
+  Receipt, FileText, Menu
+} from 'lucide-react';
+
+// Mobile bottom nav items (5 max for thumb reach)
+const MOBILE_NAV = [
+  { path: '/erp',           label: 'Home',      icon: LayoutDashboard, exact: true },
+  { path: '/erp/leads',     label: 'Leads',     icon: Bell,            badge: 'leads' },
+  { path: '/erp/projects',  label: 'Projects',  icon: FolderKanban },
+  { path: '/erp/staff',     label: 'Staff',     icon: UserCheck },
+  { path: '/erp/analytics', label: 'Reports',   icon: BarChart3 },
+];
 
 // Page title map
 const PAGE_META = {
@@ -274,7 +288,8 @@ export default function ERPLayout() {
         <main ref={contentRef} style={{
           flex: 1,
           overflowY: 'auto',
-          padding: 24,
+          padding: isMobile ? '16px 12px' : 24,
+          paddingBottom: isMobile ? 76 : 24, // space for bottom nav
           scrollbarWidth: 'thin',
           scrollbarColor: 'rgba(32,52,93,0.8) transparent',
         }}>
@@ -283,6 +298,139 @@ export default function ERPLayout() {
           </div>
         </main>
       </div>
+
+      {/* ── Mobile Bottom Navigation Bar ── */}
+      {isMobile && (
+        <nav style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 60,
+          display: 'flex',
+          alignItems: 'stretch',
+          height: 62,
+          background: 'rgba(4,13,31,0.97)',
+          backdropFilter: 'blur(20px)',
+          borderTop: '1px solid rgba(32,52,93,0.6)',
+          boxShadow: '0 -4px 24px rgba(0,0,0,0.5)',
+        }}>
+          {MOBILE_NAV.map(({ path, label, icon: Icon, exact, badge }) => {
+            const isActive = exact
+              ? location.pathname === path
+              : location.pathname.startsWith(path) && path !== '/erp'
+                ? true
+                : path === '/erp' && location.pathname === '/erp';
+            const count = badge === 'leads' ? leadCount : badge === 'messages' ? msgCount : 0;
+            const accent = accentForPath(path);
+            return (
+              <button
+                key={path}
+                onClick={() => navigate(path)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '6px 2px',
+                  position: 'relative',
+                  color: isActive ? '#fff' : '#91A0BC',
+                  transition: 'color 0.15s',
+                }}
+              >
+                {/* Active indicator bar at top */}
+                {isActive && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: '20%',
+                    right: '20%',
+                    height: 2,
+                    borderRadius: '0 0 2px 2px',
+                    background: `linear-gradient(90deg, ${accent.from}, ${accent.to})`,
+                    boxShadow: `0 0 8px ${accent.to}99`,
+                  }} />
+                )}
+                {/* Icon with glow when active */}
+                <div style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  background: isActive
+                    ? `linear-gradient(135deg, ${accent.from}33, ${accent.to}22)`
+                    : 'transparent',
+                  transition: 'background 0.2s',
+                }}>
+                  <Icon size={18} style={{
+                    color: isActive ? accent.to : '#91A0BC',
+                    filter: isActive ? `drop-shadow(0 0 6px ${accent.to}99)` : 'none',
+                    transition: 'all 0.15s',
+                  }} />
+                  {count > 0 && (
+                    <span style={{
+                      position: 'absolute',
+                      top: -2,
+                      right: -2,
+                      width: 14,
+                      height: 14,
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg, #F05A67, #FF8C69)',
+                      color: '#fff',
+                      fontSize: 8,
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '1.5px solid #040D1F',
+                    }}>{count > 9 ? '9+' : count}</span>
+                  )}
+                </div>
+                <span style={{
+                  fontSize: 9,
+                  fontWeight: isActive ? 700 : 500,
+                  letterSpacing: '0.3px',
+                  lineHeight: 1,
+                }}>{label}</span>
+              </button>
+            );
+          })}
+          {/* "More" button → opens sidebar drawer */}
+          <button
+            onClick={toggleSidebar}
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '6px 2px',
+              color: mobileOpen ? '#fff' : '#91A0BC',
+            }}
+          >
+            <div style={{
+              width: 32, height: 32, borderRadius: 10, display: 'flex',
+              alignItems: 'center', justifyContent: 'center',
+              background: mobileOpen ? 'rgba(0,102,255,0.2)' : 'transparent',
+            }}>
+              <Menu size={18} style={{ color: mobileOpen ? '#00D9FF' : '#91A0BC' }} />
+            </div>
+            <span style={{ fontSize: 9, fontWeight: mobileOpen ? 700 : 500, letterSpacing: '0.3px', lineHeight: 1 }}>More</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
