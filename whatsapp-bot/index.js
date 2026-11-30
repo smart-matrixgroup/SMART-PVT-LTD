@@ -32,7 +32,7 @@ dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
 // ── Health-check web server (keeps Render Free Web Service alive) ─
 import http from 'http';
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.BOT_PORT || process.env.PORT || 3099;
 const healthServer = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('SMART WhatsApp Bot is running 24/7 (Target: ' + SIR_PHONE + ')');
