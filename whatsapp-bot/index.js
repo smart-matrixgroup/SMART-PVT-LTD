@@ -10,11 +10,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import qrcode from 'qrcode-terminal';
+import QRCodeImg from 'qrcode';
 import cron from 'node-cron';
 import pino from 'pino';
 import makeWASocket, {
+  Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
@@ -33,7 +36,14 @@ dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 // ── Health-check web server (keeps Render Free Web Service alive) ─
 import http from 'http';
 const PORT = process.env.BOT_PORT || process.env.PORT || 3099;
+let latestQrDataUrl = '';
+let botConnected = false;
 const healthServer = http.createServer((req, res) => {
+  if (!botConnected && latestQrDataUrl) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html><head><meta http-equiv="refresh" content="5"><title>WhatsApp QR</title></head><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b141a;color:#fff;font-family:sans-serif"><div style="background:#fff;padding:16px;border-radius:16px"><img src="${latestQrDataUrl}" width="220" height="220" style="display:block"/></div><p style="margin-top:14px;font-size:14px">WhatsApp → Linked Devices → Link a Device</p></body></html>`);
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('SMART WhatsApp Bot is running 24/7 (Target: ' + SIR_PHONE + ')');
 });
@@ -267,7 +277,12 @@ let testSent = false;
 async function startBot() {
   const sessionDir = path.resolve(__dirname, 'whatsapp_session');
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-  const { version } = await fetchLatestBaileysVersion();
+  let version;
+  try {
+    ({ version } = await fetchLatestWaWebVersion());
+  } catch {
+    ({ version } = await fetchLatestBaileysVersion());
+  }
 
   const logger = pino({ level: 'silent' });
   const sock = makeWASocket({
@@ -277,7 +292,7 @@ async function startBot() {
       keys: makeCacheableSignalKeyStore(state.keys, logger),
     },
     logger,
-    browser: ['Windows', 'Chrome', '120.0.0'],
+    browser: Browsers.windows('Chrome'),
     syncFullHistory: false,
     markOnlineOnConnect: false,
     msgRetryCounterCache,
@@ -295,11 +310,16 @@ async function startBot() {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      botConnected = false;
       console.log('\n📱 உங்க 0766051023 WhatsApp-ல Linked Devices -> Link a Device போய் இந்த QR Code-அ scan பண்ணுங்க:\n');
       qrcode.generate(qr, { small: true });
+      QRCodeImg.toDataURL(qr, { width: 220, margin: 2 }).then(url => { latestQrDataUrl = url; }).catch(() => {});
+      QRCodeImg.toFile(path.resolve(__dirname, 'qr.png'), qr, { width: 220, margin: 2 }).catch(() => {});
     }
 
     if (connection === 'open') {
+      botConnected = true;
+      latestQrDataUrl = '';
       console.log(`✅ WhatsApp Bot Connected! (Target Sir: ${SIR_PHONE}, Schedule: "${CRON_SCHEDULE}" ${TIME_ZONE})`);
 
       if (!cronStarted) {

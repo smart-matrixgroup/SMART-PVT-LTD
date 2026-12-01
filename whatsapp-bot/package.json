@@ -9,7 +9,7 @@
     "test-now": "node index.js --test-now"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.16",
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
     "dotenv": "^16.4.7",
     "node-cron": "^3.0.3",
     "pino": "^9.6.0",
