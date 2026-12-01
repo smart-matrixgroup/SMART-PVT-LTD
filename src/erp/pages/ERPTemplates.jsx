@@ -11,7 +11,8 @@ import {
   ERPPanel, ERPPanelHeader, ERPBtn, ERPModal, ERPInput, ERPTextarea,
   ERPEmpty, C
 } from '../components/ERPui';
-import { Plus, Pencil, Trash2, FileText, ClipboardList, Tag } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Pencil, Trash2, FileText, ClipboardList, Tag, Info } from 'lucide-react';
 
 const uid = () => `c${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -27,6 +28,7 @@ const byName = (a, b) => String(a.serviceName || '').localeCompare(String(b.serv
 export default function ERPTemplates() {
   const { isDevSession } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
+  const navigate = useNavigate();
 
   const [tab,        setTab]        = useState('quotation'); // 'quotation' | 'requirement'
   const [qRows,      setQRows]      = useState([]);
@@ -45,6 +47,9 @@ export default function ERPTemplates() {
   const [delTarget,  setDelTarget]  = useState(null); // { type:'quotation'|'requirement', row }
   const [delBusy,    setDelBusy]    = useState(false);
   const seeded = useRef(false);
+  // One flag per collection — sharing a single flag meant whichever listener
+  // fired first silently cancelled the other collection's backfill.
+  const seededR = useRef(false);
 
   // ── Load (live listeners, or seed data in dev mode) ─────────────
   useEffect(() => {
@@ -58,11 +63,17 @@ export default function ERPTemplates() {
       setQRows(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort(byName));
       setLoading(false);
       setLoadError('');
-      // Auto-seed once, with deterministic ids so repeats never duplicate.
-      if (snap.empty && !seeded.current) {
+      // Backfill: push any seed whose deterministic id is missing. Seeding
+      // only "when the collection is empty" meant services added later
+      // (Digital Marketing) never reached a project that already had rows,
+      // while a full re-seed would wipe the admin's own template edits.
+      if (!seeded.current) {
         seeded.current = true;
+        const have = new Set(snap.docs.map(d => d.id));
         QUOTATION_TEMPLATE_SEEDS.forEach(s => {
-          setDoc(doc(db, 'quotationTemplates', seedId(s.serviceCode)),
+          const id = seedId(s.serviceCode);
+          if (have.has(id)) return;
+          setDoc(doc(db, 'quotationTemplates', id),
             { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed q-template', e));
         });
       }
@@ -70,10 +81,13 @@ export default function ERPTemplates() {
 
     const un2 = onSnapshot(collection(db, 'requirementTemplates'), snap => {
       setRRows(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort(byName));
-      if (snap.empty && !seeded.current) {
-        seeded.current = true;
+      if (!seededR.current) {
+        seededR.current = true;
+        const have = new Set(snap.docs.map(d => d.id));
         REQUIREMENT_TEMPLATE_SEEDS.forEach(s => {
-          setDoc(doc(db, 'requirementTemplates', seedId(s.serviceCode)),
+          const id = seedId(s.serviceCode);
+          if (have.has(id)) return;
+          setDoc(doc(db, 'requirementTemplates', id),
             { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed r-template', e));
         });
       }
@@ -234,6 +248,21 @@ export default function ERPTemplates() {
           </ERPBtn>
         </div>
       </div>
+
+      {tab === 'quotation' && (
+        <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', padding:'9px 12px', borderRadius:10,
+          background:'rgba(0,198,224,0.07)', border:'1px solid rgba(0,198,224,0.22)', fontSize:11, color:C.muted }}>
+          <Info size={12} style={{ color:C.cyan, flexShrink:0 }}/>
+          <span style={{ flex:1, minWidth:180 }}>
+            These are service templates (text &amp; prices). Your <b style={{ color:C.subtle }}>letterhead image</b> is applied automatically when you create a quotation and open <b style={{ color:C.subtle }}>Letterhead / Image</b>.
+          </span>
+          <button onClick={() => navigate('/erp/quotations')}
+            style={{ background:'rgba(0,102,255,0.14)', border:'1px solid rgba(0,102,255,0.45)', color:'#8CC2FF',
+              borderRadius:8, padding:'4px 10px', fontSize:10.5, fontWeight:700, cursor:'pointer' }}>
+            Open Quotations
+          </button>
+        </div>
+      )}
 
       {loadError && (
         <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(240,90,103,0.12)', border: '1px solid rgba(240,90,103,0.35)', fontSize: 12, color: C.red }}>

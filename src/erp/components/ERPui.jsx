@@ -3,6 +3,7 @@
 //  Dark 3D design system for all ERP pages
 // ─────────────────────────────────────────────────────────────────
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 // ── Colors ────────────────────────────────────────────────────────
 export const C = {
@@ -31,6 +32,8 @@ export const STATUS = {
   'quotation_sent':       { color: C.cyan,   bg: 'rgba(0,217,255,0.1)',   border: 'rgba(0,217,255,0.3)',  label: 'Quote Sent'         },
   'quotation_accepted':   { color: C.violet, bg: 'rgba(139,92,246,0.12)', border: 'rgba(139,92,246,0.3)', label: 'Quote Accepted'     },
   'advance_paid':         { color: C.green,  bg: 'rgba(24,199,122,0.12)', border: 'rgba(24,199,122,0.3)', label: 'Advance Paid'       },
+  'Assigned':             { color: C.violet, bg: 'rgba(139,92,246,0.12)', border: 'rgba(139,92,246,0.3)', label: 'Assigned'           },
+  'On Hold':              { color: C.amber,  bg: 'rgba(245,185,66,0.12)', border: 'rgba(245,185,66,0.3)', label: 'On Hold'            },
   'In Progress':          { color: C.blue,   bg: 'rgba(0,102,255,0.12)',  border: 'rgba(0,102,255,0.3)',  label: 'In Progress'        },
   'Completed':            { color: C.green,  bg: 'rgba(24,199,122,0.12)', border: 'rgba(24,199,122,0.3)', label: 'Completed'          },
   'Paid':                 { color: C.green,  bg: 'rgba(24,199,122,0.12)', border: 'rgba(24,199,122,0.3)', label: 'Paid'               },
@@ -69,7 +72,7 @@ export function ERPBadge({ status, label, size = 'sm' }) {
 // ── Panel ──────────────────────────────────────────────────────────
 export function ERPPanel({ children, style = {}, className = '' }) {
   return (
-    <div className={className} style={{
+    <div className={`erp-panel ${className}`} style={{
       background: C.surface,
       border: `1px solid ${C.border}`,
       borderRadius: 16,
@@ -141,9 +144,11 @@ export function ERPStatCard({ icon, value, label, change, changeUp, color = C.bl
         backdropFilter: 'blur(12px)',
         position: 'relative', overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
-        transform: hovered ? 'translateY(-4px)' : 'translateY(0)',
-        boxShadow: hovered ? '0 12px 35px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,102,255,0.2)' : '0 4px 15px rgba(0,0,0,0.2)',
-        transition: 'all 0.25s cubic-bezier(0.4,0,0.2,1)',
+        // Glow-only hover: the card must never shift when the cursor is inside it.
+        boxShadow: hovered
+          ? `0 14px 34px rgba(0,0,0,0.42), 0 0 0 1px ${color}44, 0 0 26px ${color}2e`
+          : '0 4px 15px rgba(0,0,0,0.2)',
+        transition: 'box-shadow 0.25s ease, border-color 0.25s ease',
       }}>
       {/* Top glow */}
       <div style={{
@@ -181,7 +186,7 @@ export function ERPStatCard({ icon, value, label, change, changeUp, color = C.bl
 }
 
 // ── Button ─────────────────────────────────────────────────────────
-export function ERPBtn({ children, onClick, variant = 'primary', size = 'md', disabled, style = {} }) {
+export function ERPBtn({ children, onClick, variant = 'primary', size = 'md', disabled, title, type, style = {} }) {
   const [hovered, setHovered] = React.useState(false);
   const variants = {
     primary: {
@@ -213,8 +218,11 @@ export function ERPBtn({ children, onClick, variant = 'primary', size = 'md', di
   };
   return (
     <button
+      className="erp-btn"
+      type={type}
       onClick={onClick}
       disabled={disabled}
+      title={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -239,6 +247,7 @@ export function ERPInput({ label, value, onChange, placeholder, type='text', req
         {label}{required && <span style={{ color:C.red, marginLeft:3 }}>*</span>}
       </label>}
       <input
+        className="erp-field"
         type={type} value={value} onChange={onChange} placeholder={placeholder}
         required={required}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -263,6 +272,7 @@ export function ERPTextarea({ label, value, onChange, placeholder, rows=3, requi
         {label}{required && <span style={{ color:C.red, marginLeft:3 }}>*</span>}
       </label>}
       <textarea
+        className="erp-field"
         value={value} onChange={onChange} placeholder={placeholder}
         rows={rows} required={required}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -287,6 +297,7 @@ export function ERPSelect({ label, value, onChange, options=[], placeholder, req
         {label}{required && <span style={{ color:C.red, marginLeft:3 }}>*</span>}
       </label>}
       <select
+        className="erp-field"
         value={value} onChange={onChange} required={required}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         style={{
@@ -308,8 +319,29 @@ export function ERPSelect({ label, value, onChange, options=[], placeholder, req
 }
 
 // ── Avatar ─────────────────────────────────────────────────────────
-export function ERPAvatar({ name='?', color='#0066FF', size=32 }) {
+export function ERPAvatar({ name='?', color='#0066FF', size=32, src=null }) {
+  const [imgError, setImgError] = React.useState(false);
   const initial = name?.[0]?.toUpperCase() || '?';
+
+  if (src && !imgError) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        onError={() => setImgError(true)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size * 0.28,
+          objectFit: 'cover',
+          border: `1.5px solid ${color}55`,
+          boxShadow: `0 3px 10px ${color}30`,
+          flexShrink: 0,
+          display: 'block',
+        }}
+      />
+    );
+  }
   return (
     <div style={{
       width: size, height: size, borderRadius: size * 0.28,
@@ -342,6 +374,7 @@ export function ERPTable({ headers=[], rows=[], onRowClick }) {
       <tbody>
         {rows.map((row, i) => (
           <tr key={i}
+            className="erp-table-row"
             onClick={() => onRowClick && onRowClick(row)}
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
@@ -365,11 +398,27 @@ export function ERPTable({ headers=[], rows=[], onRowClick }) {
 }
 
 // ── Empty state ────────────────────────────────────────────────────
-export function ERPEmpty({ icon='📭', title, sub, action }) {
+export function ERPEmpty({ icon='📭', title, sub, action, from='#0066FF', to='#00D9FF' }) {
   return (
     <div style={{ padding:'48px 24px', textAlign:'center' }}>
-      <div style={{ fontSize:36, marginBottom:12, display:'flex', alignItems:'center', justifyContent:'center' }}>
-        {renderERPIcon(icon, 36, C.muted)}
+      <div style={{ position:'relative', width:96, height:96, margin:'0 auto 16px', display:'flex', alignItems:'center', justifyContent:'center' }}>
+        {/* soft glow blob */}
+        <div style={{
+          position:'absolute', inset:0, borderRadius:'50%',
+          background:`radial-gradient(circle, ${to}55, transparent 70%)`, filter:'blur(18px)', opacity:0.55,
+        }} />
+        {/* pulsing rings */}
+        <span className="sp-ring" style={{ position:'absolute', width:70, height:70, borderRadius:'50%', border:`1.5px solid ${to}66` }} />
+        <span className="sp-ring" style={{ position:'absolute', width:70, height:70, borderRadius:'50%', border:`1.5px solid ${from}55`, animationDelay:'1.3s' }} />
+        {/* floating gradient disc */}
+        <div className="sp-float" style={{
+          position:'relative', width:64, height:64, borderRadius:'50%',
+          background:`linear-gradient(135deg, ${from}, ${to})`,
+          display:'flex', alignItems:'center', justifyContent:'center',
+          boxShadow:`0 10px 26px -6px ${to}aa`,
+        }}>
+          {renderERPIcon(icon, 30, '#fff')}
+        </div>
       </div>
       <div style={{ fontSize:14, fontWeight:700, color:C.text, marginBottom:6 }}>{title}</div>
       {sub && <div style={{ fontSize:12, color:C.muted, maxWidth:280, margin:'0 auto' }}>{sub}</div>}
@@ -381,13 +430,18 @@ export function ERPEmpty({ icon='📭', title, sub, action }) {
 // ── Modal ──────────────────────────────────────────────────────────
 export function ERPModal({ isOpen, onClose, title, children, width=520 }) {
   if (!isOpen) return null;
-  return (
+  // Portal to <body>: the ERP page wrapper carries a `transform` for the 3D
+  // tilt, which would otherwise become the containing block for position:fixed
+  // and drop the modal into the middle of a tall form (cut off / misaligned).
+  return createPortal(
     <div style={{
       position:'fixed', inset:0, zIndex:200,
       background:'rgba(0,0,0,0.75)', backdropFilter:'blur(8px)',
       display:'flex', alignItems:'center', justifyContent:'center', padding:16,
-    }} onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={{
+    // An add/edit box only closes from its own Close / Save / ✕ button —
+    // a click outside must never throw away what is being typed.
+    }}>
+      <div className="erp-modal-card" style={{
         width:'100%', maxWidth:width, maxHeight:'90vh',
         background:'rgba(6,17,43,0.98)',
         border:'1px solid rgba(32,52,93,0.6)',
@@ -417,7 +471,8 @@ export function ERPModal({ isOpen, onClose, title, children, width=520 }) {
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

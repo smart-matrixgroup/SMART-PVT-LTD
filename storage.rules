@@ -4,11 +4,17 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // Same role model as firestore.rules — admins/{uid} doc existence,
-    // no custom claims.
+    // no custom claims. NOTE: the firestore.exists() cross-service lookup is
+    // NOT honoured on this project's Storage rules (verified 2026-10-14: an
+    // account with a real admins/{uid} doc still gets denied), so the email
+    // allow-list is the branch that actually grants admins access here.
+    // Keep the exists() check too (harmless, may work in future) and list
+    // every real admin email below.
     function isAdmin() {
       return request.auth != null &&
         (firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) ||
-         request.auth.token.email == 'admin@smart.com');
+         request.auth.token.email == 'admin@smart.com' ||
+         request.auth.token.email == 'admin@findmysmart.com');
     }
 
     // Staff HR / KYC / certificate documents, organised by the staff
@@ -30,7 +36,13 @@ service firebase.storage {
         (request.resource.contentType.matches('image/.*') ||
          request.resource.contentType.matches('application/pdf'));
 
-      allow delete: if isAdmin();
+      // Admins clean up anything in a staff folder. The staff member may
+      // delete only their own leave letter / attachment (leave_, leaveatt_),
+      // so withdrawing a Pending application from the portal also removes
+      // the paper it drew — nothing else in HR/KYC is theirs to remove.
+      allow delete: if isAdmin() ||
+        (request.auth != null && request.auth.uid == authUid &&
+         fileName.matches('leave(att)?_.*'));
     }
 
     // Client requirement-form uploads (bank statements, reference files
@@ -58,6 +70,111 @@ service firebase.storage {
 
       allow delete: if request.auth != null &&
         (request.auth.uid == authUid || isAdmin());
+    }
+
+    // Proof files for the staff-maintained Work Progress list, organised as
+    // staff-progress/{authUid}/{itemId}/{fileName} so the folder name enforces
+    // ownership. Staff upload their own completion photo / PDF / document;
+    // only the owner and admins may read; no public token URLs exist — the
+    // app opens them with getBytes (PrivateFileLink).
+    match /staff-progress/{authUid}/{itemId}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == authUid || isAdmin());
+
+      allow create, update: if request.auth != null &&
+        request.auth.uid == authUid &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        (request.resource.contentType.matches('image/.*') ||
+         request.resource.contentType.matches('application/pdf') ||
+         request.resource.contentType.matches('application/msword') ||
+         request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.*') ||
+         request.resource.contentType.matches('application/vnd.ms-excel') ||
+         request.resource.contentType.matches('text/plain') ||
+         request.resource.contentType == 'text/csv' ||
+         request.resource.contentType == 'application/octet-stream');
+
+      allow delete: if request.auth != null &&
+        (request.auth.uid == authUid || isAdmin());
+    }
+
+    // Advance-payment receipt photos uploaded by clients, organised as
+    // payment-proofs/{clientUid}/{quotationId}/{fileName} so the folder
+    // name enforces ownership (same pattern as requirement-files).
+    // Images only — these are payment screenshot/slip photos.
+    match /payment-proofs/{authUid}/{quotationId}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == authUid || isAdmin());
+
+      allow create: if request.auth != null &&
+        request.auth.uid == authUid &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+
+      allow delete: if isAdmin();
+    }
+
+    // Filled "DAILY WORK LOG" sheets sent back by staff for a report
+    // request, organised as report-sheets/{staffUid}/{requestId}/{fileName}
+    // so the folder name enforces ownership (same pattern as
+    // requirement-files). The admin can read every returned sheet; the
+    // owning staff member can read/replace their own return. Only the staff
+    // member uploads (the admin never writes into a staff folder).
+    match /report-sheets/{authUid}/{requestId}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == authUid || isAdmin());
+
+      allow create, update: if request.auth != null &&
+        request.auth.uid == authUid &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        (request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.*') ||
+         request.resource.contentType.matches('application/vnd.ms-excel') ||
+         request.resource.contentType == 'text/csv' ||
+         request.resource.contentType == 'application/octet-stream');
+
+      allow delete: if isAdmin();
+    }
+
+    // Saved quotation letterhead images ("Save to quotation" in the Image
+    // Studio), organised as quotation-renders/{clientUid}/{quotationId}/{fileName}.
+    // Only the Storage PATH is stored on the quotation doc — the app reads the
+    // bytes with the Firebase SDK (getBytes), so these rules run on EVERY view.
+    // No getDownloadURL() / ?token= link exists for quotations.
+    //
+    // The folder is the client's own Firebase Auth uid, which is exactly what
+    // the client portal is signed in with, so a client can only ever load their
+    // own quotation image. Admin uploads and reads every copy.
+    match /quotation-renders/{authUid}/{quotationId}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == authUid || isAdmin());
+
+      allow create, update: if isAdmin() &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+
+      allow delete: if isAdmin();
+    }
+
+    // Legacy two-segment path (quotation-renders/{quotationId}/{fileName}) left
+    // over from before the uid folder existed. Admin-only, read + write, so old
+    // quotation docs keep working until they are re-saved under the uid path.
+    match /quotation-renders/{quotationId}/{fileName} {
+      allow read: if request.auth != null && isAdmin();
+
+      allow create, update: if isAdmin() &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+
+      allow delete: if isAdmin();
+    }
+
+    // Staff profile photos / avatars. Uploading or removing one is an
+    // admin action — staff profiles are admin-managed only.
+    match /staff-photos/{authUid}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
     }
 
     // No other match block → every other path is denied by default.

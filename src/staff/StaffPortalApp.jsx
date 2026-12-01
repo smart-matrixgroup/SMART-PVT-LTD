@@ -8,28 +8,31 @@
 //  staff doc id == Firebase Auth uid). Respects Admin Access Rules
 //  configured in ERP → Access Rules (/erp/access-rules).
 // ─────────────────────────────────────────────────────────────────
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
 import { company } from '../config/company';
 import {
-  C, ERPPanel, ERPPanelHeader, ERPBtn, ERPEmpty,
+  C, ERPPanel, ERPPanelHeader, ERPBtn, ERPEmpty, ERPAvatar,
 } from '../erp/components/ERPui';
 import { DEFAULT_ACCESS_RULES } from '../config/accessRules';
 import MyDashboard  from './sections/MyDashboard';
 import MyWork       from './sections/MyWork';
+import MyProgress   from './sections/MyProgress';
 import DailyUpdate  from './sections/DailyUpdate';
 import MyAttendance from './sections/MyAttendance';
+import MyLeave      from './sections/MyLeave';
 import MyProfile, { MyDocuments } from './sections/MyProfile';
 import MySalary     from './sections/MySalary';
 import StaffMessages from './sections/StaffMessages';
 import StaffClientProjects from './sections/StaffClientProjects';
+import WorkSheets   from './sections/WorkSheets';
 import {
   LayoutDashboard, Briefcase, ClipboardList, Activity, Timer,
-  CalendarCheck, User, IdCard, Award, Wallet, Receipt, MessageSquare,
-  LogOut, Menu, FolderKanban, Lock, ShieldAlert
+  CalendarCheck, CalendarOff, User, IdCard, Award, Wallet, Receipt, MessageSquare,
+  LogOut, Menu, FolderKanban, Lock, ShieldAlert, FileText
 } from 'lucide-react';
 
 const MENU = [
@@ -39,12 +42,14 @@ const MENU = [
   { group: 'Work', items: [
     { id: 'work',         label: 'Assigned Work',        icon: Briefcase, ruleKey: 'allowStaffWork' },
     { id: 'daily',        label: 'Daily Work Update',    icon: ClipboardList, ruleKey: 'allowStaffDailyLog' },
+    { id: 'sheets',       label: 'Work Sheets',          icon: FileText, ruleKey: 'allowStaffWork' },
     { id: 'progress',     label: 'Work Progress',        icon: Activity, ruleKey: 'allowStaffWork' },
     { id: 'client_projects', label: 'Client Projects',   icon: FolderKanban, ruleKey: 'allowStaffClientProjects' },
   ]},
   { group: 'Time', items: [
     { id: 'checkout',     label: 'Check-in / Check-out', icon: Timer, ruleKey: 'allowStaffAttendance' },
     { id: 'attendance',   label: 'Attendance',           icon: CalendarCheck, ruleKey: 'allowStaffAttendance' },
+    { id: 'leave',        label: 'Leave Application',    icon: CalendarOff, ruleKey: 'allowStaffLeave' },
   ]},
   { group: 'Personal', items: [
     { id: 'profile',      label: 'Profile',              icon: User, ruleKey: null },
@@ -62,19 +67,62 @@ const MENU = [
 
 const TITLES = Object.fromEntries(MENU.flatMap(g => g.items.map(i => [i.id, i.label])));
 
+// Bottom nav items for mobile (most-used 5)
+const BOTTOM_NAV = [
+  { id: 'dashboard',  label: 'Home',      icon: LayoutDashboard },
+  { id: 'checkout',   label: 'Check-In',  icon: Timer },
+  { id: 'daily',      label: 'Update',    icon: ClipboardList },
+  { id: 'attendance', label: 'Attend.',   icon: CalendarCheck },
+  { id: 'profile',    label: 'Profile',   icon: User },
+];
+
 const PORTAL_CSS = `
   .sp-main { margin-left: 230px; min-height: 100vh; }
   .sp-overlay { display: none; }
   .sp-hamburger { display: none; }
+  .sp-bottomnav { display: none; }
   @media (max-width: 900px) {
     .sp-sidebar { transform: translateX(-105%); transition: transform 0.2s ease; }
     .sp-sidebar.sp-open { transform: translateX(0); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
     .sp-overlay { display: block; position: fixed; inset: 0; background: rgba(2,8,23,0.6); z-index: 30; }
-    .sp-main { margin-left: 0; }
+    .sp-main { margin-left: 0; padding-bottom: 68px; }
     .sp-hamburger { display: inline-flex; }
+    .sp-bottomnav { display: flex; }
   }
   @media (max-width: 640px) {
     .sp-usermeta { display: none !important; }
+    .sp-main main { padding: 14px 12px 84px !important; }
+  }
+  /* Bottom nav styles */
+  .sp-bottomnav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(6,15,38,0.97);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    height: 64px;
+    align-items: stretch;
+    justify-content: space-around;
+    padding: 0 4px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sp-bn-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; border: none; background: none;
+    cursor: pointer; padding: 6px 2px; border-radius: 12px;
+    transition: all 0.15s ease; position: relative; color: rgba(255,255,255,0.45);
+  }
+  .sp-bn-btn.active { color: #0066FF; }
+  .sp-bn-btn.active::before {
+    content: ''; position: absolute; top: 6px; left: 50%;
+    transform: translateX(-50%); width: 32px; height: 3px;
+    border-radius: 2px; background: #0066FF;
+  }
+  .sp-bn-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; }
+  /* More button badge */
+  .sp-bn-more-dot {
+    position: absolute; top: 8px; right: calc(50% - 18px);
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #8B5CF6;
   }
 `;
 
@@ -110,11 +158,13 @@ function Section({ page, onNavigate, isAllowed }) {
 
   switch (page) {
     case 'work':            return <MyWork variant="assigned" />;
-    case 'progress':        return <MyWork variant="progress" />;
+    case 'progress':        return <MyProgress />;
     case 'daily':           return <DailyUpdate />;
+    case 'sheets':          return <WorkSheets />;
     case 'client_projects': return <StaffClientProjects isRestricted={false} />;
-    case 'checkout':        return <MyAttendance variant="checkout" />;
-    case 'attendance':      return <MyAttendance variant="attendance" />;
+    case 'checkout':        return <MyAttendance variant="checkout" onNavigate={onNavigate} />;
+    case 'attendance':      return <MyAttendance variant="attendance" onNavigate={onNavigate} />;
+    case 'leave':           return <MyLeave />;
     case 'profile':         return <MyProfile />;
     case 'kyc':             return <MyDocuments category="kyc" icon={IdCard} />;
     case 'certificates':    return <MyDocuments category="certificate" icon={Award} />;
@@ -164,6 +214,30 @@ export default function StaffPortalApp() {
     await logout();
     navigate('/staff-login');
   };
+
+  // Global button/clickable ripple for every staff module (page-scoped to
+  // the portal content — no shared ERPui component is modified).
+  const contentRef = useRef(null);
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const onDown = (e) => {
+      const btn = e.target.closest('button, .erp-btn, .erp-hover');
+      if (!btn || btn.disabled) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ink = document.createElement('span');
+      ink.className = 'sp-ripple-ink';
+      ink.style.width = ink.style.height = `${size}px`;
+      ink.style.left = `${e.clientX - rect.left - size / 2}px`;
+      ink.style.top  = `${e.clientY - rect.top  - size / 2}px`;
+      btn.classList.add('sp-ripple');
+      btn.appendChild(ink);
+      setTimeout(() => { ink.remove(); btn.classList.remove('sp-ripple'); }, 600);
+    };
+    root.addEventListener('pointerdown', onDown);
+    return () => root.removeEventListener('pointerdown', onDown);
+  }, [page]);
 
   if (loading) {
     return (
@@ -228,13 +302,20 @@ export default function StaffPortalApp() {
         className={`sp-sidebar ${navOpen ? 'sp-open' : ''}`}
         style={{
           position: 'fixed', top: 0, left: 0, bottom: 0, width: 230, zIndex: 40,
-          background: '#071230', borderRight: '1px solid rgba(255,255,255,0.08)',
+          background: 'linear-gradient(180deg,#0a1a3e 0%, #081531 45%, #060f26 100%)',
+          borderRight: '1px solid rgba(255,255,255,0.08)',
           display: 'flex', flexDirection: 'column', overflowY: 'auto',
         }}
       >
+        {/* top colour glow for depth */}
+        <span style={{
+          position: 'absolute', top: -50, left: -40, width: 200, height: 200, borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(0,150,255,0.22), transparent 70%)',
+          filter: 'blur(18px)', pointerEvents: 'none',
+        }} />
         <div style={{
           height: 62, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10,
-          padding: '0 16px', borderBottom: '1px solid rgba(255,255,255,0.08)',
+          padding: '0 16px', position: 'relative',
         }}>
           <img
             src={company.logos.darkMode || company.logos.lightMode}
@@ -246,13 +327,15 @@ export default function StaffPortalApp() {
             Staff Portal
           </div>
         </div>
+        {/* gradient divider under the brand */}
+        <div style={{ height: 1, flexShrink: 0, background: 'linear-gradient(90deg, transparent, rgba(0,217,255,0.55), rgba(139,92,246,0.45), transparent)' }} />
 
         <nav style={{ flex: 1, padding: '12px 10px 20px' }}>
           {MENU.map(group => (
             <div key={group.group} style={{ marginBottom: 14 }}>
               <div style={{
                 fontSize: 9.5, fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase',
-                color: 'rgba(255,255,255,0.32)', padding: '0 10px 6px',
+                color: 'rgba(120,200,255,0.55)', padding: '0 10px 6px',
               }}>
                 {group.group}
               </div>
@@ -264,18 +347,26 @@ export default function StaffPortalApp() {
                 return (
                   <button
                     key={item.id}
+                    className="sp-nav"
                     onClick={() => setPage(item.id)}
                     style={{
+                      position: 'relative',
                       width: '100%', display: 'flex', alignItems: 'center', gap: 10,
                       padding: '9px 12px', marginBottom: 2, borderRadius: 10, border: 'none',
                       cursor: 'pointer', textAlign: 'left',
-                      background: active ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'transparent',
+                      background: active ? 'linear-gradient(135deg,#0066FF,#8B5CF6)' : 'transparent',
                       color: active ? '#fff' : allowed ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.35)',
                       fontSize: 12.5, fontWeight: active ? 800 : 600,
-                      boxShadow: active ? '0 4px 14px rgba(0,102,255,0.35)' : 'none',
+                      boxShadow: active ? '0 6px 18px rgba(60,80,220,0.45)' : 'none',
                       transition: 'all 0.15s'
                     }}
                   >
+                    {active && (
+                      <span style={{
+                        position: 'absolute', left: 0, top: 6, bottom: 6, width: 3, borderRadius: 3,
+                        background: '#fff', opacity: 0.9,
+                      }} />
+                    )}
                     <Icon size={15} style={{ flexShrink: 0 }} />
                     <span style={{ flex: 1 }}>{item.label}</span>
                     {!allowed && (
@@ -317,6 +408,15 @@ export default function StaffPortalApp() {
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setPage('profile')}
+            title="My profile"
+            style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0, display: 'flex' }}
+          >
+            <ERPAvatar name={staffProfile.name} color="#0066FF" size={30} src={staffProfile.photoURL || null} />
+          </button>
+
           <div className="sp-usermeta" style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{staffProfile.name}</div>
             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
@@ -325,6 +425,7 @@ export default function StaffPortalApp() {
           </div>
 
           <button
+            className="sp-logout"
             onClick={handleLogout}
             title="Sign out"
             style={{
@@ -338,9 +439,38 @@ export default function StaffPortalApp() {
         </header>
 
         <main style={{ padding: '20px 24px 60px', maxWidth: 1200, margin: '0 auto' }}>
-          <Section page={page} onNavigate={setPage} isAllowed={isCurrentPageAllowed} />
+          <div ref={contentRef} key={page} className="sp-rise">
+            <Section page={page} onNavigate={setPage} isAllowed={isCurrentPageAllowed} />
+          </div>
         </main>
       </div>
+
+      {/* ── Mobile Bottom Navigation Bar ───────────────────────── */}
+      <nav className="sp-bottomnav">
+        {BOTTOM_NAV.map(item => {
+          const Icon = item.icon;
+          const active = page === item.id;
+          return (
+            <button
+              key={item.id}
+              className={`sp-bn-btn${active ? ' active' : ''}`}
+              onClick={() => setPage(item.id)}
+            >
+              <Icon size={22} strokeWidth={active ? 2.5 : 1.8} />
+              <span className="sp-bn-label">{item.label}</span>
+            </button>
+          );
+        })}
+        {/* "More" button opens sidebar drawer */}
+        <button
+          className={`sp-bn-btn`}
+          onClick={() => setNavOpen(true)}
+        >
+          <span className="sp-bn-more-dot" />
+          <Menu size={22} strokeWidth={1.8} />
+          <span className="sp-bn-label">More</span>
+        </button>
+      </nav>
 
     </div>
   );

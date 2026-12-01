@@ -207,3 +207,167 @@
 .dark .public-page .bg-navy-800, .dark .public-page .bg-navy-800\/80 { background-color: #0A1838; }
 .dark .public-page .glass-card { background: rgba(14, 33, 75, .75); border-color: #20345D; }
 .dark .public-page input, .dark .public-page textarea, .dark .public-page select { background: #0A1838 !important; border-color: #20345D !important; color: #fff !important; }
+
+/* ============================================================
+   ERP ADMIN + STAFF PORTAL — hover / 3D motion polish
+   Visual-only classes used by the shared components (ERPui,
+   sidebars). No behavior or layout changes.
+   ============================================================ */
+
+/* Panels: keep border/shadow highlight on hover, but no transform —
+   the previous 3D tilt made the whole panel move when the cursor was inside it. */
+.erp-panel {
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
+}
+.erp-panel:hover {
+  border-color: rgba(0, 102, 255, 0.4) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45),
+              0 0 0 1px rgba(0, 102, 255, 0.15),
+              0 0 30px rgba(0, 102, 255, 0.08);
+}
+
+/* Buttons: glow lift on hover, press-down on click */
+.erp-btn { transition: all 0.15s ease; }
+.erp-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.erp-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+
+/* Table rows: neon edge highlight follows the cursor row */
+.erp-table-row { transition: box-shadow 0.15s ease; }
+.erp-table-row:hover {
+  box-shadow: inset 3px 0 0 #0066FF, inset -3px 0 0 rgba(0, 217, 255, 0.4);
+}
+
+/* Inputs / selects / textareas: focus glow ring */
+.erp-field:focus {
+  box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.18), 0 0 18px rgba(0, 102, 255, 0.12);
+}
+
+/* Admin sidebar nav items */
+.erp-nav-item { transition: all 0.18s ease; }
+.erp-nav-item:hover {
+  transform: translateX(3px);
+  box-shadow: inset 2px 0 0 rgba(0, 217, 255, 0.6);
+}
+
+/* Staff portal sidebar nav items */
+.sp-nav { transition: all 0.15s ease; }
+.sp-nav:hover {
+  transform: translateX(3px);
+  background: rgba(0, 102, 255, 0.12) !important;
+  box-shadow: inset 2px 0 0 rgba(0, 217, 255, 0.6);
+  color: #fff !important;
+}
+
+/* Generic clickable card: soft rim glow only — no lift, the card must stay
+   exactly where it is when the cursor enters it. */
+.erp-hover {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.erp-hover:hover {
+  border-color: rgba(0, 102, 255, 0.35) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 102, 255, 0.15);
+}
+
+/* Staff portal sign-out: turns red on hover/press */
+.sp-logout { transition: all 0.18s ease; }
+.sp-logout:hover {
+  background: rgba(240, 90, 103, 0.16) !important;
+  border-color: rgba(240, 90, 103, 0.55) !important;
+  color: #F05A67 !important;
+  box-shadow: 0 0 16px rgba(240, 90, 103, 0.25);
+  transform: translateY(-1px);
+}
+.sp-logout:active {
+  background: rgba(240, 90, 103, 0.32) !important;
+  color: #fff !important;
+  transform: translateY(1px) scale(0.97);
+}
+
+/* Modals: pop-in motion */
+@keyframes erpPop {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+.erp-modal-card { animation: erpPop 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
+
+/* ============================================================
+   OPT-IN MOTION KIT — entrance + ripple (dark mode polish)
+   Purely ADDITIVE: these classes only animate elements that
+   explicitly use them, so no existing page is affected until a
+   page opts in. Pair .sp-rise with an inline animation-delay for
+   a staggered "cards rise in" entrance; .sp-ripple is toggled by
+   the page's pointer handler to give buttons a click ripple.
+   ============================================================ */
+
+/* Entrance: fade + slide-up. Elements start hidden and rise in. */
+@keyframes spFadeUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
+}
+.sp-rise {
+  opacity: 0;
+  animation: spFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Button click ripple — ink dot spawned by JS */
+.sp-ripple { position: relative; overflow: hidden; }
+.sp-ripple > .sp-ripple-ink {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: scale(0);
+  opacity: 0.55;
+  background: radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.25) 60%, transparent 70%);
+  animation: spRippleInk 0.6s ease-out forwards;
+}
+@keyframes spRippleInk {
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  .sp-rise { animation: none; opacity: 1; }
+  .sp-ripple > .sp-ripple-ink { animation: none; }
+  .sp-float, .sp-ring, .sp-spin-slow, .sp-sheen { animation: none !important; }
+}
+
+/* Colourful empty-state + card accents (opt-in) */
+@keyframes spFloat     { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes spRing      { 0%   { transform: scale(.85); opacity: .65; } 70% { transform: scale(1.6); opacity: 0; } 100% { opacity: 0; } }
+@keyframes spSpinSlow  { to   { transform: rotate(360deg); } }
+@keyframes spSheen     { 0%   { transform: translateX(-130%); } 55%,100% { transform: translateX(240%); } }
+.sp-float     { animation: spFloat 3.2s ease-in-out infinite; }
+.sp-ring      { animation: spRing 2.6s ease-out infinite; }
+.sp-spin-slow { animation: spSpinSlow 14s linear infinite; }
+.sp-sheen     { animation: spSheen 4.5s ease-in-out infinite; }
+
+/* Quotation Image Studio layout — keeps the canvas preview from being
+   squeezed to nothing on narrow windows (flex children need min-width:0). */
+.doc-studio-body   { flex: 1; display: flex; gap: 14px; padding: 14px; overflow: hidden; }
+.doc-studio-editor { width: 340px; flex-shrink: 0; min-width: 0; overflow-y: auto; padding-right: 6px;
+  display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.doc-studio-preview{ flex: 1; min-width: 0; overflow-y: auto; display: flex; justify-content: center;
+  align-items: flex-start; padding: 16px; scrollbar-width: thin; }
+.doc-studio-preview canvas { width: 100%; max-width: 640px; height: auto; }
+@media (max-width: 900px) {
+  .doc-studio-body    { flex-direction: column; overflow-y: auto; }
+  .doc-studio-editor  { width: 100%; overflow: visible; }
+  /* preview first on phones — the image must be visible without scrolling past the form */
+  .doc-studio-preview { overflow: visible; order: -1; width: 100%; padding: 4px 0 10px; }
+}
+@media (max-width: 600px) {
+  .doc-studio-overlay { padding: 0 !important; }
+  .doc-studio-modal   { height: 100dvh !important; border-radius: 0 !important; border: 0 !important; }
+  .doc-studio-head    { padding: 10px 12px !important; gap: 8px !important; }
+  .doc-studio-sub     { display: none; }
+  .doc-studio-body    { padding: 10px 12px; }
+  .doc-studio-preview canvas { width: 100%; max-width: 100%; }
+}
+
+/* Animated colourful gradient bar (topbar underline / accent strips) */
+@keyframes spGradMove { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+.sp-grad-move { background-size: 200% 100%; animation: spGradMove 3.5s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-grad-move { animation: none; }
+}

@@ -12,14 +12,16 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
-  C, ERPPanel, ERPPanelHeader, ERPBtn, ERPModal, ERPEmpty,
+  C, ERPPanel, ERPPanelHeader, ERPBtn, ERPModal,
 } from '../../erp/components/ERPui';
+import StaffEmpty from '../components/StaffEmpty';
 import PayslipDoc from '../PayslipDoc';
-import { computeNet, monthLabel } from '../staffUtils';
+import { computeNet, monthLabel, thisMonthKey, calculateStaffSalarySummary } from '../staffUtils';
 import { formatLKR, fmtDate } from '../../erp/money';
+import { savePayslipPdf } from '../payslipPdf';
 import {
   Wallet, ArrowUpCircle, ArrowDownCircle, Receipt, Eye,
-  Printer, Info, AlertCircle,
+  Printer, Info, AlertCircle, Download, CheckCircle, Clock, Calendar,
 } from 'lucide-react';
 
 // Dev-mode fixtures (never written to the DB).
@@ -38,6 +40,16 @@ export default function MySalary({ variant = 'salary' }) {
   const [loading, setLoading]   = useState(true);
   const [err, setErr]           = useState('');
   const [preview, setPreview]   = useState(null);
+
+  const savePdf = () => {
+    if (!preview) return;
+    savePayslipPdf({
+      ...preview,
+      staffName: preview.staffName || staffProfile?.name || '',
+      staffRole: preview.staffRole || staffProfile?.role || staffProfile?.designation || '',
+      staffId: preview.staffId || staffProfile?.staffCode || '',
+    });
+  };
 
   useEffect(() => {
     if (!live || !uid) {
@@ -72,6 +84,8 @@ export default function MySalary({ variant = 'salary' }) {
   const isSalaryView   = variant === 'salary';
   const interactive    = variant === 'payslips';
 
+  const summary = calculateStaffSalarySummary(staffProfile, payments, thisMonthKey());
+
   const StructureRow = ({ icon: Icon, label, value, color }) => (
     <div style={{
       display: 'flex', gap: 10, alignItems: 'center',
@@ -92,8 +106,9 @@ export default function MySalary({ variant = 'salary' }) {
 
   const PaymentsTable = () => (
     payments.length === 0 ? (
-      <ERPEmpty
+      <StaffEmpty
         icon={Receipt}
+        from="#18C77A" to="#0066FF"
         title="No payslips yet"
         sub="Payslips appear here after your administrator records a monthly salary payment."
       />
@@ -160,6 +175,36 @@ export default function MySalary({ variant = 'salary' }) {
         </div>
       )}
 
+      {/* Overview Cards: Months Worked vs Months Paid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 18px' }}>
+          <div style={{ fontSize: 18, marginBottom: 4 }}>📅</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: C.cyan }}>{summary?.monthsWorkedCount || 1} Months</div>
+          <div style={{ fontSize: 11, color: C.muted }}>Months with SMART</div>
+        </div>
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 18px' }}>
+          <div style={{ fontSize: 18, marginBottom: 4 }}>💰</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: C.green }}>{summary?.monthsPaidCount || 0} Months</div>
+          <div style={{ fontSize: 11, color: C.muted }}>Salaries Received</div>
+        </div>
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 18px' }}>
+          <div style={{ fontSize: 18, marginBottom: 4 }}>⏳</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: (summary?.monthsPendingCount || 0) > 0 ? C.amber : C.green }}>
+            {summary?.monthsPendingCount || 0} Pending
+          </div>
+          <div style={{ fontSize: 11, color: C.muted }}>
+            {(summary?.pendingMonths || []).length > 0
+              ? summary.pendingMonths.map(m => monthLabel(m)).join(', ')
+              : 'All up to date'}
+          </div>
+        </div>
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 18px' }}>
+          <div style={{ fontSize: 18, marginBottom: 4 }}>💵</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: C.green }}>{formatLKR(summary?.totalPaid || 0)}</div>
+          <div style={{ fontSize: 11, color: C.muted }}>Total Paid to Date</div>
+        </div>
+      </div>
+
       {/* Salary structure — the Salary menu item */}
       {isSalaryView && (
         <ERPPanel>
@@ -201,9 +246,12 @@ export default function MySalary({ variant = 'salary' }) {
         title={preview?.payslipNo ? `Payslip ${preview.payslipNo}` : 'Payslip'}
         width={760}
       >
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
-          <ERPBtn variant="primary" onClick={() => window.print()}>
-            <Printer size={13} /> Print / Save PDF
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 10 }}>
+          <ERPBtn variant="primary" onClick={savePdf}>
+            <Download size={13} /> Save PDF
+          </ERPBtn>
+          <ERPBtn variant="secondary" onClick={() => window.print()}>
+            <Printer size={13} /> Print
           </ERPBtn>
         </div>
         {preview && <PayslipDoc payment={preview} />}

@@ -1,10 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import ERPSidebar from './ERPSidebar';
 import ERPTopbar from './ERPTopbar';
+import { accentForPath } from '../config/moduleAccents';
+import {
+  LayoutDashboard, Bell, Users, FolderKanban,
+  UserCheck, BarChart3, Settings, MessageCircle,
+  Receipt, FileText, Menu
+} from 'lucide-react';
+
+// Mobile bottom nav items (5 max for thumb reach)
+const MOBILE_NAV = [
+  { path: '/erp',           label: 'Home',      icon: LayoutDashboard, exact: true },
+  { path: '/erp/leads',     label: 'Leads',     icon: Bell,            badge: 'leads' },
+  { path: '/erp/projects',  label: 'Projects',  icon: FolderKanban },
+  { path: '/erp/staff',     label: 'Staff',     icon: UserCheck },
+  { path: '/erp/analytics', label: 'Reports',   icon: BarChart3 },
+];
 
 // Page title map
 const PAGE_META = {
@@ -24,10 +39,10 @@ const PAGE_META = {
 
 // Dev mock notifications
 const DEV_NOTIFICATIONS = [
-  { icon: '🔔', text: 'New client request from Rahul M. — ERP System', time: '2 min ago', read: false },
-  { icon: '✅', text: 'John P. accepted quotation #QT-024', time: '18 min ago', read: false },
-  { icon: '💰', text: 'Advance payment confirmed — Sarah F.', time: '1 hr ago', read: true },
-  { icon: '📝', text: 'Requirement form filled by Kumar A.', time: '2 hr ago', read: true },
+  { icon: '🔔', text: 'New client request from Rahul M. — ERP System', time: '2 min ago', read: false, link: '/erp/leads' },
+  { icon: '✅', text: 'John P. accepted quotation #QT-024', time: '18 min ago', read: false, link: '/erp/quotations' },
+  { icon: '💰', text: 'Advance payment confirmed — Sarah F.', time: '1 hr ago', read: true, link: '/erp/invoices' },
+  { icon: '📝', text: 'Requirement form filled by Kumar A.', time: '2 hr ago', read: true, link: '/erp/requirements' },
 ];
 
 // "2 min ago" style stamp for live lead notifications
@@ -43,6 +58,7 @@ const relTime = (ts) => {
 
 export default function ERPLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { isDevSession } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -52,10 +68,40 @@ export default function ERPLayout() {
   const [notifications, setNotifications] = useState(DEV_NOTIFICATIONS);
   // Live website/QR request notifications (bell dropdown)
   const [liveNotifs, setLiveNotifs] = useState([]);
+  const [leaveNotifs, setLeaveNotifs] = useState([]);
   const [readIds,    setReadIds]    = useState([]);
   const seededNotifs = useRef(false);
+  const seededLeaves = useRef(false);
+  const contentRef   = useRef(null);
 
   const meta = PAGE_META[location.pathname] || { title: 'ERP', subtitle: '' };
+  const currentAccent = accentForPath(location.pathname);
+
+  // No mouse-reactive tilt: moving the cursor used to rotate/skew the whole
+  // page (content appeared to slide right/down while hovering). Pages must sit
+  // still under the pointer.
+
+  // Button ripple across every admin page (delegated from the content area).
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const onDown = (e) => {
+      const btn = e.target.closest('button, .erp-btn, .erp-hover');
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ink = document.createElement('span');
+      ink.className = 'sp-ripple-ink';
+      ink.style.width = ink.style.height = `${size}px`;
+      ink.style.left = `${e.clientX - rect.left - size / 2}px`;
+      ink.style.top  = `${e.clientY - rect.top  - size / 2}px`;
+      if (!/sp-ripple/.test(btn.className)) btn.classList.add('sp-ripple');
+      btn.appendChild(ink);
+      setTimeout(() => ink.remove(), 600);
+    };
+    el.addEventListener('pointerdown', onDown);
+    return () => el.removeEventListener('pointerdown', onDown);
+  }, [location.pathname]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -73,6 +119,23 @@ export default function ERPLayout() {
     }
     const q = query(collection(db, 'leads'), where('status', '==', 'New'));
     return onSnapshot(q, snap => setLeadCount(snap.size));
+  }, [isDevSession]);
+
+  // Live unread message count from Firestore conversations
+  useEffect(() => {
+    if (!isFirebaseConfigured || isDevSession) {
+      setMsgCount(2); // dev mock: 2 unread conversations
+      return;
+    }
+    const q = query(collection(db, 'conversations'));
+    return onSnapshot(q, (snap) => {
+      let count = 0;
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if ((data.unreadForAdmin || 0) > 0) count++;
+      });
+      setMsgCount(count);
+    }, () => setMsgCount(0));
   }, [isDevSession]);
 
   // ── Live admin notifications ─────────────────────────────────────
@@ -93,6 +156,7 @@ export default function ERPLayout() {
           icon: viaQR ? '📱' : '🌐',
           text: `New request: ${L.name || 'Guest'} — ${L.service || 'Service'}${L.company ? ` (${L.company})` : ''} · ${L.phone || L.email || ''}${viaQR ? ' · via QR scan' : ''}`,
           time: relTime(L.createdAt),
+          link: '/erp/leads',
         };
       });
       setLiveNotifs(items);
@@ -103,11 +167,45 @@ export default function ERPLayout() {
     });
   }, [isDevSession]);
 
+  // ── Leave applications filed by staff ────────────────────────────
+  // A staff member's leave letter lands in `leaves` as Pending; the newest
+  // ones sit at the top of the bell so the admin is pinged the moment one
+  // arrives and jumps straight to Staff → Attendance → Leave Requests.
+  // Already-pending requests when ERP first opens start as read, so only NEW
+  // submissions show the unread dot (same rule as the leads bell).
+  useEffect(() => {
+    if (!isFirebaseConfigured || isDevSession) return;
+    const q = query(collection(db, 'leaves'), orderBy('createdAt', 'desc'), limit(8));
+    return onSnapshot(q, snap => {
+      const items = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(L => (L.status || 'Pending') === 'Pending')
+        .map(L => ({
+          id:   `leave-${L.id}`,
+          icon: '🏖',
+          text: `Leave application: ${L.staffName || 'Staff'} — ${L.days || 1} day${L.days === 1 ? '' : 's'} ${L.type || 'leave'} (${String(L.from || '').slice(0, 10)} → ${String(L.to || '').slice(0, 10)})`,
+          time: relTime(L.createdAt),
+          link: '/erp/staff?tab=attendance',
+        }));
+      setLeaveNotifs(items);
+      if (!seededLeaves.current) {
+        seededLeaves.current = true;
+        setReadIds(prev => Array.from(new Set([...prev, ...items.map(i => i.id)])));
+      }
+    }, () => setLeaveNotifs([]));
+  }, [isDevSession]);
+
   const useLiveNotifs = isFirebaseConfigured && !isDevSession;
   const bellNotifications = useLiveNotifs
-    ? liveNotifs.map(n => ({ ...n, read: readIds.includes(n.id) }))
+    ? [...leaveNotifs, ...liveNotifs].map(n => ({ ...n, read: readIds.includes(n.id) }))
     : DEV_NOTIFICATIONS;
-  const markAllNotifsRead = () => setReadIds(liveNotifs.map(n => n.id));
+  const markAllNotifsRead = () => setReadIds(Array.from(new Set([...liveNotifs, ...leaveNotifs].map(n => n.id))));
+
+  // Bell click → mark that one read + jump to the page it points to
+  const openNotif = (n) => {
+    if (n?.id) setReadIds(prev => (prev.includes(n.id) ? prev : [...prev, n.id]));
+    if (n?.link) navigate(n.link);
+  };
 
   const toggleSidebar = () => {
     if (isMobile) setMobileOpen(o => !o);
@@ -178,23 +276,161 @@ export default function ERPLayout() {
         <ERPTopbar
           title={meta.title}
           subtitle={meta.subtitle}
+          accent={currentAccent}
           onToggleSidebar={toggleSidebar}
           sidebarCollapsed={isMobile ? !mobileOpen : collapsed}
           notifications={bellNotifications}
           onMarkAllRead={markAllNotifsRead}
+          onNotifClick={openNotif}
         />
 
         {/* Page content */}
-        <main style={{
+        <main ref={contentRef} style={{
           flex: 1,
           overflowY: 'auto',
-          padding: 24,
+          padding: isMobile ? '16px 12px' : 24,
+          paddingBottom: isMobile ? 76 : 24, // space for bottom nav
           scrollbarWidth: 'thin',
           scrollbarColor: 'rgba(32,52,93,0.8) transparent',
         }}>
-          <Outlet />
+          <div key={location.pathname} className="sp-rise">
+            <Outlet />
+          </div>
         </main>
       </div>
+
+      {/* ── Mobile Bottom Navigation Bar ── */}
+      {isMobile && (
+        <nav style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 60,
+          display: 'flex',
+          alignItems: 'stretch',
+          height: 62,
+          background: 'rgba(4,13,31,0.97)',
+          backdropFilter: 'blur(20px)',
+          borderTop: '1px solid rgba(32,52,93,0.6)',
+          boxShadow: '0 -4px 24px rgba(0,0,0,0.5)',
+        }}>
+          {MOBILE_NAV.map(({ path, label, icon: Icon, exact, badge }) => {
+            const isActive = exact
+              ? location.pathname === path
+              : location.pathname.startsWith(path) && path !== '/erp'
+                ? true
+                : path === '/erp' && location.pathname === '/erp';
+            const count = badge === 'leads' ? leadCount : badge === 'messages' ? msgCount : 0;
+            const accent = accentForPath(path);
+            return (
+              <button
+                key={path}
+                onClick={() => navigate(path)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '6px 2px',
+                  position: 'relative',
+                  color: isActive ? '#fff' : '#91A0BC',
+                  transition: 'color 0.15s',
+                }}
+              >
+                {/* Active indicator bar at top */}
+                {isActive && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: '20%',
+                    right: '20%',
+                    height: 2,
+                    borderRadius: '0 0 2px 2px',
+                    background: `linear-gradient(90deg, ${accent.from}, ${accent.to})`,
+                    boxShadow: `0 0 8px ${accent.to}99`,
+                  }} />
+                )}
+                {/* Icon with glow when active */}
+                <div style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  background: isActive
+                    ? `linear-gradient(135deg, ${accent.from}33, ${accent.to}22)`
+                    : 'transparent',
+                  transition: 'background 0.2s',
+                }}>
+                  <Icon size={18} style={{
+                    color: isActive ? accent.to : '#91A0BC',
+                    filter: isActive ? `drop-shadow(0 0 6px ${accent.to}99)` : 'none',
+                    transition: 'all 0.15s',
+                  }} />
+                  {count > 0 && (
+                    <span style={{
+                      position: 'absolute',
+                      top: -2,
+                      right: -2,
+                      width: 14,
+                      height: 14,
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg, #F05A67, #FF8C69)',
+                      color: '#fff',
+                      fontSize: 8,
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '1.5px solid #040D1F',
+                    }}>{count > 9 ? '9+' : count}</span>
+                  )}
+                </div>
+                <span style={{
+                  fontSize: 9,
+                  fontWeight: isActive ? 700 : 500,
+                  letterSpacing: '0.3px',
+                  lineHeight: 1,
+                }}>{label}</span>
+              </button>
+            );
+          })}
+          {/* "More" button → opens sidebar drawer */}
+          <button
+            onClick={toggleSidebar}
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '6px 2px',
+              color: mobileOpen ? '#fff' : '#91A0BC',
+            }}
+          >
+            <div style={{
+              width: 32, height: 32, borderRadius: 10, display: 'flex',
+              alignItems: 'center', justifyContent: 'center',
+              background: mobileOpen ? 'rgba(0,102,255,0.2)' : 'transparent',
+            }}>
+              <Menu size={18} style={{ color: mobileOpen ? '#00D9FF' : '#91A0BC' }} />
+            </div>
+            <span style={{ fontSize: 9, fontWeight: mobileOpen ? 700 : 500, letterSpacing: '0.3px', lineHeight: 1 }}>More</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   collection, query, where, onSnapshot,
-  addDoc, updateDoc, deleteDoc, doc, getDocs, serverTimestamp, runTransaction,
+  addDoc, updateDoc, deleteDoc, doc, getDoc, getDocs, serverTimestamp, runTransaction,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../../config/firebase';
+import { db, storage, isFirebaseConfigured } from '../../config/firebase';
+import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { useAuth } from '../../context/AuthContext';
+import { syncFinanceIncome } from '../finance/financeSync';
+import { usePrivateUrl, revOf } from '../usePrivateUrl';
+import PrivateFileLink from '../components/PrivateFileLink';
 import { company } from '../../config/company';
 import { QUOTATION_TEMPLATE_SEEDS, seedId } from '../data/seedTemplates';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
@@ -17,8 +21,11 @@ import {
 import {
   Plus, Send, Trash2, Edit2, CheckCircle2, Eye, Copy, Info,
   Printer, CreditCard, Play, AlertTriangle, Receipt as ReceiptIcon, XCircle,
-  MessageSquare
+  MessageSquare, Image as ImageIcon, RotateCcw, Download
 } from 'lucide-react';
+import QuotationDocStudio from '../components/QuotationDocStudio';
+import QuotationLetterheadPreview from '../components/QuotationLetterheadPreview';
+import { renderQuotationImageBlob, preloadQuotationTemplate } from '../components/quotationImage';
 
 // ── Helpers ───────────────────────────────────────────────────────
 const buid = () => `b${Date.now()}_${Math.random().toString(36).slice(2,5)}`;
@@ -35,6 +42,14 @@ const toMs = (t) => {
 const fmtAny = (t) => {
   const ms = toMs(t);
   return ms ? new Date(ms).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : '—';
+};
+// Money-history rows need the time too — two payments on one day must be
+// distinguishable, and "who changed the balance when" is the audit trail.
+const fmtStamp = (t) => {
+  const ms = toMs(t);
+  return ms
+    ? new Date(ms).toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })
+    : '—';
 };
 
 // Auto-incrementing document numbers via counters/{name} transaction.
@@ -62,7 +77,62 @@ const FILTERS = ['All', 'Draft', 'Sent', 'Accepted', 'Advance Paid', 'In Progres
 // Longer display wording for lifecycle statuses (per spec)
 const STATUS_LABEL = { 'In Progress': 'In Progress / Balance Due', 'Completed': 'Fully Paid / Completed' };
 
-const balanceOf = (q) => Math.max(0, toInt(q.totalAmount) - toInt(q.paidTotal));
+// Balance = total − paid, UNLESS the admin has pinned it by hand (discount,
+// cash paid outside the system, carry-forward, …). The manual value wins until
+// the admin clears it; every change is appended to the quotation's moneyLog.
+const autoBalanceOf   = (q) => Math.max(0, toInt(q.totalAmount) - toInt(q.paidTotal));
+const isManualBalance = (q) => !!(q && q.balanceManual && q.balanceOverride != null && q.balanceOverride !== '');
+const balanceOf       = (q) => (isManualBalance(q) ? Math.max(0, toInt(q.balanceOverride)) : autoBalanceOf(q));
+
+// Discount lives ON the quotation but `totalAmount` always stays the amount the
+// client actually owes (subtotal − discount). Invoices, receipts, balance and
+// the client portal therefore keep working off one number, and the discount is
+// still visible for anyone asking "why is the total lower than the items?".
+const subtotalOf   = (q) => {
+  const items = Array.isArray(q?.items) ? q.items : [];
+  if (items.length) return items.reduce((s, i) => s + toInt(i.amount), 0);
+  return toInt(q?.totalAmount) + toInt(q?.discountAmount);   // older docs without items
+};
+const discountOf   = (q) => Math.max(0, toInt(q?.discountAmount));
+
+// Advance: the percentage is only a suggestion. When the admin types the figure
+// the client really paid (Rs. 8000 while 35% rounded to 8100) that typed value
+// wins, is flagged `advanceManual`, and the percentage stays on the doc so the
+// auto figure can always be recalculated.
+const autoAdvanceOf     = (q) => Math.round(toInt(q?.totalAmount) * toInt(q?.advancePct) / 100);
+const isManualAdvance   = (q) => !!(q && q.advanceManual);
+const advanceOf         = (q) => (isManualAdvance(q)
+  ? Math.max(0, Math.min(toInt(q?.totalAmount), toInt(q?.advanceAmount)))
+  : (toInt(q?.advanceAmount) || autoAdvanceOf(q)));
+
+// Payment kinds — derived from where the payment sits in the money timeline.
+// A first payment that clears the whole due is a final payment, not an advance.
+const paymentKindOf = (q, amt) => {
+  const bal = balanceOf(q);
+  if (bal > 0 && toInt(amt) >= bal) return 'Final';
+  return toInt(q.paidTotal) <= 0 ? 'Advance' : 'Part';
+};
+const KIND_LABEL = { Advance:'Advance payment', Part:'Part payment', Final:'Final / balance payment' };
+
+// Linked invoices use the same INV-<year>-<n> running number as the Invoices
+// module (it scans the collection rather than a shared counter, so the two
+// pages can never hand out the same number twice).
+async function nextInvoiceNumber() {
+  const year = new Date().getFullYear();
+  try {
+    const snap = await getDocs(collection(db, 'invoices'));
+    const nums = snap.docs
+      .map(d => String(d.data().invoiceNo || '').match(/^INV-(\d{4})-(\d+)$/))
+      .filter(Boolean)
+      .filter(m => Number(m[1]) === year)
+      .map(m => Number(m[2]));
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return `INV-${year}-${String(next).padStart(3, '0')}`;
+  } catch (e) {
+    console.error('invoice number scan failed', e);
+    return `INV-${year}-${Date.now().toString().slice(-4)}`;
+  }
+}
 
 // Quotation status → linked project status. Keeps the client's project
 // (created when the lead was accepted) in step with the quotation pipeline.
@@ -104,6 +174,10 @@ const DEV_QUOTES = [
     terms:'50% advance, 50% on delivery.',
     paymentTerms:'50% advance, 50% on delivery.',
     createdAt:'Oct 1, 2026',
+    moneyLog:[
+      { at:'2026-10-02T10:30:00.000Z', by:'Admin', kind:'payment',
+        text:'Advance payment of LKR 30,000 recorded — R-2026-0001 · balance LKR 85,000 → LKR 55,000' },
+    ],
   },
   {
     id:'QT002', quotationNo:'Q-2026-0002', clientId:'C002', clientName:'Sarah Fernando', clientCompany:'Mehala Restaurant',
@@ -145,7 +219,8 @@ const DEV_PAYMENTS = [
   { id:'pay1', quotationId:'QT001', quotationNo:'Q-2026-0001',
     clientId:'C001', clientName:'John Perera', clientCompany:'Perera Holdings',
     amount:30000, date:'2026-10-02', method:'Bank Transfer', reference:'FT-88213',
-    notes:'Advance payment (35%)', receiptNo:'R-2026-0001', createdAt:'Oct 2, 2026' },
+    notes:'Advance payment (35%)', receiptNo:'R-2026-0001', createdAt:'Oct 2, 2026',
+    kind:'Advance', recordedBy:'Admin', balanceBefore:85000, balanceAfter:55000, invoiceNo:'INV-2026-003' },
 ];
 
 const EMPTY_FORM = {
@@ -153,20 +228,146 @@ const EMPTY_FORM = {
   description:'', scope:'',
   items:[{ id:buid(), label:'', amount:'' }],
   customFields:[],
-  advancePct:30, validUntil:'', terms:'', paymentTerms:'', notes:'',
+  // Pricing / payment rows the Image Studio laid out for this quotation
+  quoteRows:null,
+  // Screenshots shown inside the laptop / phone mockups on the letterhead
+  laptopShot:'', phoneShot:'',
+  // Zoom / position of those screenshots inside the mockup screens
+  shotFit:null,
+  // Text typed directly on the letterhead in the Image Studio (subject,
+  // intro, service details, features, domain notes, terms …) — kept so the
+  // next open shows the same letterhead instead of the defaults.
+  letterhead:null,
+  // Optional discount — 'none' | 'amount' | 'percent'
+  discountMode:'none', discountValue:'',
+  // Percentage is the suggestion; advanceAmount is what is actually stored
+  // (and what the admin typed, when advanceManual is on).
+  advancePct:30, advanceAmount:'', advanceManual:false,
+  validUntil:'', terms:'', paymentTerms:'', notes:'',
 };
 const EMPTY_PAY = { amount:'', date:'', method:'Bank Transfer', reference:'', notes:'' };
 
+// Saved letterhead card. The quotation doc stores only the Storage PATH; the
+// bytes are pulled through the SDK (so storage.rules decide who sees them) and
+// shown from an in-memory blob URL. A shareable ?token= link never exists.
+function SavedLetterheadCard({ info, onEdit }) {
+  // `retry` bumps the revision so a failed read can be attempted again without
+  // reloading the page — "photo save aana apram pakkave mudiyala" was a card
+  // that stayed empty forever after one failed fetch.
+  const [retry, setRetry] = useState(0);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  // Dev sessions keep the image in memory (blobUrl) — there is no Storage.
+  const hasBlob = !!info?.blobUrl;
+  const { url: privateUrl, busy, err } = usePrivateUrl(
+    hasBlob ? null : info?.path, !hasBlob && !!info?.path, `${revOf(info?.savedAt)}|${retry}`);
+  const url = info?.blobUrl || privateUrl;
+  const download = () => {
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(info?.path || 'quotation').split('/').slice(-2, -1)[0] || 'letterhead'}.jpg`;
+    a.click();
+  };
+
+  return (
+    <div style={{ display:'flex', flexDirection:'column', gap:7, padding:9, borderRadius:10,
+      background:'rgba(24,199,122,0.07)', border:'1px solid rgba(24,199,122,0.25)' }}>
+      <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+        {url
+          ? <img src={url} alt="Saved quotation letterhead"
+              style={{ width:44, height:62, objectFit:'cover', objectPosition:'top', borderRadius:6,
+                border:`1px solid ${C.border}`, background:'#fff' }} />
+          : <div style={{ width:44, height:62, borderRadius:6, display:'flex', alignItems:'center',
+              justifyContent:'center', border:`1px solid ${C.border}`, background:'rgba(10,24,56,0.6)',
+              color:C.muted, fontSize:9, fontWeight:700 }}>{busy ? '…' : '—'}</div>}
+        <div style={{ flex:1, minWidth:120 }}>
+          <div style={{ fontSize:11, fontWeight:700, color:C.green }}>
+            {info?.edited ? 'Edited letterhead saved' : 'Letterhead image saved'}
+          </div>
+          <div style={{ fontSize:10, color:err ? C.red : C.muted }}>
+            {err ? `${err} The file is still on the quotation — try again.`
+              : busy ? 'Opening the saved image…'
+              : info?.edited
+                ? 'This edited copy is what gets sent to the client.'
+                : 'Ready to view, download or edit again.'}
+          </div>
+        </div>
+        <div style={{ display:'flex', gap:5, flexShrink:0, flexWrap:'wrap', justifyContent:'flex-end' }}>
+          {url && onEdit && (
+            <button type="button" onClick={onEdit}
+              style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 10px', cursor:'pointer',
+                borderRadius:7, background:'rgba(0,102,255,0.16)', border:'1px solid rgba(0,102,255,0.45)',
+                color:'#8CC2FF', fontWeight:700, fontSize:11 }}>
+              <Edit2 size={11}/> Edit
+            </button>
+          )}
+          {url && (
+            <a href={url} target="_blank" rel="noopener noreferrer"
+              style={{ display:'flex', alignItems:'center', gap:5, textDecoration:'none', padding:'6px 10px',
+                borderRadius:7, background:'rgba(24,199,122,0.15)', border:'1px solid rgba(24,199,122,0.35)',
+                color:C.green, fontWeight:700, fontSize:11 }}>
+              <ImageIcon size={11}/> Open
+            </a>
+          )}
+          {url && (
+            <button type="button" onClick={download}
+              style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 10px', cursor:'pointer',
+                borderRadius:7, background:'rgba(24,199,122,0.15)', border:'1px solid rgba(24,199,122,0.35)',
+                color:C.green, fontWeight:700, fontSize:11 }}>
+              <Download size={11}/> Save
+            </button>
+          )}
+          {!url && !busy && (
+            <button type="button" onClick={() => setRetry(n => n + 1)}
+              style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 10px', cursor:'pointer',
+                borderRadius:7, background:'rgba(0,102,255,0.14)', border:'1px solid rgba(0,102,255,0.45)',
+                color:'#8CC2FF', fontWeight:700, fontSize:11 }}>
+              Retry
+            </button>
+          )}
+        </div>
+      </div>
+      {url && (
+        <button type="button" onClick={() => setZoomOpen(true)}
+          title="Open the saved image"
+          style={{ padding:0, border:'none', background:'none', cursor:'zoom-in', display:'block' }}>
+          <img src={url} alt="Saved quotation letterhead preview"
+            style={{ width:'100%', maxHeight:190, objectFit:'cover', objectPosition:'top', borderRadius:8,
+              border:`1px solid ${C.border}`, background:'#fff' }} />
+        </button>
+      )}
+
+      {zoomOpen && url && (
+        <div onClick={() => setZoomOpen(false)}
+          style={{ position:'fixed', inset:0, zIndex:4000, background:'rgba(3,9,22,0.9)',
+            display:'flex', alignItems:'center', justifyContent:'center', padding:24 }}>
+          <img src={url} alt="Saved quotation letterhead — full size"
+            style={{ maxWidth:'94vw', maxHeight:'92vh', borderRadius:8, background:'#fff',
+              boxShadow:'0 24px 70px rgba(0,0,0,0.55)' }} />
+          <button type="button" onClick={() => setZoomOpen(false)}
+            style={{ position:'absolute', top:16, right:18, width:34, height:34, borderRadius:10,
+              border:`1px solid ${C.border}`, background:'rgba(10,24,56,0.9)', color:C.text,
+              fontSize:16, cursor:'pointer' }}>✕</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ERPQuotations() {
-  const { isDevSession } = useAuth();
+  const { isDevSession, profile, currentUser } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
+  const adminName = profile?.name || profile?.email
+    || currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminEmail = profile?.email || currentUser?.email || '';
   const navigate = useNavigate();
 
-  const [quotes,     setQuotes]     = useState([]);
-  const [clients,    setClients]    = useState([]);
+  const [quotes,     setQuotes]     = useState(live ? [] : DEV_QUOTES);
+  const [clients,    setClients]    = useState(live ? [] : DEV_CLIENTS);
   const [templates,  setTemplates]  = useState(live ? [] : QUOTATION_TEMPLATE_SEEDS.map(t => ({ id: seedId(t.serviceCode), ...t })));
   const [payments,   setPayments]   = useState([]);
-  const [devPayments,setDevPayments]= useState([]);
+  const [devPayments,setDevPayments]= useState(live ? [] : DEV_PAYMENTS);
+  const [proofs,     setProofs]     = useState([]);     // advance-payment receipt photos from client
 
   const [filter,     setFilter]     = useState('All');
   const [view,       setView]       = useState('list');   // 'list' | 'form'
@@ -183,6 +384,49 @@ export default function ERPQuotations() {
   const [payForm,  setPayForm]  = useState(EMPTY_PAY);
   const [payError, setPayError] = useState('');
   const [payBusy,  setPayBusy]  = useState(false);
+
+  // Manual balance override (admin sets what is still owed by hand)
+  const [balOpen,   setBalOpen]   = useState(false);
+  const [balValue,  setBalValue]  = useState('');
+  const [balReason, setBalReason] = useState('');
+  const [balError,  setBalError]  = useState('');
+  const [balBusy,   setBalBusy]   = useState(false);
+  const [logOpen,   setLogOpen]   = useState(true);
+
+  // Auto quotation image — bank details feed the letterhead, and the
+  // template is preloaded so "Save & Send" can paint instantly.
+  const [bankDetails, setBankDetails] = useState(null);
+  const [toast, setToast] = useState('');
+
+  // Quotation → shareable image / PDF studio
+  const [studioOpen, setStudioOpen] = useState(false);
+  // /erp/quotations?docdemo=1 → open the studio with a sample quotation so
+  // the document design can be previewed (read-only, writes nothing).
+  const [searchParams] = useSearchParams();
+  const [demoQuote, setDemoQuote] = useState(null);
+  useEffect(() => {
+    if (searchParams.get('docdemo') === '1') {
+      setDemoQuote(DEV_QUOTES[0]);
+      setStudioOpen(true);
+    }
+  }, [searchParams]);
+
+  // Warm the letterhead + bank details once per page visit
+  useEffect(() => {
+    preloadQuotationTemplate();
+    if (!live) return;
+    let alive = true;
+    getDoc(doc(db, 'settings', 'bankDetails'))
+      .then(snap => { if (alive && snap.exists()) setBankDetails(snap.data()); })
+      .catch(() => { /* bank section is optional */ });
+    return () => { alive = false; };
+  }, [live]);
+
+  // Lightweight toast for the auto-send result
+  const showToast = (t) => {
+    setToast(t);
+    setTimeout(() => setToast(''), 4200);
+  };
 
   // Receipt modal
   const [receipt,  setReceipt]  = useState(null);
@@ -231,12 +475,26 @@ export default function ERPQuotations() {
     }, e => { console.error(e); });
   }, [selected, live, devPayments]);
 
+  // ── Payment receipt proofs uploaded by the client ───────────────
+  useEffect(() => {
+    if (!selected) { setProofs([]); return; }
+    if (!live) { setProofs([]); return; }
+    const q = query(collection(db, 'paymentProofs'), where('quotationId', '==', selected));
+    return onSnapshot(q, snap => {
+      setProofs(snap.docs.map(d => ({ id:d.id, ...d.data() }))
+        .sort((a,b) => toMs(b.createdAt) - toMs(a.createdAt)));
+    }, e => { console.error('paymentProofs listener error', e); });
+  }, [selected, live]);
+
   // ── Derived ──────────────────────────────────────────────────────
   const filtered = filter === 'All' ? quotes : quotes.filter(q => q.status === filter);
   const counts   = Object.fromEntries(FILTERS.map(f =>
     [f, f === 'All' ? quotes.length : quotes.filter(q => q.status === f).length]));
 
   const sel        = quotes.find(q => q.id === selected) || null;
+  // Latest copy of the open quotation for timers that fire after this render.
+  const selRef     = useRef(null);
+  useEffect(() => { selRef.current = sel; }, [sel]);
   const selBalance = sel ? balanceOf(sel) : 0;
   const selPaid    = sel ? toInt(sel.paidTotal) : 0;
   const selClient  = sel ? clients.find(c => c.id === sel.clientId) : null;
@@ -253,10 +511,10 @@ Your quotation ${sel.quotationNo || ''} for "${sel.projectTitle}" is ready:
 
 ${lines}
 
-💰 Total: ${formatLKR(sel.totalAmount)}
-📌 Advance (${toInt(sel.advancePct)}%): ${formatLKR(sel.advanceAmount)}
+💰 Total: ${formatLKR(sel.totalAmount)}${discountOf(sel) > 0 ? ` (after ${formatLKR(discountOf(sel))} discount)` : ''}
+📌 Advance ${isManualAdvance(sel) ? '' : `(${toInt(sel.advancePct)}%) `}: ${formatLKR(advanceOf(sel))}
 
-🔗 View & accept in your client portal: ${window.location.origin}/client-login
+${sel.renderImage?.path ? '🖼 Your quotation letterhead is attached inside your client portal (open the link below — it is private to you).\n' : ''}🔗 View & accept in your client portal: ${window.location.origin}/client-login
 
 — ${company.fullName} Team`;
   };
@@ -283,8 +541,52 @@ We've received your payment — thank you! 🙏
   const tplOptions = templates.filter(t => t.serviceName === form.service);
   const tplSel     = templates.find(t => t.id === form.templateId);
 
-  const total          = form.items.reduce((s,i) => s + toInt(i.amount), 0);
-  const advancePreview = Math.round(total * toInt(form.advancePct) / 100);
+  const subtotal       = form.items.reduce((s,i) => s + toInt(i.amount), 0);
+  const discountRaw    = Math.max(0, toInt(form.discountValue));
+  const discountAmount = form.discountMode === 'percent'
+    ? Math.min(subtotal, Math.round(subtotal * Math.min(100, discountRaw) / 100))
+    : form.discountMode === 'amount' ? Math.min(subtotal, discountRaw) : 0;
+  const total          = Math.max(0, subtotal - discountAmount);
+  const autoAdvance    = Math.round(total * toInt(form.advancePct) / 100);
+  // Typed amount wins; an empty box falls back to the percentage.
+  const advancePreview = form.advanceManual && String(form.advanceAmount).trim() !== ''
+    ? Math.min(total, Math.max(0, toInt(form.advanceAmount)))
+    : autoAdvance;
+
+  // Unsaved form data shaped like a quotation doc, so the letterhead preview
+  // and the Image Studio work before the quotation is saved.
+  const editingQuote = editId ? quotes.find(q => q.id === editId) : null;
+  const formPreview = {
+    id: `form-${editId || 'new'}`,
+    quotationNo: editingQuote?.quotationNo || '',
+    clientName: clientSel?.name || '',
+    clientCompany: clientSel?.company || '',
+    projectTitle: form.projectTitle || '',
+    service: form.service || '',
+    description: form.description || '',
+    scope: form.scope || '',
+    items: form.items.filter(i => i.label.trim() && toInt(i.amount) > 0)
+      .map(i => ({ label:i.label, amount:toInt(i.amount) })),
+    totalAmount: total,
+    subtotal,
+    discountAmount,
+    discountMode: form.discountMode,
+    discountValue: discountRaw,
+    advanceAmount: advancePreview,
+    advanceManual: !!form.advanceManual,
+    advancePct: toInt(form.advancePct),
+    validUntil: form.validUntil || '',
+    createdAt: todayISO(),
+    status: 'Draft',
+    laptopShot: form.laptopShot || '',
+    phoneShot: form.phoneShot || '',
+    shotFit: form.shotFit || null,
+    letterhead: form.letterhead || null,
+    quoteRows: form.quoteRows || null,
+    customFields: form.customFields.filter(f => String(f.label || '').trim())
+      .map(f => ({ label:String(f.label).trim(), value:String(f.value || '').trim() })),
+    renderImage: editingQuote?.renderImage || null,
+  };
 
   // ── Form open / close ────────────────────────────────────────────
   const openCreate = () => {
@@ -303,11 +605,26 @@ We've received your payment — thank you! 🙏
       scope:       q.scope || '',
       items:       (q.items || []).map(b => ({ id:b.id || buid(), label:b.label, amount:String(toInt(b.amount)) })),
       customFields:(q.customFields || []).map(f => ({ id:f.id || buid(), label:f.label || '', value:f.value || '' })),
+      quoteRows:   q.quoteRows || null,
+      discountMode: q.discountMode || (discountOf(q) > 0 ? 'amount' : 'none'),
+      discountValue: discountOf(q) > 0
+        ? String(q.discountMode === 'percent' && q.discountValue != null ? toInt(q.discountValue) : discountOf(q))
+        : '',
+      // A stored advance that is not the percentage figure was set by hand
+      // (that is how 8000 vs 8100 happens) — open it as manual so the edit
+      // does not silently snap it back to the rounded percentage.
       advancePct:  toInt(q.advancePct) || 30,
+      advanceAmount: toInt(q.advanceAmount) ? String(toInt(q.advanceAmount)) : '',
+      advanceManual: !!q.advanceManual
+        || (toInt(q.advanceAmount) > 0 && toInt(q.advanceAmount) !== Math.round(toInt(q.totalAmount) * (toInt(q.advancePct) || 30) / 100)),
       validUntil:  q.validUntil || '',
       terms:       q.terms || '',
       paymentTerms:q.paymentTerms || '',
       notes:       q.notes || '',
+      laptopShot:  q.laptopShot || '',
+      phoneShot:   q.phoneShot || '',
+      shotFit:     q.shotFit || null,
+      letterhead:  q.letterhead || null,
     });
     setFormError('');
     setView('form');
@@ -315,6 +632,125 @@ We've received your payment — thank you! 🙏
   };
 
   const closeForm = () => { setView('list'); setEditId(null); setForm(EMPTY_FORM); setFormError(''); };
+
+  // Edits made inside the Image Studio (laptop / phone screenshots, pricing
+  // rows, payment rows). In the form they live in form state and are saved with
+  // the quotation; for a saved quotation they are written straight to Firestore
+  // AND the stored letterhead is re-painted — see queueImageRefresh below.
+  const handleStudioChange = (patch) => {
+    if (view === 'form') { setForm(p => ({ ...p, ...patch })); return; }
+    if (!sel) return;
+    const patched = { ...sel, ...patch };
+    setQuotes(rows => rows.map(q => q.id === sel.id ? { ...q, ...patch } : q));
+    if (!live) return;                       // local demo: nothing to persist
+    updateDoc(doc(db, 'quotations', sel.id), { ...patch, updatedAt: serverTimestamp() })
+      .then(() => queueImageRefresh(patched, sel.id))
+      .catch(e => {
+        // A silent console error is how "it did not save" starts: the studio
+        // still shows the edit, so the only clue the client gets must be this.
+        console.error('quotation studio edit save failed', e);
+        showToast('Could not save that edit to the quotation — check the connection and try again.');
+      });
+  };
+
+
+  // Save the rendered letterhead image onto the quotation (Storage PATH only),
+  // so it stays available after the studio is closed — view / download later.
+  //
+  // The folder is keyed by the client's own uid (quotation-renders/{clientId}/
+  // {quotationId}/…) because that is what lets storage.rules hand the file back
+  // to exactly that one client. No getDownloadURL() anywhere: a tokenised public
+  // URL survives forwarding, screenshots and chat history, and would expose one
+  // client's quotation to anyone the link reaches.
+  const renderPath = (id, clientId) => `quotation-renders/${clientId || 'unassigned'}/${id}/letterhead.jpg`;
+
+  // `edited: true` = saved from the Image Studio (manually touched), so the
+  // auto-renderer must not repaint over it and Send must deliver this copy.
+  const saveQuoteImage = async (id, blob, { edited = false, clientId = '' } = {}) => {
+    // Local demo session: keep the picture in memory so a saved draft can
+    // still be opened, viewed and edited — nothing leaves this tab.
+    if (!live) {
+      const blobUrl = URL.createObjectURL(blob);
+      const local = { blobUrl, edited, savedAt: Date.now() };
+      setQuotes(rows => rows.map(q => q.id === id ? { ...q, renderImage: local } : q));
+      return blobUrl;
+    }
+    const path = renderPath(id, clientId);
+    const r = storageRef(storage, path);
+    // Same path is overwritten on every save — nothing is cached client-side
+    // beyond this tab, but keep the object itself revalidating.
+    await uploadBytes(r, blob, { contentType: 'image/jpeg', cacheControl: 'no-cache' });
+    await updateDoc(doc(db, 'quotations', id), {
+      renderImage: { path, savedAt: serverTimestamp(), edited },
+      updatedAt: serverTimestamp(),
+    });
+    // Local copy carries its own savedAt so the on-screen letterhead refreshes
+    // the moment the upload lands (the path never changes, so nothing else
+    // would tell the viewer the bytes behind it are new).
+    const local = { path, edited, savedAt: Date.now() };
+    setQuotes(rows => rows.map(q => q.id === id ? { ...q, renderImage: local } : q));
+    return path;
+  };
+
+  const handleSaveRender = async (blob) => {
+    const targetId = (view === 'form' ? editId : sel?.id) || null;
+    if (!targetId) throw new Error('Save the quotation first, then save its image.');
+    // This IS the repaint — drop any queued automatic one so it cannot upload a
+    // second copy over the picture the owner just approved.
+    if (imgTimer.current) { clearTimeout(imgTimer.current); imgTimer.current = null; }
+    await saveQuoteImage(targetId, blob, { edited: true, clientId: sel?.clientId || form?.clientId || '' });
+    showToast('Edited image saved — this is the copy the client will receive.');
+  };
+
+  // ── Automatic quotation image ───────────────────────────────────
+  // Every save paints the quotation onto the letterhead with the saved
+  // data, uploads it, and stores the Storage PATH on the doc. Sending
+  // updates the status — the image rides along in the client's own portal,
+  // no WhatsApp hop needed.
+  // Paint + upload the letterhead image. The client portal listens to the
+  // quotation doc, so the moment renderImage lands it is visible there.
+  const saveQuoteImageNow = async (q, id, opts = {}) => {
+    const blob = await renderQuotationImageBlob(q, bankDetails);
+    await saveQuoteImage(id, blob, { clientId: q?.clientId || '', ...opts });
+  };
+
+  const autoQuoteImage = async (q, id, sendNow) => {
+    if (!id || !q) return;
+    try {
+      await saveQuoteImageNow(q, id);
+      showToast(sendNow
+        ? 'Quotation image saved & sent to the client portal.'
+        : 'Quotation image saved automatically.');
+    } catch (e) {
+      console.error('automatic quotation image failed', e);
+      showToast('Quotation saved, but its image could not be built.');
+    }
+  };
+
+  // ── Re-paint the stored letterhead after a studio edit ────────────
+  // The picture the client portal, the preview and "Send" all show is the
+  // STORED bytes, not a live render. So an edit that only updates the document
+  // leaves the old picture everywhere — which is exactly what "oru vali
+  // ellama eruku" (the same image every time) looked like from the owner's
+  // side. Every studio change queues a repaint; debounced so typing one row
+  // does not upload a new copy per keystroke.
+  const imgTimer = useRef(null);
+  const queueImageRefresh = (q, id) => {
+    if (!live || !id || view === 'form') return;   // the form paints on save
+    if (imgTimer.current) clearTimeout(imgTimer.current);
+    imgTimer.current = setTimeout(() => {
+      imgTimer.current = null;
+      const target = selRef.current && selRef.current.id === id ? selRef.current : q;
+      // Keep the owner's "edited in studio" flag — a repaint must not quietly
+      // downgrade the copy that Send is supposed to deliver.
+      saveQuoteImageNow(target, id, { edited: !!target?.renderImage?.edited })
+        .catch(e => {
+          console.error('letterhead repaint failed', e);
+          showToast('The edit saved, but the quotation image could not be rebuilt.');
+        });
+    }, 1400);
+  };
+  useEffect(() => () => { if (imgTimer.current) clearTimeout(imgTimer.current); }, []);
 
   // ── Template copy-on-create ──────────────────────────────────────
   const applyTemplate = (tpl) => {
@@ -392,16 +828,86 @@ We've received your payment — thank you! 🙏
     } catch (e) { console.error('project status sync failed', e); }
   };
 
+  // Image first, then flip to Sent. The portal only lists non-Draft
+  // quotations, so the client always opens a copy that already carries
+  // its letterhead image — no WhatsApp step involved.
+  // If an image is already saved (auto or edited in the studio), that exact
+  // copy is what gets sent — an edited image is never repainted over. An
+  // automatic one is always re-painted first, because the numbers on the
+  // quotation may have moved on since it was last drawn.
+  const sendQuoteWithImage = async (q, id, { forceRepaint = false } = {}) => {
+    let imageOk = false;
+    const inList = quotes.find(r => r.id === id)?.renderImage || null;
+    const stored = q?.renderImage || inList || null;
+    const ownerPicture = !!(stored?.path && stored?.edited) && !forceRepaint;
+    if (live) {
+      if (ownerPicture) {
+        imageOk = true;
+      } else {
+        try { await saveQuoteImageNow({ ...q, id }, id); imageOk = true; }
+        catch (e) { console.error('quotation image before send failed', e); }
+      }
+      try {
+        await updateDoc(doc(db, 'quotations', id), {
+          status: 'Sent', sentAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        setQuotes(rows => rows.map(r => r.id === id ? { ...r, status: 'Sent' } : r));
+        await syncProjectStatus({ ...q, id }, 'Sent');
+      } catch (e) {
+        console.error(e);
+        setLoadError('Could not mark the quotation as sent.');
+        return;
+      }
+    } else {
+      setQuotes(rows => rows.map(r => r.id === id ? { ...r, status: 'Sent' } : r));
+    }
+    showToast(imageOk
+      ? 'Quotation sent to the client portal with its letterhead image.'
+      : 'Quotation sent — the image could not be built this time.');
+  };
+
   // ── Save (create or update) ──────────────────────────────────────
   const handleSave = async (sendNow = false) => {
-    if (!form.clientId)           { setFormError('Select a client.'); return; }
+    // Drafts can be saved without a client — only sending needs one.
+    if (sendNow && !form.clientId) { setFormError('Select a client before sending the quotation.'); return; }
     if (!form.projectTitle.trim()) { setFormError('Enter the project / service title.'); return; }
     const items = form.items.filter(i => i.label.trim() && toInt(i.amount) > 0)
       .map(i => ({ id:i.id, label:i.label.trim(), amount:toInt(i.amount) }));
     if (!items.length) { setFormError('Add at least one line item with a description and amount.'); return; }
 
-    const tot    = items.reduce((s,i) => s + i.amount, 0);
-    const advPct = toInt(form.advancePct);
+    const subtotal  = items.reduce((s,i) => s + i.amount, 0);
+    const advPct    = toInt(form.advancePct);
+    const discRaw   = Math.max(0, toInt(form.discountValue));
+    const discAmt   = form.discountMode === 'percent'
+      ? Math.min(subtotal, Math.round(subtotal * Math.min(100, discRaw) / 100))
+      : form.discountMode === 'amount' ? Math.min(subtotal, discRaw) : 0;
+    const tot       = Math.max(0, subtotal - discAmt);
+    const advManual = !!form.advanceManual && String(form.advanceAmount).trim() !== '';
+    const finalAdv  = advManual
+      ? Math.min(tot, Math.max(0, toInt(form.advanceAmount)))
+      : Math.round(tot * advPct / 100);
+    // Money audit — an edit that moves the total, the discount or the advance
+    // leaves a who/when line, exactly like a payment does.
+    const currentQuote = editId ? quotes.find(q => q.id === editId) : null;
+    const moneyLog = Array.isArray(currentQuote?.moneyLog) ? [...currentQuote.moneyLog] : [];
+    if (currentQuote) {
+      const changes = [];
+      if (toInt(currentQuote.totalAmount) !== tot) {
+        changes.push(`Total ${formatLKR(currentQuote.totalAmount)} → ${formatLKR(tot)}`
+          + (discAmt > 0 ? ` (items ${formatLKR(subtotal)} − discount ${formatLKR(discAmt)})` : ''));
+      }
+      if (toInt(currentQuote.advanceAmount) !== finalAdv) {
+        changes.push(`Advance ${formatLKR(currentQuote.advanceAmount)} → ${formatLKR(finalAdv)}`
+          + (advManual ? ' (set by hand)' : ` (${advPct}%)`));
+      }
+      if (changes.length) {
+        moneyLog.push({
+          at: new Date().toISOString(), by: adminName, kind: 'edit',
+          text: changes.join(' · '),
+        });
+      }
+    }
+
     const base = {
       clientId:     form.clientId,
       clientName:   clientSel?.name || '',
@@ -416,45 +922,83 @@ We've received your payment — thank you! 🙏
         .map(f => ({ id:f.id, label:String(f.label || '').trim(), value:String(f.value || '').trim() }))
         .filter(f => f.label),
       items,
+      subtotal,
+      discountMode: form.discountMode === 'percent' || form.discountMode === 'amount' ? form.discountMode : 'none',
+      discountValue: discRaw,
+      discountAmount: discAmt,
       totalAmount:  tot,
       advancePct:   advPct,
-      advanceAmount:Math.round(tot * advPct / 100),
+      advanceAmount: finalAdv,
+      advanceManual: advManual,
       terms:        form.terms,
       paymentTerms: form.paymentTerms,
       notes:        form.notes,
+      laptopShot:   form.laptopShot || '',
+      phoneShot:    form.phoneShot || '',
+      shotFit:      form.shotFit || null,
+      // Studio-typed letterhead text — preserved on every plain save so a
+      // later auto-repaint prints the same wording the owner approved.
+      ...(form.letterhead ? { letterhead: form.letterhead } : {}),
+      quoteRows:    form.quoteRows || null,
       validUntil:   form.validUntil,
       updatedAt:    serverTimestamp(),
+      ...(currentQuote && moneyLog.length !== (currentQuote.moneyLog || []).length ? { moneyLog } : {}),
     };
 
     setSaving(true);
     setFormError('');
 
+    // A manually edited letterhead (Image Studio) is never auto-repainted on a
+    // plain save — the admin's edited image is the one that goes out. BUT that
+    // only holds while the save does not change what the letterhead prints:
+    // keeping an edited picture across a row/screenshot edit is precisely how a
+    // quotation went on showing the same old image after every change.
+    const printedSig = (o) => JSON.stringify([o?.quoteRows ?? null, o?.laptopShot ?? '', o?.phoneShot ?? '',
+      o?.shotFit ?? null, o?.letterhead ?? null]);
+    const keepEditedImage = !!(currentQuote?.renderImage?.edited && currentQuote?.renderImage?.path)
+      && printedSig(currentQuote) === printedSig(form);
+
     try {
+      let savedId = editId || null;
+      let savedQuote = null;
       if (editId) {
         const current = quotes.find(q => q.id === editId);
         const patch = { ...base };
-        if (sendNow && current?.status === 'Draft') { patch.status = 'Sent'; patch.sentAt = serverTimestamp(); }
         if (live) {
           await updateDoc(doc(db, 'quotations', editId), patch);
         } else {
           setQuotes(p => p.map(q => q.id === editId ? { ...q, ...patch } : q));
         }
+        savedQuote = { ...(current || {}), ...base, ...patch, id: editId };
       } else {
         const quotationNo = live ? await nextNumber('quotations', 'Q') : `Q-${Date.now().toString().slice(-6)}`;
         // Link to the client's open pipeline project (created when the lead was accepted)
         const linkedProj = await findLinkedProject(form.clientId, form.projectTitle);
+        // Always created as Draft — it flips to Sent only after the
+        // letterhead image is stored, so the client never sees a
+        // quotation without its image.
         const docData = { ...base, quotationNo, projectId: linkedProj?.id || null, paidTotal:0, paymentsCount:0,
-                          status: sendNow ? 'Sent' : 'Draft',
-                          ...(sendNow ? { sentAt: serverTimestamp() } : {}),
-                          createdAt: serverTimestamp() };
+                          status: 'Draft', createdAt: serverTimestamp() };
         if (live) {
-          await addDoc(collection(db, 'quotations'), docData);
+          const ref = await addDoc(collection(db, 'quotations'), docData);
+          savedId = ref.id;
+          savedQuote = { ...docData, id: ref.id };
         } else {
-          setQuotes(p => [{ id:`QT${Date.now()}`, ...docData, createdAt: new Date().toISOString() }, ...p]);
+          const localId = `QT${Date.now()}`;
+          setQuotes(p => [{ id:localId, ...docData, createdAt: new Date().toISOString() }, ...p]);
+          savedId = localId;
+          savedQuote = { ...docData, id: localId };
         }
       }
       setSaving(false);
       closeForm();
+      if (savedId) setSelected(savedId);
+      // Automatic image (paint → upload → renderImage) and send when asked.
+      if (savedQuote) {
+        if (sendNow) await sendQuoteWithImage(savedQuote, savedId, { forceRepaint: !keepEditedImage });
+        else if (keepEditedImage) showToast('Saved — your edited letterhead image is kept.');
+        else await autoQuoteImage(savedQuote, savedId, false);
+      }
     } catch (e) {
       console.error(e);
       setFormError('Could not save the quotation. Please try again.');
@@ -477,9 +1021,43 @@ We've received your payment — thank you! 🙏
     }
   };
 
-  const handleSend      = (qid) => patchQuote(qid, { status:'Sent', sentAt: serverTimestamp() });
+  // Send to Client = save the letterhead image first, then mark Sent.
+  const handleSend = async (qid) => {
+    const q = quotes.find(x => x.id === qid);
+    if (!q) return;
+    if (!q.clientId) {
+      showToast('This draft has no client — select one, then send.');
+      openEdit(q);
+      return;
+    }
+    await sendQuoteWithImage(q, qid);
+  };
+
+  // Re-deliver an already-sent quotation after its image was edited.
+  // The saved image is reused as-is (never repainted) and the client's
+  // portal shows the fresh copy instantly.
+  const handleResendImage = async (qid) => {
+    const q = quotes.find(x => x.id === qid);
+    if (!q) return;
+    await sendQuoteWithImage(q, qid);
+  };
   const handleAccept    = (qid) => patchQuote(qid, { status:'Accepted', acceptedAt: serverTimestamp() });
   const handleStartWork = (qid) => patchQuote(qid, { status:'In Progress' });
+
+  // ── Client-uploaded advance payment receipts ─────────────────────
+  // Verify marks the photo approved (then use Record Payment to stamp
+  // Advance Paid); Reject sends the client a reason so they re-upload.
+  const reviewProof = async (p, status) => {
+    let reviewNote = '';
+    if (status === 'Rejected') {
+      const reason = window.prompt('Reason for rejection (shown to the client):', 'Receipt not readable — please upload a clearer photo.');
+      if (reason === null) return;
+      reviewNote = reason || 'The receipt could not be verified.';
+    }
+    try {
+      await updateDoc(doc(db, 'paymentProofs', p.id), { status, reviewNote, reviewedAt: serverTimestamp() });
+    } catch (e) { console.error('Failed to review payment receipt', e); }
+  };
 
   // ── Duplicate (always creates a new Draft) ───────────────────────
   const handleDuplicate = async (q) => {
@@ -489,8 +1067,13 @@ We've received your payment — thank you! 🙏
       projectTitle:q.projectTitle, description:q.description || '', scope:q.scope || '',
       items:(q.items || []).map(b => ({ id:buid(), label:b.label, amount:toInt(b.amount) })),
       customFields:(q.customFields || []).map(f => ({ id:buid(), label:f.label || '', value:f.value || '' })),
+      quoteRows:q.quoteRows || null,
+      // Screenshots (and their crop) belong to the original client's project,
+      // so a duplicate starts without them.
+      subtotal: subtotalOf(q),
+      discountMode:q.discountMode || 'none', discountValue:toInt(q.discountValue), discountAmount:discountOf(q),
       totalAmount:toInt(q.totalAmount), advancePct:toInt(q.advancePct),
-      advanceAmount:toInt(q.advanceAmount),
+      advanceAmount:advanceOf(q), advanceManual:isManualAdvance(q),
       terms:q.terms || '', paymentTerms:q.paymentTerms || '', notes:q.notes || '',
       validUntil:q.validUntil || '',
       paidTotal:0, paymentsCount:0, status:'Draft', updatedAt: serverTimestamp(),
@@ -506,9 +1089,12 @@ We've received your payment — thank you! 🙏
     }
   };
 
-  // ── Delete (blocked when payments/receipts exist) ────────────────
+  // ── Delete ───────────────────────────────────────────────────────
+  // A quotation can always be removed. Saved payment receipts / paid invoices
+  // are NOT touched — they live in Invoice Centre as the money history, so
+  // deleting a quotation can never erase proof that money was received.
   const askDelete = (q) =>
-    setDelConfirm({ row:q, blocked: toInt(q.paidTotal) > 0 || toInt(q.paymentsCount) > 0 });
+    setDelConfirm({ row:q, hadPayments: toInt(q.paidTotal) > 0 || toInt(q.paymentsCount) > 0 });
 
   const handleDelete = async () => {
     const { row } = delConfirm;
@@ -524,10 +1110,53 @@ We've received your payment — thank you! 🙏
 
   // ── Record payment ───────────────────────────────────────────────
   const openPay = (q) => {
-    setPayForm({ ...EMPTY_PAY, date: todayISO() });
+    // Pre-fill the advance the quotation asks for (the exact figure, not the
+    // rounded percentage) — the admin still types over it if the client sent
+    // something different.
+    const bal = balanceOf(q);
+    const adv = advanceOf(q);
+    const suggest = toInt(q.paidTotal) === 0 && adv > 0 ? String(Math.min(adv, bal)) : '';
+    setPayForm({ ...EMPTY_PAY, date: todayISO(), amount: suggest });
     setPayError('');
     setSelected(q.id);
     setPayOpen(true);
+  };
+
+  // Mirror a recorded payment into the Invoices module as a paid invoice, so
+  // the advance does not live only inside the quotation. Best-effort: a failed
+  // invoice never rolls back a payment the client already made.
+  const createPaymentInvoice = async (q, pay, kind, amt, paymentId) => {
+    if (!live) return null;
+    try {
+      const invoiceNo = await nextInvoiceNumber();
+      const client = clients.find(c => c.id === q.clientId) || null;
+      const ref = await addDoc(collection(db, 'invoices'), {
+        invoiceNo,
+        clientId: q.clientId || '',
+        clientName: q.clientName || client?.name || 'Client',
+        clientCompany: q.clientCompany || client?.company || '',
+        clientEmail: client?.loginEmail || client?.email || '',
+        description: `${KIND_LABEL[kind]} received — ${q.projectTitle || q.quotationNo || 'Quotation'}`,
+        milestone: kind === 'Advance' ? 'Advance Payment' : kind === 'Final' ? 'Final Delivery' : 'Development Milestone',
+        amountValue: amt,
+        amount: `LKR ${amt.toLocaleString('en-US')}`,
+        status: 'paid',
+        issuedAt: pay.date,
+        paidAt: pay.date,
+        quotationId: q.id,
+        quotationNo: q.quotationNo || '',
+        paymentId: paymentId || '',
+        receiptNo: pay.receiptNo || '',
+        paymentKind: kind,
+        recordedBy: adminName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { id: ref.id, invoiceNo };
+    } catch (e) {
+      console.error('linked invoice failed', e);
+      return null;
+    }
   };
 
   const handlePaySave = async () => {
@@ -540,6 +1169,8 @@ We've received your payment — thank you! 🙏
     setPayError('');
 
     const receiptNo = live ? await nextNumber('receipts', 'R') : `R-${Date.now().toString().slice(-6)}`;
+    const kind = paymentKindOf(sel, amt);
+    const date = payForm.date || todayISO();
     const pay = {
       quotationId: sel.id,
       quotationNo: sel.quotationNo || '',
@@ -547,45 +1178,184 @@ We've received your payment — thank you! 🙏
       clientName:  sel.clientName || '',
       clientCompany: sel.clientCompany || '',
       amount:      amt,
-      date:        payForm.date || todayISO(),
+      date,
       method:      payForm.method,
       reference:   payForm.reference || '',
       notes:       payForm.notes || '',
       receiptNo,
+      kind,
+      recordedBy:  adminName,
+      recordedByEmail: adminEmail,
+      balanceBefore: selBalance,
+      balanceAfter: Math.max(0, selBalance - amt),
       createdAt:   serverTimestamp(),
     };
 
     // Auto status: Accepted → Advance Paid → In Progress → Completed (balance 0)
     const paidTotal = selPaid + amt;
-    const nextSt = paidTotal >= toInt(sel.totalAmount) ? 'Completed'
+    const nextSt = paidTotal >= toInt(sel.totalAmount) || selBalance - amt <= 0 ? 'Completed'
       : (sel.status === 'In Progress' ? 'In Progress' : 'Advance Paid');
 
+    const nowIso = new Date().toISOString();
+    const prevLog = Array.isArray(sel.moneyLog) ? sel.moneyLog : [];
+
     try {
+      let invoiceNo = '';
+      let paymentId = '';
       if (live) {
         const ref = await addDoc(collection(db, 'payments'), pay);
-        await updateDoc(doc(db, 'quotations', sel.id), {
+        paymentId = ref.id;
+        // Park the payment in the Invoices module (the advance included).
+        const inv = await createPaymentInvoice(sel, { ...pay, date }, kind, amt, paymentId);
+        if (inv) {
+          invoiceNo = inv.invoiceNo;
+          try { await updateDoc(doc(db, 'payments', ref.id), { invoiceNo, invoiceId: inv.id }); }
+          catch (e) { console.error('payment → invoice link failed', e); }
+        }
+        await syncFinanceIncome({
+          paymentId: ref.id,
+          payment: { ...pay, invoiceNo, invoiceId: inv?.id || '' },
+          adminName,
+          adminEmail: adminEmail || '',
+          live,
+        });
+
+        const quotePatch = {
           paidTotal,
           paymentsCount: toInt(sel.paymentsCount) + 1,
           status: nextSt,
+          moneyLog: [...prevLog, {
+            at: nowIso, by: adminName, kind:'payment',
+            text: `${KIND_LABEL[kind]} of ${formatLKR(amt)} recorded — ${receiptNo}`
+              + ` · balance ${formatLKR(selBalance)} → ${formatLKR(Math.max(0, selBalance - amt))}`
+              + (invoiceNo ? ` · invoice ${invoiceNo}` : ''),
+          }],
           updatedAt: serverTimestamp(),
-        });
-        setReceipt({ ...pay, id: ref.id, createdAt: new Date() });
+        };
+        // A manual balance follows the money: reduce it by what was just paid.
+        if (isManualBalance(sel)) quotePatch.balanceOverride = Math.max(0, toInt(sel.balanceOverride) - amt);
+
+        await updateDoc(doc(db, 'quotations', sel.id), quotePatch);
+        setReceipt({ ...pay, id: paymentId, invoiceNo, createdAt: new Date() });
         // Advance paid / fully paid → move the linked project forward too
         await syncProjectStatus({ ...sel }, nextSt);
       } else {
         const pid = `pay${Date.now()}`;
-        setDevPayments(p => [{ ...pay, id:pid, createdAt: new Date().toISOString() }, ...p]);
+        const devPay = { ...pay, id: pid, createdAt: nowIso };
+        setDevPayments(p => [devPay, ...p]);
+        await syncFinanceIncome({ paymentId: pid, payment: devPay, adminName, adminEmail: adminEmail || '', live });
         setQuotes(p => p.map(q => q.id === sel.id
-          ? { ...q, paidTotal, paymentsCount:toInt(sel.paymentsCount)+1, status:nextSt } : q));
+          ? {
+              ...q, paidTotal, paymentsCount:toInt(sel.paymentsCount)+1, status:nextSt,
+              ...(isManualBalance(sel) ? { balanceOverride: Math.max(0, toInt(sel.balanceOverride) - amt) } : {}),
+              moneyLog: [...prevLog, {
+                at: nowIso, by: adminName, kind:'payment',
+                text: `${KIND_LABEL[kind]} of ${formatLKR(amt)} recorded — ${receiptNo}`
+                  + ` · balance ${formatLKR(selBalance)} → ${formatLKR(Math.max(0, selBalance - amt))}`,
+              }],
+            }
+          : q));
         setReceipt({ ...pay, id: pid, createdAt: new Date() });
       }
       setPayOpen(false);
       setPayForm(EMPTY_PAY);
+      if (invoiceNo) showToast(`Payment recorded — invoice ${invoiceNo} was added to the Invoices module.`);
     } catch (e) {
       console.error(e);
       setPayError('Could not record the payment. Please try again.');
     }
     setPayBusy(false);
+  };
+
+  // ── Manual balance override ──────────────────────────────────────
+  const openBalance = () => {
+    if (!sel) return;
+    setBalValue(String(balanceOf(sel)));
+    setBalReason('');
+    setBalError('');
+    setBalOpen(true);
+  };
+
+  const handleBalanceSave = async () => {
+    if (!sel) return;
+    if (String(balValue).trim() === '') { setBalError('Enter the balance — 0 means fully settled.'); return; }
+    const val = toInt(balValue);
+    if (val < 0) { setBalError('Balance cannot be negative.'); return; }
+
+    const now = new Date().toISOString();
+    const before = balanceOf(sel);
+    const reason = balReason.trim() || 'Adjusted by admin';
+    const prevLog = Array.isArray(sel.moneyLog) ? sel.moneyLog : [];
+
+    // Keep the lifecycle honest when the balance lands on zero (or leaves it).
+    let nextSt = sel.status;
+    if (val === 0 && sel.status !== 'Completed') nextSt = 'Completed';
+    if (val > 0 && sel.status === 'Completed') nextSt = 'In Progress';
+
+    const patch = {
+      balanceManual: true,
+      balanceOverride: val,
+      balanceSetAt: now,
+      balanceSetBy: adminName,
+      moneyLog: [...prevLog, {
+        at: now, by: adminName, kind:'balance',
+        text: `Balance set manually: ${formatLKR(before)} → ${formatLKR(val)} — ${reason}`,
+      }],
+      ...(nextSt !== sel.status ? { status: nextSt } : {}),
+      updatedAt: serverTimestamp(),
+    };
+    const localPatch = { ...patch };
+    delete localPatch.updatedAt;
+
+    setBalBusy(true);
+    setBalError('');
+    try {
+      if (live) {
+        await updateDoc(doc(db, 'quotations', sel.id), patch);
+        if (nextSt !== sel.status) await syncProjectStatus({ ...sel }, nextSt);
+      }
+      setQuotes(rows => rows.map(q => q.id === sel.id ? { ...q, ...localPatch } : q));
+      setBalOpen(false);
+      showToast(`Balance for ${sel.quotationNo || sel.id} is now ${formatLKR(val)}.`);
+    } catch (e) {
+      console.error(e);
+      setBalError('Could not save the balance. Please try again.');
+    } finally {
+      setBalBusy(false);
+    }
+  };
+
+  const handleBalanceReset = async () => {
+    if (!sel) return;
+    const now = new Date().toISOString();
+    const prevLog = Array.isArray(sel.moneyLog) ? sel.moneyLog : [];
+    const patch = {
+      balanceManual: false,
+      balanceOverride: null,
+      balanceSetAt: now,
+      balanceSetBy: adminName,
+      moneyLog: [...prevLog, {
+        at: now, by: adminName, kind:'balance',
+        text: `Manual balance cleared — back to automatic (${formatLKR(autoBalanceOf(sel))})`,
+      }],
+      updatedAt: serverTimestamp(),
+    };
+    const localPatch = { ...patch };
+    delete localPatch.updatedAt;
+
+    setBalBusy(true);
+    setBalError('');
+    try {
+      if (live) await updateDoc(doc(db, 'quotations', sel.id), patch);
+      setQuotes(rows => rows.map(q => q.id === sel.id ? { ...q, ...localPatch } : q));
+      setBalOpen(false);
+      showToast(`Balance is automatic again — ${formatLKR(autoBalanceOf(sel))} due.`);
+    } catch (e) {
+      console.error(e);
+      setBalError('Could not reset the balance. Please try again.');
+    } finally {
+      setBalBusy(false);
+    }
   };
 
   // ── Action guards ────────────────────────────────────────────────
@@ -600,6 +1370,50 @@ We've received your payment — thank you! 🙏
         @media (max-width: 1100px) {
           .qt-split  { grid-template-columns: 1fr !important; }
           .qt-sticky { position: static !important; }
+        }
+        /* Phone view: panels arrive as app-style bottom sheets */
+        .qt-sheet-backdrop { display: none; }
+        .qt-sheet-grip { display: none; }
+        @media (max-width: 640px) {
+          .qt-sheet-backdrop {
+            display: block; position: fixed; inset: 0; z-index: 149;
+            background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+            animation: qtFade 0.2s ease;
+          }
+          .qt-form-sheet, .qt-detail-sheet {
+            position: fixed !important;
+            left: 0; right: 0; bottom: 0; top: auto !important;
+            width: 100% !important; max-width: 100% !important;
+            max-height: 92dvh !important; height: auto !important;
+            overflow-y: auto !important; -webkit-overflow-scrolling: touch;
+            z-index: 150;
+            margin: 0 !important;
+            padding: 0 12px calc(14px + env(safe-area-inset-bottom)) !important;
+            border-radius: 22px 22px 0 0 !important;
+            background: #06112B !important;
+            border-left: none !important; border-right: none !important; border-bottom: none !important;
+            box-shadow: 0 -24px 70px rgba(0,0,0,0.65);
+            animation: qtSheetUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+          .qt-form-sheet { gap: 12px !important; padding-top: 6px !important; }
+          .qt-form-sheet .qt-sticky { position: static !important; max-height: none !important; }
+          .qt-detail-sheet > div:first-child,
+          .qt-detail-sheet .qt-detail-head { border-radius: 22px 22px 0 0; }
+          .qt-detail-body { max-height: none !important; overflow: visible !important; padding-bottom: 6px !important; }
+          .qt-form-sheet .qt-form-actions {
+            position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom)); z-index: 3;
+            background: linear-gradient(to top, #06112B 72%, rgba(6,17,43,0));
+            padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+            margin-top: -2px;
+          }
+          .qt-sheet-grip {
+            display: flex; justify-content: center; align-items: center;
+            grid-column: 1 / -1; padding: 10px 0 4px; position: sticky; top: 0; z-index: 4;
+            background: inherit; border-radius: 22px 22px 0 0;
+          }
+          .qt-sheet-grip span { width: 44px; height: 4px; border-radius: 99px; background: rgba(145,160,188,0.5); }
+          @keyframes qtSheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+          @keyframes qtFade { from { opacity: 0; } to { opacity: 1; } }
         }
         @media print {
           body * { visibility: hidden !important; }
@@ -617,7 +1431,10 @@ We've received your payment — thank you! 🙏
 
       {/* ═══════════════ CREATE / EDIT FORM ═══════════════ */}
       {view === 'form' && (
-        <div className="qt-split" style={{ display:'grid', gridTemplateColumns:'1fr 340px', gap:16, alignItems:'start' }}>
+        <>
+        <div className="qt-sheet-backdrop" onClick={closeForm}/>
+        <div className="qt-split qt-form-sheet" style={{ display:'grid', gridTemplateColumns:'1fr 340px', gap:16, alignItems:'start' }}>
+          <div className="qt-sheet-grip"><span/></div>
 
           {/* Left — form */}
           <div style={{ display:'flex', flexDirection:'column', gap:12, minWidth:0 }}>
@@ -630,7 +1447,12 @@ We've received your payment — thank you! 🙏
                     Client → Service → Template, then edit and save as draft or send to the client
                   </div>
                 </div>
-                <ERPBtn variant="ghost" onClick={closeForm}>✕ Cancel</ERPBtn>
+                <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                  <ERPBtn variant="secondary" onClick={() => setStudioOpen(true)} title="Preview the letterhead and export as image / PDF">
+                    <ImageIcon size={13}/> Letterhead / Image
+                  </ERPBtn>
+                  <ERPBtn variant="ghost" onClick={closeForm}>✕ Cancel</ERPBtn>
+                </div>
               </div>
             </ERPPanel>
 
@@ -762,8 +1584,24 @@ We've received your payment — thank you! 🙏
                 ))}
 
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 130px 32px', gap:8, padding:'10px 4px 4px', borderTop:`1px solid ${C.border}` }}>
-                  <span style={{ fontSize:12, fontWeight:700, color:C.muted, textAlign:'right', paddingRight:8 }}>Total</span>
-                  <span style={{ fontSize:15, fontWeight:900, color:C.text, textAlign:'right', paddingRight:12 }}>
+                  <span style={{ fontSize:11, fontWeight:600, color:C.muted, textAlign:'right', paddingRight:8 }}>Items subtotal</span>
+                  <span style={{ fontSize:12, fontWeight:700, color:C.subtle, textAlign:'right', paddingRight:12 }}>
+                    LKR {subtotal.toLocaleString('en-US')}
+                  </span>
+                  <span/>
+                  {discountAmount > 0 && (
+                    <>
+                      <span style={{ fontSize:11, fontWeight:600, color:C.muted, textAlign:'right', paddingRight:8 }}>
+                        Discount {form.discountMode === 'percent' ? `(${discountRaw}%)` : ''}
+                      </span>
+                      <span style={{ fontSize:12, fontWeight:700, color:C.amber, textAlign:'right', paddingRight:12 }}>
+                        − LKR {discountAmount.toLocaleString('en-US')}
+                      </span>
+                      <span/>
+                    </>
+                  )}
+                  <span style={{ fontSize:12, fontWeight:800, color:C.text, textAlign:'right', paddingRight:8, paddingTop:4 }}>Total payable</span>
+                  <span style={{ fontSize:15, fontWeight:900, color:C.text, textAlign:'right', paddingRight:12, paddingTop:2 }}>
                     LKR {total.toLocaleString('en-US')}
                   </span>
                   <span/>
@@ -775,23 +1613,100 @@ We've received your payment — thank you! 🙏
             <ERPPanel>
               <ERPPanelHeader title="5 · Payment Terms" icon="💰"/>
               <div style={{ padding:'14px 18px', display:'flex', flexDirection:'column', gap:14 }}>
+                {/* Discount — optional, keeps the item list untouched */}
+                <div>
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, flexWrap:'wrap', marginBottom:8 }}>
+                    <label style={{ fontSize:11, fontWeight:600, color:C.subtle }}>Discount (optional)</label>
+                    <div style={{ display:'flex', gap:5 }}>
+                      {[
+                        { id:'none',    label:'No discount' },
+                        { id:'amount',  label:'LKR' },
+                        { id:'percent', label:'%' },
+                      ].map(d => (
+                        <button key={d.id} type="button"
+                          onClick={() => setForm(p => ({ ...p, discountMode:d.id, discountValue:d.id === 'none' ? '' : p.discountValue }))}
+                          style={{
+                            padding:'4px 10px', borderRadius:16, fontSize:10.5, fontWeight:700, cursor:'pointer',
+                            background: form.discountMode === d.id ? 'rgba(245,185,66,0.16)' : 'rgba(10,24,56,0.8)',
+                            color: form.discountMode === d.id ? C.amber : C.muted,
+                            border:`1px solid ${form.discountMode === d.id ? 'rgba(245,185,66,0.45)' : C.border}`,
+                          }}>
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {form.discountMode !== 'none' && (
+                    <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+                      <input type="number" min={0} max={form.discountMode === 'percent' ? 100 : undefined}
+                        value={form.discountValue}
+                        onChange={e => setForm(p => ({ ...p, discountValue:e.target.value }))}
+                        placeholder={form.discountMode === 'percent' ? 'e.g. 5' : 'e.g. 2000'}
+                        style={{ width:120, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, borderRadius:8,
+                          padding:'7px 10px', color:C.text, fontSize:12, outline:'none' }}/>
+                      <span style={{ fontSize:11, color:C.muted }}>{form.discountMode === 'percent' ? '%' : 'LKR'} off</span>
+                      <span style={{ fontSize:12, fontWeight:800, color:C.amber }}>
+                        = − LKR {discountAmount.toLocaleString('en-US')}
+                      </span>
+                      <span style={{ fontSize:10.5, color:C.muted }}>Total payable LKR {total.toLocaleString('en-US')}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ height:1, background:C.border }}/>
+
                 <div>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8, flexWrap:'wrap', gap:6 }}>
                     <label style={{ fontSize:11, fontWeight:600, color:C.subtle }}>Advance Payment</label>
                     <div style={{ display:'flex', gap:8, alignItems:'center' }}>
                       <input type="number" min={0} max={100} value={form.advancePct}
-                        onChange={e => setForm(p => ({ ...p, advancePct:Math.min(100, Math.max(0, Number(e.target.value) || 0)) }))}
+                        onChange={e => setForm(p => ({ ...p, advancePct:Math.min(100, Math.max(0, Number(e.target.value) || 0)), advanceManual:false }))}
                         style={{ width:50, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, borderRadius:7,
                           padding:'4px 8px', color:C.text, fontSize:12, outline:'none', textAlign:'center' }}/>
                       <span style={{ fontSize:12, color:C.muted }}>%</span>
-                      <span style={{ fontSize:13, fontWeight:800, color:C.green }}>= LKR {advancePreview.toLocaleString('en-US')}</span>
+                      <span style={{ fontSize:12, fontWeight:700, color:C.muted }}>= LKR {autoAdvance.toLocaleString('en-US')}</span>
                     </div>
                   </div>
                   <input type="range" min={0} max={100} value={form.advancePct}
-                    onChange={e => setForm(p => ({ ...p, advancePct:Number(e.target.value) }))}
+                    onChange={e => setForm(p => ({ ...p, advancePct:Number(e.target.value), advanceManual:false }))}
                     style={{ width:'100%', accentColor:C.blue }}/>
                   <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, color:C.muted, marginTop:2 }}>
                     <span>0%</span><span>50%</span><span>100%</span>
+                  </div>
+
+                  {/* Exact figure the client pays — typing here wins over the % */}
+                  <div style={{ marginTop:12, padding:'10px 12px', borderRadius:10,
+                    background: form.advanceManual ? 'rgba(0,217,255,0.07)' : 'rgba(10,24,56,0.6)',
+                    border:`1px solid ${form.advanceManual ? 'rgba(0,217,255,0.35)' : C.border}` }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+                      <label style={{ fontSize:10.5, fontWeight:600, color:C.subtle }}>
+                        Advance amount (LKR) — type the exact amount received
+                      </label>
+                      {form.advanceManual && (
+                        <button type="button"
+                          onClick={() => setForm(p => ({ ...p, advanceManual:false, advanceAmount:'' }))}
+                          style={{ background:'none', border:'none', color:C.cyan, fontSize:10, fontWeight:700, cursor:'pointer' }}>
+                          Use {form.advancePct}% instead
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display:'flex', gap:8, alignItems:'center', marginTop:6, flexWrap:'wrap' }}>
+                      <input type="number" min={0} max={total}
+                        value={form.advanceManual ? form.advanceAmount : String(advancePreview || '')}
+                        onChange={e => setForm(p => ({ ...p, advanceAmount:e.target.value, advanceManual:true }))}
+                        style={{ width:150, background:'rgba(10,24,56,0.8)',
+                          border:`1px solid ${form.advanceManual ? 'rgba(0,217,255,0.5)' : C.border}`, borderRadius:8,
+                          padding:'7px 10px', color:C.text, fontSize:13, fontWeight:700, outline:'none', textAlign:'right' }}/>
+                      {form.advanceManual && (
+                        <span style={{ fontSize:9.5, fontWeight:800, color:C.cyan, padding:'2px 7px', borderRadius:5,
+                          background:'rgba(0,217,255,0.12)', border:'1px solid rgba(0,217,255,0.3)' }}>
+                          SET BY HAND
+                        </span>
+                      )}
+                      <span style={{ fontSize:10.5, color:C.muted }}>
+                        Balance after advance: LKR {Math.max(0, total - advancePreview).toLocaleString('en-US')}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -819,7 +1734,7 @@ We've received your payment — thank you! 🙏
             </ERPPanel>
 
             {/* Actions */}
-            <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
+            <div className="qt-form-actions" style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
               <ERPBtn variant="secondary" onClick={closeForm} style={{ flex:1, minWidth:110, justifyContent:'center' }}>Cancel</ERPBtn>
               <ERPBtn variant="ghost" onClick={() => handleSave(false)} disabled={saving}
                 style={{ flex:1, minWidth:110, justifyContent:'center' }}>💾 Save Draft</ERPBtn>
@@ -831,12 +1746,23 @@ We've received your payment — thank you! 🙏
           </div>
 
           {/* Right — live preview */}
-          <ERPPanel className="qt-sticky" style={{ position:'sticky', top:0 }}>
+          <ERPPanel className="qt-sticky" style={{ position:'sticky', top:0, maxHeight:'calc(100vh - 110px)', overflowY:'auto' }}>
             <ERPPanelHeader title="Preview" icon="👁️"/>
             <div style={{ padding:18, display:'flex', flexDirection:'column', gap:12 }}>
               <div style={{ fontSize:11, color:C.muted }}>
                 {editId ? 'Editing existing quotation' : 'New quotation — number is assigned on save'}
               </div>
+              <QuotationLetterheadPreview quotation={formPreview} onOpen={() => setStudioOpen(true)} />
+              {editId && (editingQuote?.renderImage?.path || editingQuote?.renderImage?.blobUrl)
+                ? <SavedLetterheadCard info={editingQuote.renderImage} onEdit={() => setStudioOpen(true)}/>
+                : (
+                  <div style={{ fontSize:10, color:C.muted, lineHeight:1.5 }}>
+                    {editId
+                      ? 'No saved letterhead image yet — open the studio and press “Save to quotation”.'
+                      : 'Save the draft once, then the studio can keep its letterhead image on the quotation.'}
+                  </div>
+                )}
+              <div style={{ height:1, background:C.border }}/>
               {form.clientId && (
                 <div style={{ display:'flex', gap:10, alignItems:'center' }}>
                   <ERPAvatar name={clientSel?.name || '?'} color={C.blue} size={32}/>
@@ -877,10 +1803,21 @@ We've received your payment — thank you! 🙏
                     <span style={{ fontSize:13, fontWeight:800, color:C.text }}>Total</span>
                     <span style={{ fontSize:18, fontWeight:900, color:C.text }}>LKR {total.toLocaleString('en-US')}</span>
                   </div>
+                  {discountAmount > 0 && (
+                    <div style={{ display:'flex', justifyContent:'space-between', marginTop:-6, fontSize:10, color:C.muted }}>
+                      <span>Items {subtotal.toLocaleString('en-US')} · discount −{discountAmount.toLocaleString('en-US')}{form.discountMode === 'percent' ? ` (${discountRaw}%)` : ''}</span>
+                    </div>
+                  )}
                   <div style={{ display:'flex', justifyContent:'space-between', padding:'8px 12px', borderRadius:8,
-                    background:'rgba(24,199,122,0.08)', border:'1px solid rgba(24,199,122,0.2)' }}>
-                    <span style={{ fontSize:11, color:C.muted }}>Advance ({form.advancePct}%)</span>
-                    <span style={{ fontSize:13, fontWeight:800, color:C.green }}>LKR {advancePreview.toLocaleString('en-US')}</span>
+                    background: form.advanceManual ? 'rgba(0,217,255,0.08)' : 'rgba(24,199,122,0.08)',
+                    border:`1px solid ${form.advanceManual ? 'rgba(0,217,255,0.3)' : 'rgba(24,199,122,0.2)'}` }}>
+                    <span style={{ fontSize:11, color:C.muted }}>
+                      Advance {form.advanceManual ? '· set by hand' : `(${form.advancePct}%)`}
+                      {form.advanceManual ? ` · ${form.advancePct}% would be ${autoAdvance.toLocaleString('en-US')}` : ''}
+                    </span>
+                    <span style={{ fontSize:13, fontWeight:800, color: form.advanceManual ? C.cyan : C.green }}>
+                      LKR {advancePreview.toLocaleString('en-US')}
+                    </span>
                   </div>
                 </>
               )}
@@ -892,6 +1829,7 @@ We've received your payment — thank you! 🙏
             </div>
           </ERPPanel>
         </div>
+        </>
       )}
 
       {/* ═══════════════ LIST VIEW ═══════════════ */}
@@ -998,7 +1936,10 @@ We've received your payment — thank you! 🙏
 
               {/* Detail panel */}
               {sel && (
-                <ERPPanel className="qt-sticky" style={{ position:'sticky', top:0 }}>
+                <>
+                <div className="qt-sheet-backdrop" onClick={() => setSelected(null)}/>
+                <ERPPanel className="qt-sticky qt-detail-sheet" style={{ position:'sticky', top:0 }}>
+                  <div className="qt-sheet-grip"><span/></div>
                   <div style={{ padding:'14px 18px', borderBottom:`1px solid ${C.border}`, display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontSize:13, fontWeight:800, color:C.text }}>{sel.quotationNo || sel.id}</div>
@@ -1013,7 +1954,7 @@ We've received your payment — thank you! 🙏
                     </div>
                   </div>
 
-                  <div style={{ padding:18, display:'flex', flexDirection:'column', gap:14, maxHeight:'70vh', overflowY:'auto' }}>
+                  <div className="qt-detail-body" style={{ padding:18, display:'flex', flexDirection:'column', gap:14, maxHeight:'70vh', overflowY:'auto' }}>
 
                     {/* Meta */}
                     <div style={{ fontSize:11, color:C.subtle, lineHeight:1.7 }}>
@@ -1027,15 +1968,40 @@ We've received your payment — thank you! 🙏
                     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(85px,1fr))', gap:8 }}>
                       {[
                         { label:'Total',                          value:toInt(sel.totalAmount),   color:C.text },
-                        { label:`Advance (${toInt(sel.advancePct)}%)`, value:toInt(sel.advanceAmount), color:C.cyan },
+                        { label: isManualAdvance(sel) ? 'Advance · set' : `Advance (${toInt(sel.advancePct)}%)`,
+                          value:advanceOf(sel), color:C.cyan },
                         { label:'Paid',                           value:selPaid,                  color:C.green },
                         { label:'Balance',                        value:selBalance,               color:selBalance === 0 ? C.green : C.amber },
                       ].map(b => (
-                        <div key={b.label} style={{ padding:'8px 10px', borderRadius:10, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}` }}>
-                          <div style={{ fontSize:9, color:C.muted, textTransform:'uppercase', letterSpacing:'0.5px' }}>{b.label}</div>
+                        <div key={b.label} style={{
+                          padding:'8px 10px', borderRadius:10, background:'rgba(10,24,56,0.8)',
+                          border:`1px solid ${b.label === 'Balance' && isManualBalance(sel) ? 'rgba(245,185,66,0.5)' : C.border}`,
+                        }}>
+                          <div style={{ fontSize:9, color:C.muted, textTransform:'uppercase', letterSpacing:'0.5px' }}>
+                            {b.label}{b.label === 'Balance' && isManualBalance(sel) ? ' · manual' : ''}
+                          </div>
                           <div style={{ fontSize:12, fontWeight:900, color:b.color, marginTop:2 }}>{b.value.toLocaleString('en-US')}</div>
                         </div>
                       ))}
+                    </div>
+                    {isManualAdvance(sel) && (
+                      <div style={{ fontSize:9.5, color:C.cyan, marginTop:-6 }}>
+                        Advance set by hand · {toInt(sel.advancePct)}% would be {formatLKR(autoAdvanceOf(sel))}
+                      </div>
+                    )}
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginTop:-6 }}>
+                      <span style={{ fontSize:9.5, color:C.muted, lineHeight:1.4 }}>
+                        {isManualBalance(sel)
+                          ? `Set by hand${sel.balanceSetBy ? ` (${sel.balanceSetBy})` : ''} · total ${formatLKR(sel.totalAmount)} · paid ${formatLKR(selPaid)}`
+                          : `Automatic · total ${formatLKR(sel.totalAmount)} − paid ${formatLKR(selPaid)}`}
+                      </span>
+                      <button onClick={openBalance} style={{
+                        display:'flex', alignItems:'center', gap:4, cursor:'pointer', flexShrink:0,
+                        background:'rgba(245,185,66,0.1)', border:'1px solid rgba(245,185,66,0.3)',
+                        color:C.amber, borderRadius:7, padding:'3px 8px', fontSize:10, fontWeight:700,
+                      }}>
+                        <Edit2 size={10}/> Adjust balance
+                      </button>
                     </div>
 
                     {/* Description & scope */}
@@ -1073,7 +2039,66 @@ We've received your payment — thank you! 🙏
                           <span style={{ color:C.subtle, fontWeight:600, flexShrink:0 }}>{formatLKR(it.amount)}</span>
                         </div>
                       ))}
+                      {discountOf(sel) > 0 && (
+                        <>
+                          <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:10.5, padding:'4px 0', borderTop:`1px dashed ${C.border}` }}>
+                            <span style={{ color:C.muted }}>Items subtotal</span>
+                            <span style={{ color:C.subtle, fontWeight:600 }}>{formatLKR(subtotalOf(sel))}</span>
+                          </div>
+                          <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:10.5, padding:'2px 0' }}>
+                            <span style={{ color:C.amber }}>
+                              Discount{sel.discountMode === 'percent' ? ` (${toInt(sel.discountValue)}%)` : ''}
+                            </span>
+                            <span style={{ color:C.amber, fontWeight:700 }}>− {formatLKR(discountOf(sel))}</span>
+                          </div>
+                          <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:11, padding:'4px 0' }}>
+                            <span style={{ color:C.text, fontWeight:700 }}>Total payable</span>
+                            <span style={{ color:C.text, fontWeight:800 }}>{formatLKR(sel.totalAmount)}</span>
+                          </div>
+                        </>
+                      )}
                     </div>
+
+                    {/* Advance payment receipt photos uploaded by the client */}
+                    {proofs.length > 0 && (
+                      <div>
+                        <div style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:4 }}>
+                          Client Receipt Uploads ({proofs.filter(p => p.status === 'New').length ? `${proofs.filter(p => p.status === 'New').length} to review` : proofs.length})
+                        </div>
+                        {proofs.map(p => (
+                          <div key={p.id} style={{ padding:'8px 10px', borderRadius:9, background:'rgba(10,24,56,0.8)',
+                            border:`1px solid ${p.status==='Verified' ? 'rgba(24,199,122,0.35)' : p.status==='Rejected' ? 'rgba(240,90,103,0.35)' : 'rgba(245,158,11,0.35)'}`, marginBottom:6 }}>
+                            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
+                              <div style={{ fontSize:11, fontWeight:700, color:C.text }}>
+                                {formatLKR(p.amount)}
+                                {p.status==='New'     && <span style={{ color:'#D97706', fontSize:9, fontWeight:800, marginLeft:6 }}>• PENDING REVIEW</span>}
+                                {p.status==='Verified'&& <span style={{ color:C.green,  fontSize:9, fontWeight:800, marginLeft:6 }}>• VERIFIED ✓</span>}
+                                {p.status==='Rejected'&& <span style={{ color:C.red,    fontSize:9, fontWeight:800, marginLeft:6 }}>• REJECTED</span>}
+                              </div>
+                              {(p.filePath || p.fileUrl) && (
+                                <PrivateFileLink file={{ name: p.fileName, path: p.filePath, url: p.fileUrl }}
+                                  label="Photo" iconSize={11}
+                                  style={{ color: C.cyan, flexShrink: 0 }}/>
+                              )}
+                            </div>
+                            <div style={{ fontSize:9, color:C.muted, marginTop:2 }}>
+                              {p.fileName}
+                              {p.note ? ` · Note: ${p.note}` : ''}
+                              {p.reviewNote && p.status==='Rejected' ? ` · Rejected: ${p.reviewNote}` : ''}
+                            </div>
+                            {p.status==='New' && (
+                              <div style={{ display:'flex', gap:6, marginTop:6 }}>
+                                <ERPBtn size="sm" variant="success" onClick={() => reviewProof(p, 'Verified')}><CheckCircle2 size={11}/> Verify</ERPBtn>
+                                <ERPBtn size="sm" variant="danger"  onClick={() => reviewProof(p, 'Rejected')}><XCircle size={11}/> Reject</ERPBtn>
+                              </div>
+                            )}
+                            {p.status==='Verified' && (
+                              <div style={{ fontSize:9, color:C.green, marginTop:4 }}>Verified — record the advance payment below, then assign staff.</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Payment history */}
                     <div>
@@ -1086,11 +2111,24 @@ We've received your payment — thank you! 🙏
                         <div key={p.id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8,
                           padding:'7px 10px', borderRadius:9, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, marginBottom:6 }}>
                           <div style={{ minWidth:0 }}>
-                            <div style={{ fontSize:11, fontWeight:700, color:C.text }}>
+                            <div style={{ fontSize:11, fontWeight:700, color:C.text, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
                               {formatLKR(p.amount)} <span style={{ color:C.muted, fontWeight:600 }}>· {p.method}</span>
+                              {p.kind && (
+                                <span style={{
+                                  fontSize:8.5, fontWeight:800, padding:'1px 5px', borderRadius:4,
+                                  background: p.kind === 'Advance' ? 'rgba(0,217,255,0.12)' : p.kind === 'Final' ? 'rgba(24,199,122,0.12)' : 'rgba(139,92,246,0.14)',
+                                  color: p.kind === 'Advance' ? C.cyan : p.kind === 'Final' ? C.green : C.violet,
+                                  border: `1px solid ${p.kind === 'Advance' ? 'rgba(0,217,255,0.3)' : p.kind === 'Final' ? 'rgba(24,199,122,0.3)' : 'rgba(139,92,246,0.3)'}`,
+                                }}>{p.kind === 'Final' ? 'Final' : p.kind}</span>
+                              )}
                             </div>
                             <div style={{ fontSize:9, color:C.muted }}>
                               {fmtDate(p.date)}{p.receiptNo ? ` · ${p.receiptNo}` : ''}{p.reference ? ` · ${p.reference}` : ''}
+                            </div>
+                            <div style={{ fontSize:9, color:C.muted }}>
+                              {p.recordedBy ? `Recorded by ${p.recordedBy}` : ''}
+                              {p.balanceAfter != null && p.balanceAfter !== '' ? ` · balance left ${formatLKR(p.balanceAfter)}` : ''}
+                              {p.invoiceNo ? ` · invoice ${p.invoiceNo}` : ''}
                             </div>
                           </div>
                           <ERPBtn size="sm" variant="secondary" onClick={() => setReceipt(p)}>
@@ -1100,10 +2138,45 @@ We've received your payment — thank you! 🙏
                       ))}
                     </div>
 
+                    {/* Money history — every payment + every manual balance change */}
+                    <div>
+                      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
+                        <div style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px' }}>
+                          Money History ({(sel.moneyLog || []).length})
+                        </div>
+                        {(sel.moneyLog || []).length > 0 && (
+                          <button onClick={() => setLogOpen(v => !v)} style={{ background:'none', border:'none', color:C.cyan, fontSize:10, cursor:'pointer', fontWeight:700 }}>
+                            {logOpen ? 'Hide' : 'Show'}
+                          </button>
+                        )}
+                      </div>
+                      {(sel.moneyLog || []).length === 0 ? (
+                        <div style={{ fontSize:11, color:C.muted, padding:'4px 0' }}>No money movements logged yet.</div>
+                      ) : logOpen && (
+                        <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
+                          {[...(sel.moneyLog || [])].reverse().map((h, i) => (
+                            <div key={i} style={{ display:'flex', gap:8, fontSize:9.5, lineHeight:1.45,
+                              padding:'5px 8px', borderRadius:7, background:'rgba(10,24,56,0.6)', border:`1px solid ${C.border}30` }}>
+                              <span style={{ color:C.cyan, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{fmtStamp(h.at)}</span>
+                              <span style={{ color:C.subtle, flex:1 }}>{h.text}</span>
+                              {h.by && <span style={{ color:C.muted, flexShrink:0 }}>{h.by}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
                     {/* Terms & notes */}
                     {sel.paymentTerms && <div style={{ fontSize:10, color:C.muted }}>💰 {sel.paymentTerms}</div>}
                     {sel.terms &&       <div style={{ fontSize:10, color:C.muted }}>📑 {sel.terms}</div>}
                     {sel.notes &&       <div style={{ fontSize:10, color:C.muted }}>📝 {sel.notes}</div>}
+
+                    {/* Saved letterhead image (from the Image Studio).
+                        Read through the SDK from its Storage path — the
+                        quotation doc never carries a shareable public URL. */}
+                    {(sel.renderImage?.path || sel.renderImage?.blobUrl) && (
+                      <SavedLetterheadCard info={sel.renderImage} onEdit={() => setStudioOpen(true)} />
+                    )}
 
                     {/* Actions */}
                     <div style={{ display:'flex', flexDirection:'column', gap:8, borderTop:`1px solid ${C.border}`, paddingTop:12 }}>
@@ -1129,6 +2202,15 @@ We've received your payment — thank you! 🙏
                         {canPay(sel) && (
                           <ERPBtn size="sm" variant="success" onClick={() => openPay(sel)}><CreditCard size={12}/> Record Payment</ERPBtn>
                         )}
+                        <ERPBtn size="sm" variant="secondary" onClick={() => setStudioOpen(true)} title="Build an editable image / PDF of this quotation">
+                          <ImageIcon size={12}/> Image / PDF
+                        </ERPBtn>
+                        {sel.renderImage?.path && ['Sent','Accepted','Advance Paid','In Progress'].includes(sel.status) && (
+                          <ERPBtn size="sm" variant="secondary" onClick={() => handleResendImage(sel.id)}
+                            title="Push the saved / edited letterhead to the client portal again">
+                            <Send size={12}/> Re-send to Client
+                          </ERPBtn>
+                        )}
                         {selClient?.phone && ['Sent', 'Accepted'].includes(sel.status) && (
                           <a href={waLink(selClient.phone, quotationWhatsApp())} target="_blank" rel="noopener noreferrer"
                             style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, textDecoration:'none',
@@ -1151,6 +2233,7 @@ We've received your payment — thank you! 🙏
                     </div>
                   </div>
                 </ERPPanel>
+                </>
               )}
             </div>
           )}
@@ -1172,6 +2255,13 @@ We've received your payment — thank you! 🙏
                   <div style={{ fontSize:13, fontWeight:900, color:b.color }}>{b.value.toLocaleString('en-US')}</div>
                 </div>
               ))}
+            </div>
+
+            <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', fontSize:10.5, color:C.muted,
+              padding:'7px 10px', borderRadius:9, background:'rgba(0,102,255,0.06)', border:'1px solid rgba(0,102,255,0.2)' }}>
+              <span>Recorded as</span>
+              <strong style={{ color:C.cyan }}>{KIND_LABEL[paymentKindOf(sel, toInt(payForm.amount))]}</strong>
+              <span>· by {adminName}</span>
             </div>
 
             {payError && (
@@ -1196,8 +2286,10 @@ We've received your payment — thank you! 🙏
             <ERPTextarea label="Notes" value={payForm.notes} rows={2}
               onChange={e => setPayForm(p => ({ ...p, notes:e.target.value }))}
               placeholder="Optional note..."/>
-            <div style={{ fontSize:10, color:C.muted }}>
+            <div style={{ fontSize:10, color:C.muted, lineHeight:1.5 }}>
               A receipt with a unique number is generated automatically for every payment.
+              The payment is also parked in the Invoices module as a paid invoice, so the
+              advance shows up there without a second entry.
             </div>
             <div style={{ display:'flex', gap:10 }}>
               <ERPBtn variant="secondary" onClick={() => setPayOpen(false)} disabled={payBusy} style={{ flex:1, justifyContent:'center' }}>Cancel</ERPBtn>
@@ -1209,35 +2301,98 @@ We've received your payment — thank you! 🙏
         )}
       </ERPModal>
 
+      {/* ═══════════════ BALANCE (MANUAL) MODAL ═══════════════ */}
+      <ERPModal isOpen={balOpen} onClose={() => !balBusy && setBalOpen(false)} title={`Balance Due — ${sel?.quotationNo || ''}`} width={480}>
+        {sel && (
+          <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:8 }}>
+              {[
+                { label:'Total',     value:toInt(sel.totalAmount), color:C.text },
+                { label:'Paid',      value:selPaid,                color:C.green },
+                { label:'Auto',      value:autoBalanceOf(sel),     color:C.cyan },
+              ].map(b => (
+                <div key={b.label} style={{ padding:'8px 10px', borderRadius:10, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}` }}>
+                  <div style={{ fontSize:9, color:C.muted, textTransform:'uppercase', letterSpacing:'0.5px' }}>{b.label}</div>
+                  <div style={{ fontSize:13, fontWeight:900, color:b.color }}>{b.value.toLocaleString('en-US')}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ fontSize:11, color:C.muted, lineHeight:1.55 }}>
+              Set what the client still owes by hand — for a discount, cash paid outside
+              the system, or an amount carried forward. The quotation keeps this value
+              until you clear it. Every change is appended to Money History.
+            </div>
+
+            <ERPInput
+              label="Balance due (LKR)"
+              type="number"
+              value={balValue}
+              onChange={e => setBalValue(e.target.value)}
+              placeholder="0"
+              required
+            />
+            <ERPInput
+              label="Reason (kept in history)"
+              value={balReason}
+              onChange={e => setBalReason(e.target.value)}
+              placeholder="e.g. LKR 5,000 goodwill discount approved by owner"
+            />
+
+            {isManualBalance(sel) && (
+              <div style={{ fontSize:10, color:C.amber, lineHeight:1.5 }}>
+                Currently pinned at {formatLKR(balanceOf(sel))}{sel.balanceSetBy ? ` by ${sel.balanceSetBy}` : ''} —
+                the automatic figure would be {formatLKR(autoBalanceOf(sel))}.
+              </div>
+            )}
+
+            {balError && (
+              <div style={{ display:'flex', alignItems:'center', gap:8, padding:'9px 12px', borderRadius:9,
+                background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.35)', color:C.red, fontSize:11 }}>
+                <AlertTriangle size={13}/> {balError}
+              </div>
+            )}
+
+            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+              <ERPBtn variant="secondary" onClick={() => setBalOpen(false)} disabled={balBusy} style={{ flex:1, justifyContent:'center' }}>Cancel</ERPBtn>
+              {isManualBalance(sel) && (
+                <ERPBtn variant="secondary" onClick={handleBalanceReset} disabled={balBusy} style={{ flex:1, justifyContent:'center' }}>
+                  <RotateCcw size={12}/> Automatic
+                </ERPBtn>
+              )}
+              <ERPBtn variant="primary" onClick={handleBalanceSave} disabled={balBusy} style={{ flex:1, justifyContent:'center' }}>
+                {balBusy ? 'Saving...' : 'Save Balance'}
+              </ERPBtn>
+            </div>
+          </div>
+        )}
+      </ERPModal>
+
       {/* ═══════════════ DELETE CONFIRM ═══════════════ */}
       <ERPModal isOpen={!!delConfirm} onClose={() => setDelConfirm(null)} title="Delete Quotation" width={440}>
         {delConfirm && (
           <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-            {delConfirm.blocked ? (
-              <>
-                <div style={{ display:'flex', alignItems:'center', gap:8, color:C.amber, fontSize:12, fontWeight:700 }}>
-                  <XCircle size={15}/> Cannot delete this quotation
-                </div>
-                <div style={{ fontSize:12, color:C.muted, lineHeight:1.6 }}>
-                  <b style={{ color:C.subtle }}>{delConfirm.row.quotationNo || delConfirm.row.id}</b> has payment receipt(s) recorded
-                  ({formatLKR(delConfirm.row.paidTotal)} paid). Quotations with payments cannot be deleted.
-                </div>
-                <ERPBtn variant="secondary" onClick={() => setDelConfirm(null)} style={{ justifyContent:'center' }}>Understood</ERPBtn>
-              </>
-            ) : (
-              <>
-                <div style={{ fontSize:12, color:C.muted, lineHeight:1.6 }}>
-                  Delete quotation <b style={{ color:C.text }}>{delConfirm.row.quotationNo || delConfirm.row.id}</b> for{' '}
-                  <b style={{ color:C.text }}>{delConfirm.row.clientName}</b>? This cannot be undone.
-                </div>
-                <div style={{ display:'flex', gap:10 }}>
-                  <ERPBtn variant="secondary" onClick={() => setDelConfirm(null)} style={{ flex:1, justifyContent:'center' }}>Cancel</ERPBtn>
-                  <ERPBtn variant="danger" onClick={handleDelete} style={{ flex:1, justifyContent:'center' }}>
-                    <Trash2 size={13}/> Delete
-                  </ERPBtn>
-                </div>
-              </>
+            <div style={{ fontSize:12, color:C.muted, lineHeight:1.6 }}>
+              Delete quotation <b style={{ color:C.text }}>{delConfirm.row.quotationNo || delConfirm.row.id}</b> for{' '}
+              <b style={{ color:C.text }}>{delConfirm.row.clientName}</b>? This cannot be undone.
+            </div>
+            {delConfirm.hadPayments && (
+              <div style={{ display:'flex', gap:8, alignItems:'flex-start', padding:'10px 12px', borderRadius:10,
+                background:'rgba(245,185,66,0.10)', border:'1px solid rgba(245,185,66,0.35)', color:C.amber,
+                fontSize:11, lineHeight:1.55 }}>
+                <AlertTriangle size={14} style={{ flexShrink:0, marginTop:1 }} />
+                <span>
+                  {formatLKR(delConfirm.row.paidTotal)} already paid. The saved receipt and paid invoice
+                  stay in Invoice Centre — only this quotation is removed.
+                </span>
+              </div>
             )}
+            <div style={{ display:'flex', gap:10 }}>
+              <ERPBtn variant="secondary" onClick={() => setDelConfirm(null)} style={{ flex:1, justifyContent:'center' }}>Cancel</ERPBtn>
+              <ERPBtn variant="danger" onClick={handleDelete} style={{ flex:1, justifyContent:'center' }}>
+                <Trash2 size={13}/> Delete
+              </ERPBtn>
+            </div>
           </div>
         )}
       </ERPModal>
@@ -1283,6 +2438,24 @@ We've received your payment — thank you! 🙏
                 <div style={{ fontWeight:700 }}>{fmtDate(receipt.date)}</div>
                 <div><span style={{ color:'#6b7280' }}>Payment method:</span></div>
                 <div style={{ fontWeight:700 }}>{receipt.method}</div>
+                {receipt.kind && (
+                  <>
+                    <div><span style={{ color:'#6b7280' }}>Payment type:</span></div>
+                    <div style={{ fontWeight:700 }}>{KIND_LABEL[receipt.kind] || receipt.kind}</div>
+                  </>
+                )}
+                {receipt.invoiceNo && (
+                  <>
+                    <div><span style={{ color:'#6b7280' }}>Invoice No:</span></div>
+                    <div style={{ fontWeight:700 }}>{receipt.invoiceNo}</div>
+                  </>
+                )}
+                {receipt.recordedBy && (
+                  <>
+                    <div><span style={{ color:'#6b7280' }}>Recorded by:</span></div>
+                    <div style={{ fontWeight:700 }}>{receipt.recordedBy}</div>
+                  </>
+                )}
                 {receipt.reference && (
                   <>
                     <div><span style={{ color:'#6b7280' }}>Reference:</span></div>
@@ -1331,6 +2504,31 @@ We've received your payment — thank you! 🙏
           </div>
         )}
       </ERPModal>
+
+      {/* Auto quotation-image result */}
+      {toast && (
+        <div style={{
+          position:'fixed', right:20, bottom:20, zIndex:250, maxWidth:340, padding:'11px 16px',
+          borderRadius:12, background:'rgba(6,17,43,0.97)', border:'1px solid rgba(24,199,122,0.5)',
+          color:'#DFF7EC', fontSize:12, fontWeight:700, lineHeight:1.5,
+          boxShadow:'0 14px 34px rgba(0,0,0,0.55)',
+        }}>
+          {toast}
+        </div>
+      )}
+
+      {/* ═══════════════ IMAGE / PDF STUDIO ═══════════════ */}
+      <QuotationDocStudio
+        isOpen={studioOpen}
+        onClose={() => { setStudioOpen(false); setDemoQuote(null); }}
+        quotation={sel || demoQuote || (view === 'form' ? formPreview : null)}
+        waHref={selClient?.phone ? waLink(selClient.phone, quotationWhatsApp()) : ''}
+        onDocChange={handleStudioChange}
+        onSaveImage={handleSaveRender}
+        saveDisabledReason={view === 'form' && !editId
+          ? 'Save the quotation first — the image is stored on the saved quotation.'
+          : ''}
+      />
     </div>
   );
 }

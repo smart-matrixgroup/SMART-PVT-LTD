@@ -6,67 +6,20 @@
 // ─────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  collection, query, orderBy, onSnapshot, doc, getDocs
+  collection, query, orderBy, onSnapshot, doc, getDocs, setDoc, serverTimestamp
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { ERPPanel, ERPBadge, ERPBtn, ERPModal, C } from '../components/ERPui';
-import { sendChatMessage, markConversationAsRead, getConversationId } from '../messagingUtils';
+import { sendChatMessage, markConversationAsRead, getConversationId, syncChatAccessForAllClients } from '../messagingUtils';
 import { Send, MessageCircle, Search, Plus, User, Briefcase, Users, CheckCheck } from 'lucide-react';
 
-const DEV_CONVERSATIONS = [
-  {
-    id: 'admin_client_C001',
-    type: 'client',
-    participantUid: 'C001',
-    participantName: 'John Perera',
-    participantRole: 'client',
-    participantEmail: 'john@pereraholdings.com',
-    lastMessage: 'Can we change the hero section color to blue?',
-    lastMessageAt: new Date(Date.now() - 3600000),
-    unreadForAdmin: 1,
-    color: '#0066FF',
-  },
-  {
-    id: 'admin_staff_dev-staff-001',
-    type: 'staff',
-    participantUid: 'dev-staff-001',
-    participantName: 'Ashan Perera',
-    participantRole: 'staff',
-    participantEmail: 'staff@smart.com',
-    lastMessage: 'I have pushed the latest updates for the ERP staff attendance module.',
-    lastMessageAt: new Date(Date.now() - 7200000),
-    unreadForAdmin: 0,
-    color: '#18C77A',
-  },
-  {
-    id: 'admin_client_C002',
-    type: 'client',
-    participantUid: 'C002',
-    participantName: 'Sarah Fernando (Mehala Restaurant)',
-    participantRole: 'client',
-    participantEmail: 'sarah@mehala.lk',
-    lastMessage: 'The POS billing module works perfectly! Our staff loves it.',
-    lastMessageAt: new Date(Date.now() - 86400000),
-    unreadForAdmin: 0,
-    color: '#8B5CF6',
-  },
-];
+// Dev preview carries no scripted conversations — fake client/staff chats were
+// test data and are removed. Live mode reads the real `conversations` /
+// `messages` collections.
+const DEV_CONVERSATIONS = [];
 
-const DEV_SEED_MESSAGES = {
-  admin_client_C001: [
-    { id: 'm1', senderId: 'C001', senderName: 'John Perera', senderRole: 'client', receiverId: 'admin', receiverRole: 'admin', text: 'Hi! I reviewed the homepage design. It looks really clean!', createdAt: new Date(Date.now() - 7200000) },
-    { id: 'm2', senderId: 'admin', senderName: 'SMART Admin', senderRole: 'admin', receiverId: 'C001', receiverRole: 'client', text: 'Thank you! We spent extra time on the responsive layout.', createdAt: new Date(Date.now() - 6800000) },
-    { id: 'm3', senderId: 'C001', senderName: 'John Perera', senderRole: 'client', receiverId: 'admin', receiverRole: 'admin', text: 'Can we change the hero section color to blue?', createdAt: new Date(Date.now() - 3600000) },
-  ],
-  'admin_staff_dev-staff-001': [
-    { id: 'ms1', senderId: 'admin', senderName: 'SMART Admin', senderRole: 'admin', receiverId: 'dev-staff-001', receiverRole: 'staff', text: 'Hi Ashan, please test the attendance checkout auto-close logic.', createdAt: new Date(Date.now() - 14400000) },
-    { id: 'ms2', senderId: 'dev-staff-001', senderName: 'Ashan Perera', senderRole: 'staff', receiverId: 'admin', receiverRole: 'admin', text: 'I have pushed the latest updates for the ERP staff attendance module.', createdAt: new Date(Date.now() - 7200000) },
-  ],
-  admin_client_C002: [
-    { id: 'm4', senderId: 'C002', senderName: 'Sarah Fernando', senderRole: 'client', receiverId: 'admin', receiverRole: 'admin', text: 'The POS billing module works perfectly! Our staff loves it.', createdAt: new Date(Date.now() - 86400000) },
-  ],
-};
+const DEV_SEED_MESSAGES = {};
 
 export default function ERPMessages() {
   const { isDevSession, currentUser } = useAuth();
@@ -82,6 +35,8 @@ export default function ERPMessages() {
   const [showNewModal,  setShowNewModal]  = useState(false);
   const [contactList,   setContactList]   = useState({ staff: [], clients: [] });
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const [syncing,       setSyncing]       = useState(false);
+  const [syncResult,    setSyncResult]    = useState('');
 
   const msgEndRef = useRef(null);
 
@@ -142,19 +97,9 @@ export default function ERPMessages() {
     setShowNewModal(true);
     setLoadingContacts(true);
     if (!live) {
-      setContactList({
-        staff: [
-          { id: 'dev-staff-001', name: 'Ashan Perera', role: 'Full Stack Developer', email: 'staff@smart.com' },
-          { id: 'dev-staff-002', name: 'Nimali Silva', role: 'UI/UX Designer', email: 'nimali@smartpvtltd.com' },
-          { id: 'dev-staff-003', name: 'Ruwan Jayasuriya', role: 'Accountant', email: 'ruwan@smartpvtltd.com' },
-        ],
-        clients: [
-          { id: 'C001', name: 'John Perera', company: 'Perera Holdings', email: 'john@pereraholdings.com' },
-          { id: 'C002', name: 'Sarah Fernando', company: 'Mehala Restaurant', email: 'sarah@mehala.lk' },
-          { id: 'C003', name: 'Kumar Arasan', company: 'KA Retail', email: 'kumar@karetail.lk' },
-          { id: 'C004', name: 'Priya Nair', company: 'PN Accounting', email: 'priya@pnaccounting.lk' },
-        ],
-      });
+      // No invented staff or client contacts — dev mode shows an empty list
+      // instead of fake people that look like live records.
+      setContactList({ staff: [], clients: [] });
       setLoadingContacts(false);
       return;
     }
@@ -175,7 +120,24 @@ export default function ERPMessages() {
     }
   };
 
-  const startConversationWith = (contact, type) => {
+  const handleSyncChatAccess = async () => {
+    if (!live || syncing) return;
+    setSyncing(true);
+    setSyncResult('');
+    try {
+      const count = await syncChatAccessForAllClients();
+      setSyncResult(`Synced ${count} client conversation${count !== 1 ? 's' : ''} — assigned staff can now message.`);
+      setTimeout(() => setSyncResult(''), 4000);
+    } catch (err) {
+      console.error('Sync failed:', err);
+      setSyncResult('Sync failed — check console for details.');
+      setTimeout(() => setSyncResult(''), 4000);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const startConversationWith = async (contact, type) => {
     const convId = getConversationId(type, contact.id);
     const existing = conversations.find(c => c.id === convId);
     if (existing) {
@@ -196,6 +158,29 @@ export default function ERPMessages() {
       };
       setConversations(p => [newConv, ...p]);
       setSelected(newConv);
+
+      // Persist the conversation to Firestore so it survives page refresh
+      // and staff can be assigned to it before any message is sent.
+      if (live) {
+        try {
+          await setDoc(doc(db, 'conversations', convId), {
+            id: convId,
+            type,
+            participantUid: contact.id,
+            participantName: newConv.participantName,
+            participantRole: type,
+            participantEmail: newConv.participantEmail,
+            lastMessage: 'Conversation started',
+            lastMessageAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            lastSenderRole: 'admin',
+            unreadForAdmin: 0,
+            unreadForParticipant: 0,
+          }, { merge: true });
+        } catch (err) {
+          console.error('Failed to create conversation:', err);
+        }
+      }
     }
     setShowNewModal(false);
   };
@@ -274,18 +259,44 @@ export default function ERPMessages() {
                 </span>
               )}
             </div>
-            <button
-              onClick={openNewChatModal}
-              title="Start New Conversation"
-              style={{
-                background: 'rgba(0,102,255,0.15)', border: '1px solid rgba(0,102,255,0.3)',
-                color: C.cyan, borderRadius: 8, padding: '5px 8px', fontSize: 11, fontWeight: 700,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
-              }}
-            >
-              <Plus size={13} /> New
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                onClick={handleSyncChatAccess}
+                disabled={syncing || !live}
+                title="Sync work assignments → give staff chat access to client threads"
+                style={{
+                  background: syncing ? 'rgba(24,199,122,0.25)' : 'rgba(24,199,122,0.15)',
+                  border: '1px solid rgba(24,199,122,0.3)',
+                  color: C.green, borderRadius: 8, padding: '5px 8px', fontSize: 11, fontWeight: 700,
+                  cursor: syncing || !live ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                  opacity: !live ? 0.4 : 1,
+                }}
+              >
+                <CheckCheck size={13} /> {syncing ? 'Syncing…' : 'Sync'}
+              </button>
+              <button
+                onClick={openNewChatModal}
+                title="Start New Conversation"
+                style={{
+                  background: 'rgba(0,102,255,0.15)', border: '1px solid rgba(0,102,255,0.3)',
+                  color: C.cyan, borderRadius: 8, padding: '5px 8px', fontSize: 11, fontWeight: 700,
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                }}
+              >
+                <Plus size={13} /> New
+              </button>
+            </div>
           </div>
+          {syncResult && (
+            <div style={{
+              fontSize: 10.5, fontWeight: 600, color: syncResult.includes('failed') ? C.red : C.green,
+              background: syncResult.includes('failed') ? 'rgba(240,90,103,0.08)' : 'rgba(24,199,122,0.08)',
+              border: `1px solid ${syncResult.includes('failed') ? 'rgba(240,90,103,0.2)' : 'rgba(24,199,122,0.2)'}`,
+              borderRadius: 8, padding: '6px 10px', marginBottom: 10,
+            }}>
+              {syncResult}
+            </div>
+          )}
 
           {/* Type filters */}
           <div style={{ display: 'flex', gap: 4, marginBottom: 10, background: 'rgba(4,13,31,0.5)', padding: 3, borderRadius: 8 }}>

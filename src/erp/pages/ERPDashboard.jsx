@@ -1,42 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { toMillis, formatWhen } from '../formatWhen';
+import NotificationAlert from '../../components/NotificationAlert';
 import {
   ERPStatCard, ERPPanel, ERPPanelHeader, ERPBadge,
   ERPBtn, ERPProgress, ERPAvatar, C
 } from '../components/ERPui';
+import { rulesNotice } from '../rulesNotice';
 
-// ── DEV mock data (dev sessions only — live mode uses Firestore) ──
-const DEV_STATS = { clients:12, projects:8, revenue:'LKR 4.85M', leads:3 };
-const DEV_PROJECTS = [
-  { id:'p1', title:'Corporate Website Redesign', clientName:'John Perera',   status:'In Progress',  completion:65 },
-  { id:'p2', title:'Restaurant POS System',      clientName:'Sarah Fernando', status:'advance_paid', completion:40 },
-  { id:'p3', title:'Mobile App Development',     clientName:'Kumar Arasan',   status:'quotation_sent', completion:0 },
-  { id:'p4', title:'ERP Implementation',         clientName:'Priya Nair',     status:'Completed',   completion:100 },
-];
-const DEV_LEADS = [
-  { id:'l1', name:'Rahul Mendis',   company:'RMG Trading',    service:'ERP System',  type:'client_request', status:'New', createdAt:'2 min ago' },
-  { id:'l2', name:'Thilak Rajah',   company:'TR Holdings',    service:'Website',     type:'quote_modal',    status:'New', createdAt:'18 min ago' },
-  { id:'l3', name:'Amali Senerath', company:'AS Enterprises', service:'Mobile App',  type:'client_request', status:'New', createdAt:'1 hr ago' },
-];
-const DEV_STAFF = [
-  { id:'s1', name:'Ashan Perera',     role:'Full Stack Developer', status:'active' },
-  { id:'s2', name:'Nimali Silva',     role:'UI/UX Designer',       status:'busy' },
-  { id:'s3', name:'Ruwan Jayasuriya', role:'Accountant',           status:'on-leave' },
-];
-const DEV_ASSIGNMENTS = [
-  { id:'wa1', projectId:'p1', title:'Home page build', staffId:'s1', staffName:'Ashan Perera', status:'In Progress', progress:60 },
-  { id:'wa2', projectId:'p2', title:'Order screen UI', staffId:'s2', staffName:'Nimali Silva', status:'Assigned', progress:0 },
-];
-const DEV_ACTIVITY = [
-  { icon:'🔔', text:'New client request from Rahul M. — ERP System',  time:'2 min ago',  color:'#18C77A' },
-  { icon:'✅', text:'John P. accepted quotation #QT-024',             time:'18 min ago', color:'#0066FF' },
-  { icon:'💰', text:'Advance payment confirmed — Sarah Fernando',     time:'1 hr ago',   color:'#F5B942' },
-  { icon:'📁', text:'Project created — Mobile App Development',       time:'2 hr ago',   color:'#00D9FF' },
-];
+// ── DEV mock data ──────────────────────────────────────────────────
+// Deleted on purpose: the dashboard builds every card from live Firestore
+// listeners. The old scripted clients / staff / activity rows were dead test
+// data that could be mistaken for real records.
 
 const COLORS = ['#0066FF','#8B5CF6','#18C77A','#F5B942','#F05A67','#00D9FF'];
 const EMPTY_STATS = { clients:0, projects:0, revenue:'LKR 0', leads:0 };
@@ -71,6 +49,22 @@ const buildActivity = (leadsList, projectsList) => {
   return items.sort((a, b) => toMillis(b.time) - toMillis(a.time)).slice(0, 8);
 };
 
+// ── Mobile App-style quick modules grid ────────────────────────────
+const APP_MODULES = [
+  { icon: '🔔', label: 'Leads',       path: '/erp/leads',        color: '#F5B942', glow: '#F5B94240' },
+  { icon: '👥', label: 'Clients',     path: '/erp/clients',      color: '#0066FF', glow: '#0066FF40' },
+  { icon: '📁', label: 'Projects',    path: '/erp/projects',     color: '#00D9FF', glow: '#00D9FF40' },
+  { icon: '💰', label: 'Finance',     path: '/erp/finance',      color: '#18C77A', glow: '#18C77A40' },
+  { icon: '🧾', label: 'Invoices',    path: '/erp/invoices',     color: '#8B5CF6', glow: '#8B5CF640' },
+  { icon: '📋', label: 'Quotations',  path: '/erp/quotations',   color: '#F05A67', glow: '#F05A6740' },
+  { icon: '👤', label: 'Staff',       path: '/erp/staff',        color: '#00D9FF', glow: '#00D9FF40' },
+  { icon: '📊', label: 'Analytics',   path: '/erp/analytics',    color: '#18C77A', glow: '#18C77A40' },
+  { icon: '📝', label: 'Requirements',path: '/erp/requirements', color: '#F5B942', glow: '#F5B94240' },
+  { icon: '📄', label: 'Templates',   path: '/erp/templates',    color: '#8B5CF6', glow: '#8B5CF640' },
+  { icon: '💬', label: 'Messages',    path: '/erp/messages',     color: '#0066FF', glow: '#0066FF40' },
+  { icon: '⚙️', label: 'Settings',   path: '/erp/settings',     color: '#91A0BC', glow: '#91A0BC30' },
+];
+
 export default function ERPDashboard() {
   const navigate = useNavigate();
   const { isDevSession } = useAuth();
@@ -81,7 +75,15 @@ export default function ERPDashboard() {
   const [staff,       setStaff]       = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [activity,    setActivity]    = useState([]);
+  const [returnedSheets, setReturnedSheets] = useState(0);
   const [loadError,   setLoadError]   = useState('');
+  const [isMobile,    setIsMobile]    = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Load live data from Firestore (admin-only reads; rules enforce this)
   useEffect(() => {
@@ -91,7 +93,7 @@ export default function ERPDashboard() {
       console.error('Dashboard listener error', err);
       setLoadError(
         err.code === 'permission-denied'
-          ? "Permission denied — deploy the updated Firestore rules and make sure you're signed in as an admin."
+          ? rulesNotice('Dashboard data')
           : (err.message || "Couldn't load dashboard data. Refresh the page to retry.")
       );
     };
@@ -122,6 +124,12 @@ export default function ERPDashboard() {
     unsubs.push(onSnapshot(collection(db,'workAssignments'), s => {
       setAssignments(map(s));
     }, onError));
+    // Work sheets staff have sent back and that still await review.
+    unsubs.push(onSnapshot(
+      query(collection(db, 'reportRequests'), where('status', '==', 'Returned')),
+      s => setReturnedSheets(s.size),
+      () => {} // non-fatal: ignore if not permitted
+    ));
 
     return () => unsubs.forEach(u => u());
   }, [live]);
@@ -141,6 +149,20 @@ export default function ERPDashboard() {
     .slice(0, 5);
   const newLeads = leads.filter(l => l.status === 'New' || !l.status).slice(0, 5);
   const visibleStaff = staff.slice(0, 5);
+
+  // Login / dashboard notifications for the admin.
+  const adminAlerts = [
+    stats.leads > 0 && {
+      id: 'leads', icon: '🔔', accent: '#F5B942', count: stats.leads,
+      title: 'New leads to review', body: 'Customer requests waiting in Leads',
+      actionLabel: 'Open Leads', onAction: () => navigate('/erp/leads'),
+    },
+    returnedSheets > 0 && {
+      id: 'sheets', icon: '📄', accent: '#00D9FF', count: returnedSheets,
+      title: 'Work sheets returned by staff', body: 'Ready to review, approve or import',
+      actionLabel: 'Review', onAction: () => navigate('/erp/staff?tab=updates'),
+    },
+  ].filter(Boolean);
 
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
@@ -176,6 +198,13 @@ export default function ERPDashboard() {
         </div>
       </div>
 
+      {/* ── Login notifications ── */}
+      <NotificationAlert
+        heading="Welcome back — here's what's new"
+        sub="Tap a card to jump straight to it."
+        items={adminAlerts}
+      />
+
       {/* Load error banner */}
       {loadError && (
         <div style={{
@@ -188,8 +217,90 @@ export default function ERPDashboard() {
         </div>
       )}
 
+      {/* ── Mobile App-Style Quick Modules Grid ── */}
+      {isMobile && (
+        <div style={{
+          background: 'rgba(6,17,43,0.75)',
+          border: '1px solid rgba(32,52,93,0.5)',
+          borderRadius: 16,
+          padding: '14px 12px',
+        }}>
+          <div style={{
+            fontSize: 11, fontWeight: 700, color: C.muted,
+            textTransform: 'uppercase', letterSpacing: '0.8px',
+            marginBottom: 12, paddingLeft: 2,
+          }}>
+            Quick Apps
+          </div>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 10,
+          }}>
+            {APP_MODULES.map((m) => (
+              <button
+                key={m.path}
+                onClick={() => navigate(m.path)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  background: 'none',
+                  border: 'none',
+                  padding: '6px 2px',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 15,
+                  background: `linear-gradient(135deg, ${m.color}28, ${m.color}10)`,
+                  border: `1px solid ${m.color}45`,
+                  boxShadow: `0 4px 14px ${m.glow}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 21,
+                  position: 'relative',
+                }}>
+                  {m.icon}
+                  {m.path === '/erp/leads' && stats.leads > 0 && (
+                    <span style={{
+                      position: 'absolute', top: -4, right: -4,
+                      minWidth: 16, height: 16, borderRadius: 99,
+                      background: '#F05A67', color: '#fff',
+                      fontSize: 9, fontWeight: 800, padding: '0 4px',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      border: '2px solid #040D1F',
+                    }}>{stats.leads > 9 ? '9+' : stats.leads}</span>
+                  )}
+                </div>
+                <span style={{
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: C.subtle,
+                  textAlign: 'center',
+                  lineHeight: 1.15,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
+                }}>{m.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Stat cards ── */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))', gap:14 }}>
+      <div style={{
+        display:'grid',
+        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit,minmax(200px,1fr))',
+        gap: isMobile ? 10 : 14,
+      }}>
         <ERPStatCard
           icon="👥" value={stats.clients}
           label="Active Clients"
@@ -213,7 +324,7 @@ export default function ERPDashboard() {
       </div>
 
       {/* ── Main content grid ── */}
-      <div style={{ display:'grid', gridTemplateColumns:'2fr 1fr', gap:16 }}>
+      <div style={{ display:'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr', gap:16 }}>
 
         {/* Active projects */}
         <ERPPanel>
@@ -321,7 +432,7 @@ export default function ERPDashboard() {
       </div>
 
       {/* ── Bottom row ── */}
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
+      <div style={{ display:'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap:16 }}>
 
         {/* Pending leads */}
         <ERPPanel>
@@ -331,6 +442,7 @@ export default function ERPDashboard() {
               No pending leads 🎉
             </div>
           ) : (
+          <div style={{ overflowX:'auto' }}>
             <table style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr>
@@ -368,6 +480,7 @@ export default function ERPDashboard() {
                 ))}
               </tbody>
             </table>
+          </div>
           )}
         </ERPPanel>
 

@@ -1,26 +1,29 @@
 // ─────────────────────────────────────────────────────────────────
 //  Phase 3 B — Staff portal: Profile + secure personal documents.
-//  - MyProfile: read-only company record + self-service edit of ONLY
-//    phone/address (matches the firestore.rules hasOnly allow-list).
+//  - MyProfile: read-only company record. The profile is admin-managed;
+//    staff cannot change name/phone/address/photo from here.
 //  - MyDocuments: per-category (kyc / certificate) document manager.
 //    Uploads go to staff-docs/{uid}/... (Storage rules enforce
 //    image/pdf + 10 MB); downloads use getBytes — files are never
 //    exposed as public URLs. No delete here on purpose: document
 //    removal stays admin-only (see storage.rules).
 // ─────────────────────────────────────────────────────────────────
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getBytes } from 'firebase/storage';
 import { db, storage, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
-  C, ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPInput, ERPEmpty,
+  C, ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPAvatar, ERPInput,
 } from '../../erp/components/ERPui';
+import StaffEmpty from '../components/StaffEmpty';
 import { DOC_CATEGORIES } from '../staffUtils';
+import { applyLoginEmailChange } from '../loginEmail';
+import { loginMailOf } from '../../erp/emailPolicy';
 import { fmtDate } from '../../erp/money';
 import {
   User, Mail, Phone, MapPin, CalendarDays, GraduationCap, Briefcase, Info,
-  Save, Upload, FileText, Download, AlertCircle, CheckCircle2,
+  Upload, FileText, Download, AlertCircle, CheckCircle2, MailCheck,
 } from 'lucide-react';
 
 const fmtWhen = iso => {
@@ -36,63 +39,28 @@ const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.
 const AVATAR_COLORS = ['#0066FF', '#8B5CF6', '#18C77A', '#F5B942', '#F05A67', '#00D9FF'];
 
 // ═════════════════════════════════════════════════════════════════
-//  My Profile — read-only fields + phone/address self-service edit
+//  My Profile — the company record, read-only.
+//  Staff cannot change their own profile: name, phone, address,
+//  department, salary and photo are admin-managed (see firestore.rules
+//  and storage.rules). Only the KYC / certificate documents below are
+//  uploaded from this portal.
 // ═════════════════════════════════════════════════════════════════
 export default function MyProfile() {
-  const { staffProfile, isDevSession } = useAuth();
-  const live = isFirebaseConfigured && !isDevSession;
-
-  const [phone, setPhone]     = useState(staffProfile?.phone || '');
-  const [address, setAddress] = useState(staffProfile?.address || '');
-  const [busy, setBusy]       = useState(false);
-  const [err, setErr]         = useState('');
-  const [ok, setOk]           = useState('');
-
-  useEffect(() => {
-    setPhone(staffProfile?.phone || '');
-    setAddress(staffProfile?.address || '');
-  }, [staffProfile?.id]);
+  const { staffProfile } = useAuth();
 
   if (!staffProfile) {
     return (
-      <ERPEmpty
+      <StaffEmpty
         icon={User}
+        from="#0066FF" to="#8B5CF6"
         title="Profile not found"
         sub="Your staff record could not be loaded. Please sign in again or contact your administrator."
       />
     );
   }
 
-  const dirty =
-    phone.trim() !== (staffProfile.phone || '') ||
-    address.trim() !== (staffProfile.address || '');
-
-  const save = async () => {
-    setErr(''); setOk('');
-    if (!phone.trim()) { setErr('Phone number is required.'); return; }
-    setBusy(true);
-    try {
-      if (live) {
-        // Only phone/address/updatedAt — everything else is rejected by
-        // the firestore.rules hasOnly allow-list for staff self-edits.
-        await updateDoc(doc(db, 'staff', staffProfile.id), {
-          phone: phone.trim(),
-          address: address.trim(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      setOk(live ? 'Profile updated.' : 'Saved for this session (dev mode — not persisted).');
-    } catch (e) {
-      setErr(
-        e?.code === 'permission-denied'
-          ? 'Not allowed — only phone and address can be edited here.'
-          : 'Could not save. Please try again.'
-      );
-    } finally { setBusy(false); }
-  };
-
   const fields = [
-    { icon: Mail,          label: 'Email',      value: staffProfile.loginEmail || staffProfile.email || '—' },
+    { icon: Mail,          label: 'Email',      value: loginMailOf(staffProfile) || '—' },
     { icon: Phone,         label: 'Phone',      value: staffProfile.phone || '—' },
     { icon: CalendarDays,  label: 'Joined',     value: fmtDate(staffProfile.joinedDate) || '—' },
     { icon: Briefcase,     label: 'Department', value: staffProfile.department || '—' },
@@ -109,13 +77,7 @@ export default function MyProfile() {
 
         {/* Identity header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 16 }}>
-          <div style={{
-            width: 54, height: 54, borderRadius: 16, flexShrink: 0,
-            background: avColor, color: '#fff', fontSize: 20, fontWeight: 800,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            {(staffProfile.name || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
-          </div>
+          <ERPAvatar name={staffProfile.name} color={avColor} size={64} src={staffProfile.photoURL || null} />
           <div style={{ flex: 1, minWidth: 180 }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: C.text }}>{staffProfile.name || '—'}</div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
@@ -145,7 +107,6 @@ export default function MyProfile() {
               </div>
             </div>
           ))}
-          {/* Address spans on its own row when space allows */}
           <div style={{
             display: 'flex', gap: 10, alignItems: 'flex-start', gridColumn: '1 / -1',
             padding: '10px 12px', borderRadius: 10, background: C.bg, border: `1px solid ${C.border}`,
@@ -159,52 +120,102 @@ export default function MyProfile() {
             </div>
           </div>
         </div>
-
-        {/* Self-service edit */}
-        <div style={{
-          marginTop: 16, padding: 14, borderRadius: 12, background: C.bg,
-          border: `1px dashed ${C.border}`, display: 'flex', flexDirection: 'column', gap: 12,
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: C.text, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-            Edit my contact details
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
-            <ERPInput label="Phone" value={phone} onChange={setPhone} placeholder="+94 77 123 4567" />
-            <ERPInput label="Address" value={address} onChange={setAddress} placeholder="Street, city" />
-          </div>
-
-          {err && (
-            <div style={{
-              display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10,
-              background: 'rgba(240,90,103,0.1)', border: '1px solid rgba(240,90,103,0.35)',
-              color: C.red, fontSize: 11.5,
-            }}>
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} /> {err}
-            </div>
-          )}
-          {ok && (
-            <div style={{
-              display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10,
-              background: 'rgba(24,199,122,0.1)', border: '1px solid rgba(24,199,122,0.35)',
-              color: C.green, fontSize: 11.5,
-            }}>
-              <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 1 }} /> {ok}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <ERPBtn variant="primary" disabled={busy || !dirty} onClick={save}>
-              <Save size={13} /> {busy ? 'Saving…' : 'Save changes'}
-            </ERPBtn>
-            <span style={{ fontSize: 10.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Info size={11} /> Only phone and address are editable here — ask an admin for other changes.
-            </span>
-          </div>
-        </div>
       </ERPPanel>
+
+      <LoginEmailMove />
     </div>
   );
 }
+
+
+// ═════════════════════════════════════════════════════════════════
+//  Login email change.
+//  The admin can type a new sign-in address, but only the account owner can
+//  move it (there is no server side Admin SDK here), so the new address
+//  arrives staged and is confirmed once from this panel with the current
+//  password. The old address keeps working until it is confirmed — see
+//  src/staff/loginEmail.js.
+// ═════════════════════════════════════════════════════════════════
+function LoginEmailMove() {
+  const { staffProfile, isDevSession } = useAuth();
+  const live = isFirebaseConfigured && !isDevSession;
+
+  const [pwd, setPwd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState('');
+
+  const to = String(staffProfile?.pendingLoginEmail || '').trim();
+  if (!to) {
+    if (!done) return null;
+    return (
+      <ERPPanel>
+        <ERPPanelHeader title="Login Email Updated" icon={MailCheck} />
+        <div style={{
+          display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 10,
+          background: 'rgba(24,199,122,0.1)', border: '1px solid rgba(24,199,122,0.35)',
+          color: C.green, fontSize: 12,
+        }}>
+          <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+          <span>Sign in with <strong>{done}</strong> from now on. Your password, your staff id and all your records stayed the same.</span>
+        </div>
+      </ERPPanel>
+    );
+  }
+
+  const confirm = async () => {
+    setErr('');
+    if (!live) { setErr('This needs the live Firebase login (not available in a dev session).'); return; }
+    setBusy(true);
+    try {
+      const moved = await applyLoginEmailChange({ uid: staffProfile.id, newEmail: to, password: pwd });
+      setPwd('');
+      setDone(moved);
+    } catch (e) {
+      setErr(e?.message || 'Could not change the login email.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <ERPPanel>
+      <ERPPanelHeader title="Login Email Change" icon={Mail} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{
+          display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
+          padding: '10px 12px', borderRadius: 10, background: 'rgba(245,185,66,0.09)',
+          border: '1px solid rgba(245,185,66,0.35)', fontSize: 12, color: C.text,
+        }}>
+          <span style={{ color: C.muted, wordBreak: 'break-all' }}>{loginMailOf(staffProfile) || '—'}</span>
+          <MailCheck size={14} color={C.amber} style={{ flexShrink: 0 }} />
+          <strong style={{ wordBreak: 'break-all' }}>{to}</strong>
+        </div>
+
+        <div style={{ fontSize: 11.5, color: C.muted, lineHeight: 1.55 }}>
+          Your administrator asked to move your login to the address above. Confirm it with your
+          current password — nothing else changes, and <strong style={{ color: C.subtle }}>{loginMailOf(staffProfile) || 'the current email'}</strong> keeps working until then.
+        </div>
+
+        <ERPInput label="Current Password" value={pwd} type="password"
+          onChange={e => setPwd(e.target.value)} placeholder="your password right now" />
+
+        {err && (
+          <div style={{
+            display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10,
+            background: 'rgba(240,90,103,0.1)', border: '1px solid rgba(240,90,103,0.35)',
+            color: C.red, fontSize: 11.5,
+          }}>
+            <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} /> {err}
+          </div>
+        )}
+
+        <ERPBtn variant="primary" disabled={busy || !pwd} onClick={confirm}>
+          <MailCheck size={13} /> {busy ? 'Confirming…' : 'Confirm new login email'}
+        </ERPBtn>
+      </div>
+    </ERPPanel>
+  );
+}
+
 
 // ═════════════════════════════════════════════════════════════════
 //  My Documents — the staff's OWN kyc / certificate files.
@@ -250,6 +261,7 @@ export function MyDocuments({ category, icon: HeaderIcon }) {
         docs: arrayUnion({
           id: `${Date.now()}`, category, name: file.name,
           path: snap.ref.fullPath, size: file.size, uploadedAt: new Date().toISOString(),
+          status: 'Pending',
         }),
         updatedAt: serverTimestamp(),
       });
@@ -329,8 +341,9 @@ export function MyDocuments({ category, icon: HeaderIcon }) {
       )}
 
       {docs.length === 0 ? (
-        <ERPEmpty
+        <StaffEmpty
           icon={FileText}
+          from="#F5B942" to="#8B5CF6"
           title={`No ${meta.label.toLowerCase()} yet`}
           sub={live ? 'Use the Upload button to add your first file (image or PDF, max 10 MB).' : 'Your documents will appear here once uploaded.'}
         />
@@ -346,8 +359,16 @@ export function MyDocuments({ category, icon: HeaderIcon }) {
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {d.name}
                 </div>
-                <div style={{ fontSize: 10.5, color: C.muted }}>
-                  {fmtSize(d.size)} · uploaded {fmtWhen(d.uploadedAt)}
+                <div style={{ fontSize: 10.5, color: C.muted, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span>{fmtSize(d.size)} · uploaded {fmtWhen(d.uploadedAt)}</span>
+                  <span style={{
+                    fontSize: 9.5, fontWeight: 800, padding: '1px 7px', borderRadius: 999,
+                    background: d.status === 'Verified' ? 'rgba(24,199,122,0.14)' : 'rgba(245,185,66,0.14)',
+                    color: d.status === 'Verified' ? C.green : C.amber,
+                    border: `1px solid ${d.status === 'Verified' ? 'rgba(24,199,122,0.4)' : 'rgba(245,185,66,0.4)'}`,
+                  }}>
+                    {d.status === 'Verified' ? '✓ Verified by admin' : 'Pending review'}
+                  </span>
                 </div>
               </div>
               <ERPBtn variant="ghost" disabled={busy} onClick={() => download(d)}>

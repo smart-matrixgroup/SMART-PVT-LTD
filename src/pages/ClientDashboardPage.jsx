@@ -4,15 +4,19 @@ import {
   collection, query, where, orderBy, onSnapshot,
   addDoc, updateDoc, doc, serverTimestamp
 } from 'firebase/firestore';
-import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { getStorage, ref as sRef, uploadBytes } from 'firebase/storage';
 import { db, isFirebaseConfigured } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
 import { getStaffByIds } from '../config/staff';
 import SEO from '../components/SEO';
 import { company } from '../config/company';
-import { toMillis } from '../erp/formatWhen';
+import { toMillis, formatWhen } from '../erp/formatWhen';
+import { sortStages, stageStatusOf, loadDevStages } from '../staff/staffUtils';
 import { toInt, formatLKR } from '../erp/money';
+import { usePrivateUrl, revOf } from '../erp/usePrivateUrl';
+import PrivateFileLink from '../erp/components/PrivateFileLink';
 import { getConversationId, sendChatMessage, markConversationAsRead } from '../erp/messagingUtils';
+import NotificationAlert from '../components/NotificationAlert';
 import {
   LayoutDashboard, FolderKanban, FileText, HeadphonesIcon,
   LogOut, MessageSquare, Sparkles, ChevronRight,
@@ -181,9 +185,171 @@ const NAV = [
   {id:'support',      label:'Support',            icon:HeadphonesIcon},
 ];
 
-const REQ_SERVICES = ['ERP & POS System','Custom Software Development','Portfolio Website','Corporate Business Website','Mobile App (Android & iOS)','Business Process Automation','AI-Powered Solutions','Accounting & Tax Services','Audit & Assurance','Other'];
+const REQ_SERVICES = ['ERP & POS System','Custom Software Development','Portfolio Website','Corporate Business Website','Mobile App (Android & iOS)','Business Process Automation','AI-Powered Solutions','Digital Marketing','Accounting & Tax Services','Audit & Assurance','Other'];
 const REQ_TIMELINES = ['Less than 1 month','1–2 months','2–3 months','3–6 months','6+ months','Flexible'];
 const REQ_BUDGETS   = ['Below LKR 25,000','LKR 25,000–50,000','LKR 50,000–100,000','LKR 100,000–250,000','LKR 250,000+','Let\'s discuss'];
+
+// The quotation letterhead is read straight from Cloud Storage with the
+// client's own signed-in session (quotation-renders/{their uid}/{quote id}/…),
+// so storage.rules decide access on every view. Nothing here is a public
+// ?token= link that could be forwarded to someone else.
+function QuotationLetterheadImage({ path, rev }) {
+  const { url, busy, err } = usePrivateUrl(path, !!path, revOf(rev));
+  if (err) return (
+    <div style={{ padding:'10px 12px', borderRadius:12, fontSize:12, fontWeight:700,
+      color:'#FCA5A5', background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.3)' }}>{err}</div>
+  );
+  if (busy || !url) return (
+    <div style={{ padding:'18px 12px', borderRadius:12, fontSize:12, fontWeight:700, textAlign:'center',
+      color:'#94A3B8', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)' }}>
+      Loading your quotation image…
+    </div>
+  );
+  return (
+    <a href={url} target="_blank" rel="noreferrer" style={{
+      display:'block',borderRadius:14,overflow:'hidden',textDecoration:'none',
+      border:'1px solid rgba(255,255,255,0.12)',background:'#fff',
+    }}>
+      <img src={url} alt="Quotation letterhead" style={{width:'100%',display:'block'}}/>
+      <div style={{
+        display:'flex',alignItems:'center',justifyContent:'center',gap:6,padding:'10px 12px',
+        fontSize:12,fontWeight:800,color:'#A5B4FC',background:'rgba(99,102,241,0.12)',
+      }}>
+        <ExternalLink size={12}/> View / download quotation image
+      </div>
+    </a>
+  );
+}
+
+// ─── Assigned team ────────────────────────────────────────────────
+// Read live from 'workAssignments' (clientId is embedded by the admin
+// when the work is assigned), so the client always sees who is doing
+// their work, what stage that person is at, and the deadline.
+// No fake team members: the dev preview stays empty until real assignments
+// exist, so demo names can never be mistaken for live staff data.
+const DEV_WORKS = [];
+
+const TEAM_TONE = {
+  'Assigned':    { c:'#A5B4FC', bg:'rgba(99,102,241,0.16)'  },
+  'Accepted':    { c:'#38BDF8', bg:'rgba(56,189,248,0.16)'  },
+  'In Progress': { c:'#34D399', bg:'rgba(16,185,129,0.16)'  },
+  'On Hold':     { c:'#FBBF24', bg:'rgba(245,158,11,0.16)'  },
+  'Completed':   { c:'#94A3B8', bg:'rgba(148,163,184,0.14)' },
+};
+const fmtDue = (d) => {
+  if (!d) return '';
+  const ms = Date.parse(String(d).slice(0, 10));
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+function AssignedTeam({ works, heading = "Who's working on this" }) {
+  if (!works || works.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{heading}</div>
+      {works.map(w => {
+        const tone = TEAM_TONE[w.status] || TEAM_TONE['Assigned'];
+        const pct = Math.max(0, Math.min(100, Number(w.progress) || 0));
+        const due = fmtDue(w.deadline);
+        return (
+          <div key={w.id} style={{ padding: '11px 13px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, fontWeight: 900, background: 'linear-gradient(135deg,#4F46E5,#7C3AED)' }}>
+                {String(w.staffName || '?').trim().charAt(0).toUpperCase()}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#F1F5F9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.staffName || 'Team member'}</div>
+                <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 1 }}>
+                  {w.staffRole || 'SMART team'}{due ? ` · due ${due}` : ''}
+                </div>
+                {(w.staffEmail || w.staffPhone) && (
+                  <div style={{ fontSize: 10, color: '#818CF8', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {w.staffEmail}{w.staffEmail && w.staffPhone ? ' · ' : ''}{w.staffPhone}
+                  </div>
+                )}
+              </div>
+              <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 800, padding: '3px 9px', borderRadius: 20, color: tone.c, background: tone.bg }}>{w.status || 'Assigned'}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9 }}>
+              <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                <div style={{ height: '100%', borderRadius: 3, width: `${pct}%`, transition: 'width 0.5s', background: pct >= 100 ? 'linear-gradient(90deg,#10B981,#34D399)' : 'linear-gradient(90deg,#4F46E5,#38BDF8)' }} />
+              </div>
+              <span style={{ fontSize: 10.5, fontWeight: 800, color: pct >= 100 ? '#34D399' : '#A5B4FC' }}>{pct}%</span>
+            </div>
+            {w.title && <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 7 }}>{w.title}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Approved work stages ───────────────────────────────────────
+// The team writes its own stage list per project and marks a stage done
+// with a note; the office approves each stage before it appears here.
+// Proof files stay staff-private, so this list shows text only.
+const STAGE_TONE = {
+  'Completed':   { c:'#34D399', bg:'rgba(16,185,129,0.16)' },
+  'In Progress': { c:'#FBBF24', bg:'rgba(245,158,11,0.16)' },
+  'On Hold':     { c:'#F87171', bg:'rgba(240,90,103,0.16)' },
+  'Not Started': { c:'#94A3B8', bg:'rgba(148,163,184,0.14)' },
+};
+
+function ApprovedStages({ stages, heading = 'Work progress' }) {
+  const list = sortStages(stages || []);
+  if (list.length === 0) return null;
+  const done = list.filter(s => stageStatusOf(s) === 'Completed').length;
+  const pct = Math.round((done / list.length) * 100);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{heading}</div>
+        <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, color: '#A5B4FC', background: 'rgba(99,102,241,0.14)' }}>
+          {done}/{list.length} completed
+        </span>
+      </div>
+      <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+        <div style={{ height: '100%', borderRadius: 3, width: `${pct}%`, transition: 'width 0.5s',
+          background: pct >= 100 ? 'linear-gradient(90deg,#10B981,#34D399)' : 'linear-gradient(90deg,#4F46E5,#38BDF8)' }} />
+      </div>
+      {list.map(s => {
+        const status = stageStatusOf(s);
+        const tone = STAGE_TONE[status] || STAGE_TONE['Completed'];
+        return (
+          <div key={s.id} style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <div style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 900, color: status === 'Completed' ? '#34D399' : '#A5B4FC', background: tone.bg, border: `1px solid ${tone.bg}` }}>
+              {status === 'Completed' ? <Check size={11} /> : (s.stage || 0)}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#F1F5F9' }}>{s.title || 'Work stage'}</span>
+                <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, color: tone.c, background: tone.bg }}>{status}</span>
+              </div>
+              {s.details && <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 4, lineHeight: 1.55 }}>{s.details}</div>}
+              {s.completionNote && (
+                <div style={{ marginTop: 7, fontSize: 11, color: '#C7D2FE', lineHeight: 1.55, padding: '8px 10px', borderRadius: 9, background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.24)' }}>
+                  {s.completionNote}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6, fontSize: 10, color: '#64748B' }}>
+                {s.staffName && <span>{s.staffName}</span>}
+                {s.date && <span>{fmtDue(s.date)}</span>}
+                <span style={{ color: '#34D399', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Shield size={9} /> Approved by SMART</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Dev-mode seed messages for the Phase 4 admin 1-on-1 chat
+const DEV_CLIENT_CHAT = [
+  { id: 'dc1', senderId: 'admin', senderRole: 'admin', senderName: 'SMART Administration', text: 'Welcome to SMART! Your project kickoff documents have been shared. Please review and confirm.', createdAt: new Date(Date.now() - 172800000) },
+  { id: 'dc2', senderId: 'dev-client-001', senderRole: 'client', senderName: 'Test Client', text: 'Thank you! I reviewed the documents. Everything looks good, proceeding with the advance payment.', createdAt: new Date(Date.now() - 86400000) },
+  { id: 'dc3', senderId: 'admin', senderRole: 'admin', senderName: 'SMART Administration', text: 'Advance payment received and confirmed. Your project is now in progress — we will keep you updated!', createdAt: new Date(Date.now() - 43200000) },
+];
 
 // ─── MAIN ─────────────────────────────────────────────────────────
 export default function ClientDashboardPage() {
@@ -207,6 +373,7 @@ export default function ClientDashboardPage() {
   const [chatMessages,setChatMessages] = useState([]);
   const [chatInput,setChatInput]       = useState('');
   const [chatSending,setChatSending]   = useState(false);
+  const [chatSendError,setChatSendError] = useState('');
   const [unreadMsgCount,setUnreadMsgCount] = useState(0);
   const chatEndRef                     = useRef(null);
   const chatInputRef                   = useRef(null);
@@ -225,6 +392,21 @@ export default function ClientDashboardPage() {
   const [formAnswers,setFormAnswers] = useState({});
   const [formSubmitting,setFormSubmitting] = useState(false);
   const [formError,setFormError]     = useState('');
+
+  // Advance payment: company bank details + receipt proofs uploaded by client
+  const [bankDetails,setBankDetails] = useState(null);
+  const [proofs,setProofs]           = useState([]);
+  const [proofModal,setProofModal]   = useState(null);   // quotation being uploaded to
+  const [proofForm,setProofForm]     = useState({amount:'',note:'',file:null});
+  const [proofBusy,setProofBusy]     = useState(false);
+  const [proofError,setProofError]   = useState('');
+
+  // Assigned team — 'workAssignments' scoped to this client
+  const [myWorks,setMyWorks]         = useState([]);
+  const [myStages,setMyStages]     = useState([]);   // staffProgress, approved only
+
+  // Invoices raised by the office (Firestore `invoices`, clientId == auth uid)
+  const [invoices,setInvoices]       = useState([]);
 
   const client = clientProfile && {projects:[],invoices:[],tickets:[],...clientProfile};
   const uid    = currentUser?.uid;
@@ -250,7 +432,7 @@ export default function ClientDashboardPage() {
 
   useEffect(()=>{
     if(!uid||!convId) return;
-    if(!isFirebaseConfigured||isDevSession){setChatMessages([]);return;}
+    if(!isFirebaseConfigured||isDevSession){setChatMessages(DEV_CLIENT_CHAT);return;}
     const qMsg=query(collection(db,'conversations',convId,'messages'),orderBy('createdAt','asc'));
     const unMsg=onSnapshot(qMsg,snap=>{
       setChatMessages(snap.docs.map(d=>({id:d.id,...d.data()})));
@@ -288,6 +470,74 @@ export default function ClientDashboardPage() {
     return ()=>{un1&&un1();un2&&un2();};
   },[uid,isDevSession]);
 
+  // Company bank details (settings/bankDetails) + my receipt proofs
+  useEffect(()=>{
+    if(!uid) return;
+    if(!isFirebaseConfigured||isDevSession){
+      setBankDetails({bankName:'Bank of Ceylon',accountName:'SMART [PVT] LTD',accountNumber:'1234567890',branch:'Colombo Main Branch',swiftCode:'BCEYLYLX',instructions:'(Demo) Transfer the advance to the account above, then upload a photo of the payment receipt.'});
+      setProofs([]);return;
+    }
+    const un1=onSnapshot(doc(db,'settings','bankDetails'),snap=>{
+      setBankDetails(snap.exists()?snap.data():null);
+    },err=>console.error('Bank details listener error',err));
+    const un2=onSnapshot(query(collection(db,'paymentProofs'),where('clientId','==',uid)),snap=>{
+      setProofs(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toMillis(b.createdAt)-toMillis(a.createdAt)));
+    },err=>console.error('Client payment proofs listener error',err));
+    return ()=>{un1&&un1();un2&&un2();};
+  },[uid,isDevSession]);
+
+  // Assigned team: who the admin put on each of my projects, live.
+  useEffect(()=>{
+    if(!uid) return;
+    if(!isFirebaseConfigured||isDevSession){setMyWorks(DEV_WORKS);return;}
+    const un=onSnapshot(query(collection(db,'workAssignments'),where('clientId','==',uid)),snap=>{
+      setMyWorks(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toMillis(b.createdAt)-toMillis(a.createdAt)));
+    },err=>console.error('Team assignments listener error',err));
+    return ()=>{un&&un();};
+  },[uid,isDevSession]);
+
+  // Work stages the team completed AND the office approved. Nothing else
+  // from the staff progress list is readable here (firestore.rules).
+  useEffect(()=>{
+    if(!uid) return;
+    if(!isFirebaseConfigured||isDevSession){setMyStages(loadDevStages().filter(s=>s.clientId===uid&&s.reviewState==='accepted'));return;}
+    const un=onSnapshot(
+      query(collection(db,'staffProgress'),where('clientId','==',uid),where('reviewState','==','accepted')),
+      snap=>setMyStages(snap.docs.map(d=>({id:d.id,...d.data()}))),
+      err=>console.error('Approved work stages listener error',err));
+    return ()=>{un&&un();};
+  },[uid,isDevSession]);
+
+  // Invoices raised by the office — live, own invoices only.
+  useEffect(()=>{
+    if(!uid) return;
+    if(!isFirebaseConfigured||isDevSession){setInvoices([]);return;}
+    const un=onSnapshot(query(collection(db,'invoices'),where('clientId','==',uid)),snap=>{
+      setInvoices(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toMillis(b.createdAt)-toMillis(a.createdAt)));
+    },err=>console.error('Client invoices listener error',err));
+    return ()=>{un&&un();};
+  },[uid,isDevSession]);
+
+  // Works attached to a project (matched by id, else by project title).
+  const worksFor=(proj)=>{
+    if(!proj) return [];
+    const direct=myWorks.filter(w=>w.projectId && w.projectId===proj.id);
+    if(direct.length) return direct;
+    const t=String(proj.title||'').trim().toLowerCase();
+    if(!t) return [];
+    return myWorks.filter(w=>!w.projectId && String(w.projectTitle||'').trim().toLowerCase()===t);
+  };
+
+  // Stages the team listed for a project — matched like the works above.
+  const stagesFor=(proj)=>{
+    if(!proj) return [];
+    const direct=myStages.filter(s=>s.projectId && s.projectId===proj.id);
+    if(direct.length) return direct;
+    const t=String(proj.title||'').trim().toLowerCase();
+    if(!t) return [];
+    return myStages.filter(s=>!s.projectId && String(s.projectTitle||'').trim().toLowerCase()===t);
+  };
+
   useEffect(()=>{msgEndRef.current?.scrollIntoView({behavior:'smooth'});},[messages]);
 
   const handleLogout=async()=>{await logout();navigate('/client-login');};
@@ -312,12 +562,21 @@ export default function ClientDashboardPage() {
     return payments.reduce((acc, p) => acc + (toInt(p.amount) || 0), 0);
   }, [payments]);
 
-  const balanceDue = Math.max(0, totalQuoted - totalPaid);
+  // Per quotation, so an admin-pinned balance (discount / outside payment)
+  // is what the client sees, and one over-paid job cannot mask another.
+  const balanceDue = Math.max(0, quotes.reduce((acc, q) => {
+    const pinned = q.balanceManual && q.balanceOverride != null && q.balanceOverride !== '';
+    const due = pinned
+      ? Math.max(0, toInt(q.balanceOverride))
+      : Math.max(0, (toInt(q.totalAmount) || 0) - (toInt(q.paidTotal) || 0));
+    return acc + due;
+  }, 0));
 
   const handleSendPhase4Chat = async (e) => {
     if (e) e.preventDefault();
     if (!chatInput.trim() || chatSending) return;
     setChatSending(true);
+    setChatSendError('');
     const text = chatInput.trim();
     setChatInput('');
     try {
@@ -342,6 +601,8 @@ export default function ClientDashboardPage() {
       }
     } catch (err) {
       console.error('Failed to send message', err);
+      setChatSendError(err?.message || 'Failed to send message. Please try again.');
+      setChatInput(text); // restore the unsent text so the user doesn't lose it
     } finally {
       setChatSending(false);
       // keep the typing flow unbroken: focus returns to the input after send
@@ -383,6 +644,56 @@ export default function ClientDashboardPage() {
       await updateDoc(doc(db,'quotations',q.id),{status:'Accepted',acceptedAt:serverTimestamp(),updatedAt:serverTimestamp()});
       if(q.projectId){await updateDoc(doc(db,'projects',q.projectId),{status:'quotation_accepted',updatedAt:serverTimestamp()});}
     }catch(e){console.error(e);}
+  };
+
+  // Advance payment receipt upload → paymentProofs (+ Storage photo)
+  const openProofModal=(q)=>{
+    setProofModal(q);
+    setProofForm({amount:q?.advanceAmount?String(toInt(q.advanceAmount)):'',note:'',file:null});
+    setProofError('');
+  };
+  const handleUploadProof=async()=>{
+    if(!proofModal) return;
+    setProofError('');
+    const amt=toInt(proofForm.amount);
+    if(!proofForm.file){setProofError('Please attach the payment receipt photo.');return;}
+    if(!amt||amt<=0){setProofError('Please enter the amount you paid.');return;}
+    setProofBusy(true);
+    try{
+      // Live: keep ONLY the Storage path on the doc. The bytes are fetched
+      // through the SDK whenever the client or an admin clicks "View", so
+      // storage.rules re-check the session every time — no shareable link.
+      let filePath='';
+      let devUrl='';
+      const safeName=proofForm.file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      if(!isFirebaseConfigured||isDevSession){
+        devUrl=URL.createObjectURL(proofForm.file);
+      }else{
+        const storage=getStorage();
+        filePath=`payment-proofs/${uid}/${proofModal.id}/${Date.now()}_${safeName}`;
+        await uploadBytes(sRef(storage,filePath),proofForm.file);
+      }
+      const docData={
+        quotationId:proofModal.id,
+        quotationNo:proofModal.quotationNo||'',
+        clientId:uid,
+        clientName:client?.name||'',
+        amount:amt,
+        note:(proofForm.note||'').trim(),
+        fileName:proofForm.file.name,
+        ...(filePath?{filePath}:{fileUrl:devUrl}),
+        status:'New',
+        createdAt:serverTimestamp(),
+      };
+      if(!isFirebaseConfigured||isDevSession){
+        setProofs(p=>[{id:`proof-dev-${Date.now()}`,...docData,createdAt:null},...p]);
+      }else{
+        await addDoc(collection(db,'paymentProofs'),docData);
+      }
+      setProofModal(null);setProofForm({amount:'',note:'',file:null});
+    }catch(e){
+      setProofError(e.message||'Upload failed. Please try again.');
+    }finally{setProofBusy(false);}
   };
   // NOTE: called as renderFormField(fld) — NOT used as a JSX element — to avoid remount focus loss
   const renderFormField=(fld)=>{
@@ -495,13 +806,16 @@ export default function ClientDashboardPage() {
           if(!isFirebaseConfigured||isDevSession){cleaned[k]=v.map(f=>({name:f.name,url:'#dev-upload'}));}
           else{
             const storage=getStorage();
-            const urls=[];
+            // Path only — the admin opens the file through PrivateFileLink,
+            // which reads the bytes with their own session (rules enforced).
+            const files=[];
             for(const f of v){
-              const r=sRef(storage,`requirement-files/${uid}/${activeForm.id}/${Date.now()}_${f.name}`);
-              await uploadBytes(r,f);
-              urls.push(await getDownloadURL(r));
+              const safe=String(f.name).replace(/[^a-zA-Z0-9._-]/g,'_');
+              const path=`requirement-files/${uid}/${activeForm.id}/${Date.now()}_${safe}`;
+              await uploadBytes(sRef(storage,path),f);
+              files.push({name:f.name,path});
             }
-            cleaned[k]=urls.map((url,i)=>({name:v[i].name,url}));
+            cleaned[k]=files;
           }
         }else cleaned[k]=v;
       }
@@ -623,6 +937,23 @@ export default function ClientDashboardPage() {
     const completed=projects.filter(p=>p.status==='Completed');
     const quoted=projects.filter(p=>p.status==='quotation_sent');
     const reqPending=projects.filter(p=>p.status==='requirements_pending');
+    const clientAlerts=[
+      quoteSentCount>0 && {
+        id:'quote', icon:'💰', accent:'#8B5CF6', count:quoteSentCount,
+        title:'New quotation ready', body:'Review it and confirm to move ahead',
+        actionLabel:'View quotations', onAction:()=>setTab('quotation'),
+      },
+      formsPending>0 && {
+        id:'forms', icon:'📝', accent:'#00D9FF', count:formsPending,
+        title:'A form needs your answers', body:'Fill it so the team can start',
+        actionLabel:'Open forms', onAction:()=>setTab('forms'),
+      },
+      unreadMsgCount>0 && {
+        id:'msg', icon:'💬', accent:'#18C77A', count:unreadMsgCount,
+        title:'New messages', body:'Your team replied — don’t miss it',
+        actionLabel:'Open messages', onAction:()=>setTab('messages'),
+      },
+    ].filter(Boolean);
     return(
       <div style={{display:'flex',flexDirection:'column',gap:16}}>
 
@@ -660,6 +991,8 @@ export default function ClientDashboardPage() {
             ))}
           </div>
         </div>
+
+        <NotificationAlert heading="Here's what's new" sub="Tap a card to jump straight to it." items={clientAlerts} />
 
         {/* 6-Card Summary Grid (Projects, Quotations, Total Quoted, Paid, Balance Due, Messages) */}
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))',gap:12}}>
@@ -805,6 +1138,8 @@ export default function ClientDashboardPage() {
             </div>
             {active.map(proj=>{
               const staff=getStaffByIds(proj.assignedStaff||[]);
+              const wks=worksFor(proj);
+              const lead=wks.find(w=>['In Progress','Accepted','On Hold'].includes(w.status))||wks[0];
               const done=(proj.milestones||[]).filter(m=>m.done).length;
               const tot=(proj.milestones||[]).length;
               return(
@@ -832,7 +1167,26 @@ export default function ClientDashboardPage() {
                       }}/>
                     </div>
                   </div>
-                  {staff.length>0&&(
+                  {wks.length>0&&(
+                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                      <div style={{display:'flex'}}>
+                        {wks.slice(0,4).map((w,i)=>(
+                          <div key={w.id} title={`${w.staffName||''} — ${w.status||''}`} style={{
+                            width:24,height:24,borderRadius:'50%',
+                            background:`linear-gradient(135deg,${['#4F46E5','#7C3AED','#EC4899','#F59E0B'][i%4]},${['#7C3AED','#A78BFA','#F9A8D4','#FCD34D'][i%4]})`,
+                            border:'2px solid #1E293B',marginLeft:i>0?-6:0,
+                            display:'flex',alignItems:'center',justifyContent:'center',
+                            color:'#fff',fontSize:10,fontWeight:900,flexShrink:0,
+                          }}>{String(w.staffName||'?').trim().charAt(0).toUpperCase()}</div>
+                        ))}
+                      </div>
+                      <span style={{fontSize:12,color:'#94A3B8'}}>
+                        {wks.map(w=>String(w.staffName||'').split(' ')[0]).filter(Boolean).join(' & ')}
+                        {lead?` · ${lead.status==='In Progress'?'working now':lead.status.toLowerCase()}`:''}
+                      </span>
+                    </div>
+                  )}
+                  {staff.length>0&&wks.length===0&&(
                     <div style={{display:'flex',alignItems:'center',gap:8}}>
                       <div style={{display:'flex'}}>
                         {staff.map((s,i)=>(
@@ -1041,7 +1395,10 @@ export default function ClientDashboardPage() {
                     </div>
                   )}
 
-                  {staff.length>0&&(
+                  <AssignedTeam works={worksFor(proj)}/>
+                  <ApprovedStages stages={stagesFor(proj)}/>
+
+                  {staff.length>0 && worksFor(proj).length===0 &&(
                     <div>
                       <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:8}}>Assigned Team</div>
                       <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
@@ -1178,9 +1535,12 @@ export default function ClientDashboardPage() {
                   </div>
                 )}
 
+                <AssignedTeam works={worksFor(proj)} heading="Your project team" />
+                <ApprovedStages stages={stagesFor(proj)} heading="Work completed so far" />
+
                 {/* Team and Actions */}
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',paddingTop:14,borderTop:'1px solid rgba(255,255,255,0.07)',flexWrap:'wrap',gap:10}}>
-                  {staff.length > 0 ? (
+                  {staff.length > 0 && worksFor(proj).length === 0 ? (
                     <div style={{display:'flex',alignItems:'center',gap:8}}>
                       <span style={{fontSize:12,color:'#94A3B8'}}>Assigned Team:</span>
                       <div style={{display:'flex',gap:6}}>
@@ -1218,7 +1578,7 @@ export default function ClientDashboardPage() {
         {quotes.length===0&&projQuoted.length===0&&<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><Receipt size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No quotations yet.</div></div>}
 
         {/* Live ERP quotations */}
-        {quotes.map(q=>(
+        {quotes.map(q=>{const qProofs=proofs.filter(p=>p.quotationId===q.id);return (
           <div key={q.id} style={cardSt}>
             <div style={{padding:'16px 20px',borderBottom:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
               <div>
@@ -1245,6 +1605,7 @@ export default function ClientDashboardPage() {
                   <div style={{fontSize:16,fontWeight:800,color:'#059669'}}>{formatLKR(toInt(q.advanceAmount))}</div>
                 </div>}
               </div>
+              {q.renderImage?.path && <QuotationLetterheadImage path={q.renderImage.path} rev={q.renderImage.savedAt} />}
               {(q.items||[]).length>0&&(
                 <div>
                   <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:8}}>Breakdown</div>
@@ -1259,6 +1620,22 @@ export default function ClientDashboardPage() {
               {q.paymentTerms&&<div style={{fontSize:12,color:'#94A3B8',background:'rgba(255,255,255,0.05)',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.paymentTerms}</div>}
               {q.notes&&<div style={{fontSize:12,color:'#94A3B8',background:'rgba(255,255,255,0.05)',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.notes}</div>}
               {q.validUntil&&<div style={{fontSize:12,color:'#94A3B8',display:'flex',alignItems:'center',gap:4}}><Clock size={11}/> Valid until {q.validUntil}</div>}
+
+              {/* Bank details — visible as soon as the quotation reaches the client */}
+              {['Sent','Accepted'].includes(q.status)&&bankDetails&&(
+                <div style={{padding:'14px 16px',borderRadius:14,background:'rgba(0,102,255,0.07)',border:'1px solid rgba(0,102,255,0.22)'}}>
+                  <div style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.8px',color:'#93C5FD',marginBottom:8}}>🏦 Bank Details — Advance Payment</div>
+                  <div style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'5px 16px',fontSize:12.5}}>
+                    <span style={{color:'#94A3B8'}}>Bank</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.bankName||'—'}</span>
+                    <span style={{color:'#94A3B8'}}>Account Name</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.accountName||'—'}</span>
+                    <span style={{color:'#94A3B8'}}>Account No.</span><span style={{fontWeight:700,color:'#F1F5F9',fontFamily:'monospace'}}>{bankDetails.accountNumber||'—'}</span>
+                    {bankDetails.branch&&<><span style={{color:'#94A3B8'}}>Branch</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.branch}</span></>}
+                    {bankDetails.swiftCode&&<><span style={{color:'#94A3B8'}}>SWIFT</span><span style={{fontWeight:700,color:'#F1F5F9',fontFamily:'monospace'}}>{bankDetails.swiftCode}</span></>}
+                  </div>
+                  {bankDetails.instructions&&<div style={{fontSize:11.5,color:'#94A3B8',marginTop:8,lineHeight:1.6,whiteSpace:'pre-line'}}>{bankDetails.instructions}</div>}
+                </div>
+              )}
+
               {q.status==='Sent'&&(
                 <button onClick={()=>handleAcceptLiveQuote(q)} style={{
                   width:'100%',padding:'13px',borderRadius:14,border:'none',cursor:'pointer',
@@ -1272,22 +1649,43 @@ export default function ClientDashboardPage() {
                 </button>
               )}
               {q.status==='Accepted'&&(
-                q.projectId?(
-                  <button onClick={()=>advancePaid(q.projectId)} style={{
-                    width:'100%',padding:'13px',borderRadius:14,border:'none',cursor:'pointer',
-                    fontSize:14,fontWeight:800,color:'#fff',
-                    background:'linear-gradient(135deg,#4F46E5,#7C3AED)',
-                    boxShadow:'0 4px 16px rgba(79,70,229,0.3)',transition:'all 0.2s',
-                  }}
-                    onMouseEnter={e=>e.currentTarget.style.transform='scale(1.01)'}
-                    onMouseLeave={e=>e.currentTarget.style.transform='scale(1)'}>
-                    💳 Confirm Advance Payment
-                  </button>
-                ):(
-                  <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'12px',borderRadius:14,background:'rgba(59,130,246,0.08)',border:'1px solid rgba(59,130,246,0.2)',fontSize:14,fontWeight:700,color:'#1D4ED8'}}>
-                    <CheckCircle2 size={16}/> Quotation Accepted — admin will confirm your advance payment
-                  </div>
-                )
+                <>
+                  {qProofs.map(p=>(
+                    <div key={p.id} style={{
+                      padding:'12px 14px',borderRadius:14,
+                      background:p.status==='Verified'?'rgba(16,185,129,0.08)':p.status==='Rejected'?'rgba(239,68,68,0.08)':'rgba(245,158,11,0.08)',
+                      border:`1px solid ${p.status==='Verified'?'rgba(16,185,129,0.25)':p.status==='Rejected'?'rgba(239,68,68,0.25)':'rgba(245,158,11,0.25)'}`,
+                    }}>
+                      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
+                        <div style={{fontSize:13,fontWeight:800,color:'#F1F5F9'}}>
+                          📸 {formatLKR(toInt(p.amount))}
+                          {p.status==='Verified'&&<span style={{fontSize:11,fontWeight:700,color:'#059669'}}> — Verified ✓</span>}
+                          {p.status==='Rejected'&&<span style={{fontSize:11,fontWeight:700,color:'#EF4444'}}> — Rejected</span>}
+                          {p.status==='New'&&<span style={{fontSize:11,fontWeight:700,color:'#D97706'}}> — Awaiting verification</span>}
+                        </div>
+                        <PrivateFileLink file={{name:'View',path:p.filePath,url:p.fileUrl}} label="View" style={{color:'#818CF8'}}/>
+                      </div>
+                      {p.note&&<div style={{fontSize:11.5,color:'#94A3B8',marginTop:4}}>{p.note}</div>}
+                      {p.reviewNote&&p.status==='Rejected'&&<div style={{fontSize:11.5,color:'#EF4444',marginTop:4}}>Admin note: {p.reviewNote}</div>}
+                    </div>
+                  ))}
+                  {qProofs.length===0||qProofs.every(p=>p.status==='Rejected')?(
+                    <button onClick={()=>openProofModal(q)} style={{
+                      width:'100%',padding:'13px',borderRadius:14,border:'none',cursor:'pointer',
+                      fontSize:14,fontWeight:800,color:'#fff',
+                      background:'linear-gradient(135deg,#4F46E5,#7C3AED)',
+                      boxShadow:'0 4px 16px rgba(79,70,229,0.3)',transition:'all 0.2s',
+                    }}
+                      onMouseEnter={e=>e.currentTarget.style.transform='scale(1.01)'}
+                      onMouseLeave={e=>e.currentTarget.style.transform='scale(1)'}>
+                      📸 Upload Advance Payment Receipt
+                    </button>
+                  ):(
+                    <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'12px',borderRadius:14,background:'rgba(59,130,246,0.08)',border:'1px solid rgba(59,130,246,0.2)',fontSize:13,fontWeight:700,color:'#1D4ED8'}}>
+                      <CheckCircle2 size={16}/> {qProofs.some(p=>p.status==='Verified')?'Receipt verified — admin will start your work':'Receipt submitted — our team is verifying it'}
+                    </div>
+                  )}
+                </>
               )}
               {['Advance Paid','In Progress'].includes(q.status)&&(
                 <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'12px',borderRadius:14,background:'rgba(16,185,129,0.08)',border:'1px solid rgba(16,185,129,0.2)',fontSize:14,fontWeight:700,color:'#059669'}}>
@@ -1301,7 +1699,7 @@ export default function ClientDashboardPage() {
               )}
             </div>
           </div>
-        ))}
+        );})}
 
         {/* Legacy fallback — projects with embedded quotation */}
         {projQuoted.map(proj=>(
@@ -1375,6 +1773,38 @@ export default function ClientDashboardPage() {
             )}
           </div>
         ))}
+
+        {/* Advance payment receipt upload modal */}
+        {proofModal&&(
+          <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.72)',backdropFilter:'blur(4px)',zIndex:100,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:'#0B1836',border:'1px solid rgba(255,255,255,0.12)',borderRadius:20,padding:'22px',boxShadow:'0 24px 60px rgba(0,0,0,0.5)'}}>
+              <div style={{fontSize:16,fontWeight:900,color:'#F1F5F9',marginBottom:4}}>Upload Advance Payment Receipt</div>
+              <div style={{fontSize:12,color:'#94A3B8',marginBottom:16}}>
+                {proofModal.quotationNo||'Quotation'} · Advance due: {formatLKR(toInt(proofModal.advanceAmount))}
+              </div>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Amount Paid (LKR) *</label>
+              <input type="number" min="1" value={proofForm.amount} onChange={e=>setProofForm(p=>({...p,amount:e.target.value}))}
+                placeholder={String(toInt(proofModal.advanceAmount)||'')}
+                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:13,outline:'none',marginBottom:12}}/>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Reference / Note</label>
+              <input type="text" value={proofForm.note} onChange={e=>setProofForm(p=>({...p,note:e.target.value}))}
+                placeholder="e.g. bank reference no, transfer date"
+                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:13,outline:'none',marginBottom:12}}/>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Receipt Photo *</label>
+              <input type="file" accept="image/*" onChange={e=>setProofForm(p=>({...p,file:e.target.files[0]||null}))}
+                style={{width:'100%',fontSize:12,color:'#94A3B8',marginBottom:8}}/>
+              {proofForm.file&&<div style={{fontSize:11.5,color:'#059669',marginBottom:8}}>📎 {proofForm.file.name}</div>}
+              {proofError&&<div style={{padding:'10px 12px',borderRadius:10,background:'rgba(239,68,68,0.1)',border:'1px solid rgba(239,68,68,0.3)',color:'#EF4444',fontSize:12,marginBottom:10,display:'flex',gap:8,alignItems:'flex-start'}}><AlertCircle size={14} style={{flexShrink:0,marginTop:1}}/> {proofError}</div>}
+              <div style={{display:'flex',gap:10,marginTop:6}}>
+                <button onClick={()=>setProofModal(null)} disabled={proofBusy} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid rgba(255,255,255,0.16)',background:'transparent',cursor:'pointer',fontSize:13,fontWeight:700,color:'#94A3B8'}}>Cancel</button>
+                <button onClick={handleUploadProof} disabled={proofBusy} style={{flex:1.4,padding:'12px',borderRadius:12,border:'none',cursor:proofBusy?'wait':'pointer',fontSize:13,fontWeight:800,color:'#fff',background:'linear-gradient(135deg,#4F46E5,#7C3AED)',opacity:proofBusy?0.7:1}}>
+                  {proofBusy?'Uploading…':'📤 Send Receipt to Admin'}
+                </button>
+              </div>
+              <div style={{fontSize:11,color:'#64748B',marginTop:12,lineHeight:1.5}}>Admin verifies your receipt, then your project moves to <strong style={{color:'#94A3B8'}}>Advance Paid</strong> and work begins with an assigned staff.</div>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -1710,6 +2140,20 @@ export default function ClientDashboardPage() {
             <div ref={chatEndRef}/>
           </div>
 
+          {/* Send error banner */}
+          {chatSendError && (
+            <div style={{
+              padding:'8px 14px',fontSize:11,fontWeight:600,color:'#F05A67',
+              background:'rgba(240,90,103,0.08)',borderTop:'1px solid rgba(240,90,103,0.25)',
+              display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,
+            }}>
+              <span>{chatSendError}</span>
+              <button onClick={()=>setChatSendError('')} style={{
+                background:'none',border:'none',color:'#F05A67',cursor:'pointer',fontSize:14,fontWeight:700,padding:0,lineHeight:1,
+              }}>×</button>
+            </div>
+          )}
+
           {/* Input form */}
           <form onSubmit={handleSendPhase4Chat} style={{
             padding:'12px 14px',borderTop:'1px solid rgba(255,255,255,0.08)',display:'flex',gap:10,alignItems:'center',background:'#141C2E'
@@ -1754,23 +2198,38 @@ export default function ClientDashboardPage() {
   };
 
   // ── INVOICES ──────────────────────────────────────────────────
-  const InvoicesTab=()=>(
-    <div style={{display:'flex',flexDirection:'column',gap:12}}>
-      <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Invoices</div>
-      {!client.invoices?.length?<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><FileText size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No invoices yet.</div></div>
-      :<div style={{display:'flex',flexDirection:'column',gap:8}}>{client.invoices.map(inv=>(
-        <div key={inv.id} style={{...cardSt,padding:'14px 18px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
-          <div>
-            <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontSize:11,fontWeight:800,color:'#A5B4FC',fontFamily:'monospace'}}>{inv.id}</span><Chip status={inv.status}/></div>
-            <div style={{fontSize:14,fontWeight:700,color:'#F1F5F9'}}>{inv.description}</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{inv.date}</div>
+  const InvoicesTab=()=>{
+    // Live invoices raised by the office + older invoices stored on the client doc.
+    const list=[...invoices];
+    (client?.invoices||[]).forEach(x=>{ if(!list.some(y=>y.id===x.id)) list.push(x); });
+    const fmtAmt=inv=>typeof inv.amount==='number'?`LKR ${inv.amount.toLocaleString()}`
+      :(inv.amount || (inv.amountValue?`LKR ${Number(inv.amountValue).toLocaleString()}`:'—'));
+    const fmtDay=v=>{
+      if(!v) return '';
+      const d=typeof v==='string'?new Date(v.length<=10?v+'T00:00:00':v):(v.toDate?v.toDate():new Date(v));
+      return isNaN(d.getTime())?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+    };
+    return (
+      <div style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Invoices</div>
+        {!list.length?<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><FileText size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No invoices yet.</div></div>
+        :<div style={{display:'flex',flexDirection:'column',gap:8}}>{list.map(inv=>(
+          <div key={inv.id} style={{...cardSt,padding:'14px 18px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
+            <div>
+              <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontSize:11,fontWeight:800,color:'#A5B4FC',fontFamily:'monospace'}}>{inv.invoiceNo||inv.id}</span><Chip status={inv.status}/></div>
+              <div style={{fontSize:14,fontWeight:700,color:'#F1F5F9'}}>{inv.description}</div>
+              <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>
+                {inv.milestone?`${inv.milestone} · `:''}Issued {fmtDay(inv.issuedAt)||inv.date||'—'}
+                {inv.paidAt?` · Paid ${fmtDay(inv.paidAt)}`:''}
+              </div>
+            </div>
+            <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9',flexShrink:0}}>{fmtAmt(inv)}</div>
           </div>
-          <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9',flexShrink:0}}>{inv.amount}</div>
-        </div>
-      ))}</div>}
-      <div style={{textAlign:'center',fontSize:12,color:'#94A3B8'}}>Invoice queries? <a href="mailto:accounts@smartpvtltd.com" style={{color:'#A5B4FC',fontWeight:600,textDecoration:'none'}}>accounts@smartpvtltd.com</a></div>
-    </div>
-  );
+        ))}</div>}
+        <div style={{textAlign:'center',fontSize:12,color:'#94A3B8'}}>Invoice queries? <a href="mailto:accounts@smartpvtltd.com" style={{color:'#A5B4FC',fontWeight:600,textDecoration:'none'}}>accounts@smartpvtltd.com</a></div>
+      </div>
+    );
+  };
 
   // ── SUPPORT ───────────────────────────────────────────────────
   const SupportTab=()=>(
@@ -2025,7 +2484,7 @@ export default function ClientDashboardPage() {
                   <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
                     <div>
                       <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>{activeForm.formType||'Requirement Form'}</div>
-                      <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {activeForm.sentAt||'—'} · {activeForm.isCustom?'Custom form':'Standard checklist'}</div>
+                      <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {formatWhen(activeForm.sentAt)||'—'} · {activeForm.isCustom?'Custom form':'Standard checklist'}</div>
                     </div>
                     <Chip status={activeForm.status}/>
                   </div>
@@ -2050,7 +2509,7 @@ export default function ClientDashboardPage() {
                       <div style={{minWidth:0}}>
                         <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><Chip status={f.status}/></div>
                         <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{f.formType||'Requirement Form'}</div>
-                        <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {f.sentAt||'—'}{f.filledAt?` · Filled ${f.filledAt}`:''}</div>
+                        <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {formatWhen(f.sentAt)||'—'}{f.filledAt?` · Filled ${formatWhen(f.filledAt)}`:''}</div>
                       </div>
                       {f.status==='sent'?(
                         <button onClick={()=>{setActiveForm(f);setFormAnswers(f.answers||{});setFormError('');}} style={{

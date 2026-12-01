@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  collection, onSnapshot, doc, updateDoc, deleteDoc, getDocs,
+  collection, onSnapshot, doc, updateDoc, deleteDoc, getDocs, addDoc,
   query, where, serverTimestamp
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
@@ -11,8 +11,12 @@ import {
   ERPModal, ERPSelect, ERPInput, ERPEmpty, ERPAvatar,
   ERPProgress, C
 } from '../components/ERPui';
+import { rulesNotice } from '../rulesNotice';
 import { formatWhen } from '../formatWhen';
-import { CheckCircle2, Circle, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { nextNumber } from '../../staff/staffUtils';
+import { useStaffDirectory } from '../useStaffDirectory';
+import StaffAssignPicker, { StaffAssignChips } from '../components/StaffAssignPicker';
+import { CheckCircle2, Circle, ExternalLink, Pencil, Trash2, Plus } from 'lucide-react';
 
 const COLORS = ['#0066FF','#8B5CF6','#18C77A','#F5B942','#F05A67','#00D9FF'];
 const STATUS_OPTS = [
@@ -73,12 +77,8 @@ const DEV_PROJECTS = [
   },
 ];
 
-// Phase 3 C — dev fixtures for the real work-assignment integration.
-const DEV_ASSIGNMENTS = [
-  { id:'w1', projectId:'P001', title:'Frontend build',       staffId:'dev-staff-001', staffName:'Ashan Perera',     status:'In Progress', progress:65, deadline:'2026-10-12' },
-  { id:'w2', projectId:'P001', title:'API integration',      staffId:'dev-staff-002', staffName:'Nimali Silva',     status:'Assigned',    progress:20, deadline:'2026-10-20' },
-  { id:'w3', projectId:'P002', title:'POS module hardening', staffId:'dev-staff-003', staffName:'Ruwan Jayasuriya', status:'In Progress', progress:40, deadline:'2026-10-30' },
-];
+// Phase 3 C — the old dev fixtures (DEV_ASSIGNMENTS) were deleted: invented
+// staff names on fake projects only looked like real work assignments.
 
 export default function ERPProjects() {
   const { isDevSession } = useAuth();
@@ -90,12 +90,31 @@ export default function ERPProjects() {
   const [filter,    setFilter]     = useState('All');
   const [saving,    setSaving]     = useState(false);
   const [showEdit,  setShowEdit]   = useState(false);
-  const [editForm,  setEditForm]   = useState({ title:'', serviceType:'', clientName:'', clientCompany:'', status:'In Progress', completion:0 });
+  const [editForm,  setEditForm]   = useState({ title:'', serviceType:'', clientName:'', clientCompany:'', status:'In Progress', completion:0, assignedStaff:[] });
   const [delTarget, setDelTarget]  = useState(null);
   const [delError,  setDelError]   = useState('');
   const [delBusy,   setDelBusy]    = useState(false);
   const [saveError, setSaveError]  = useState('');
   const [loadError, setLoadError]  = useState('');
+  // New project (was missing entirely — projects could only be created from
+  // the Clients page, so an empty Projects page had no way forward).
+  const [clients,   setClients]    = useState([]);
+  const [showNew,   setShowNew]    = useState(false);
+  const [newForm,   setNewForm]    = useState({ title:'', serviceType:'', status:'requirements_pending', clientId:'', clientName:'', clientCompany:'', assignedStaff:[] });
+  const [newError,  setNewError]   = useState('');
+  const [notice,    setNotice]     = useState(null);
+
+  // ERP → Staff directory, so a project can say who works on it.
+  const { staff } = useStaffDirectory();
+
+  useEffect(() => {
+    if (!live) return;
+    return onSnapshot(collection(db, 'clients'), snap => {
+      setClients(snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(c => c.status !== 'deleted' && c.status !== 'archived')
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))));
+    }, err => console.error('Clients listener error', err));
+  }, [live]);
 
   useEffect(() => {
     if (!live) return;
@@ -106,7 +125,7 @@ export default function ERPProjects() {
       console.error('Projects listener error', err);
       setLoadError(
         err.code === 'permission-denied'
-          ? "Permission denied — deploy the updated Firestore rules and make sure you're signed in as an admin."
+          ? rulesNotice('Projects')
           : (err.message || "Couldn't load projects. Refresh the page to retry.")
       );
     });
@@ -121,11 +140,62 @@ export default function ERPProjects() {
     }, err => console.error('Work assignments listener error', err));
   }, [live]);
 
+  // Every project gets a code (PR-2026-0001). Projects created before codes
+  // existed get one once, the first time this page sees them.
+  const codedRef = useRef(false);
+  useEffect(() => {
+    if (!live || codedRef.current) return;
+    const missing = projects.filter(p => !p.projectCode && p.status !== 'deleted' && p.status !== 'archived');
+    if (!missing.length) return;
+    codedRef.current = true;
+    (async () => {
+      for (const p of missing) {
+        try {
+          const projectCode = await nextNumber('projects', 'PR');
+          await updateDoc(doc(db, 'projects', p.id), { projectCode });
+          setProjects(prev => prev.map(x => x.id === p.id ? { ...x, projectCode } : x));
+        } catch (e) {
+          console.error('project code backfill failed', e);
+        }
+      }
+    })();
+  }, [live, projects]);
+
   // Initials + colour for compact staff chips.
   const initialsOf = name => (name || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const chipColor  = name => COLORS[(name || '').length % COLORS.length];
 
-  const filters = ['All','In Progress','advance_paid','quotation_sent','Completed'];
+  // Project team = the staff picked on the project form (assignedStaff ids,
+  // with assignedStaffNames kept beside them so old/offline rows still show
+  // a real name instead of an id).
+  const teamOf = proj => (Array.isArray(proj?.assignedStaff) ? proj.assignedStaff : [])
+    .map((id, i) => ({
+      id,
+      name: staff.find(s => s.id === id)?.name
+         || (Array.isArray(proj?.assignedStaffNames) ? proj.assignedStaffNames[i] : '')
+         || id,
+    }))
+    .filter(Boolean);
+
+  // What actually gets written on the project doc for a team selection.
+  const teamFields = ids => {
+    const list = Array.isArray(ids) ? ids : [];
+    return {
+      assignedStaff: list,
+      assignedStaffNames: list.map(id => staff.find(s => s.id === id)?.name || id),
+    };
+  };
+
+  const FILTER_LABEL = {
+    All:'All',
+    requirements_pending:'Requirements',
+    'In Progress':'In Progress',
+    advance_paid:'Advance Paid',
+    quotation_sent:'Quote Sent',
+    Completed:'Completed',
+    archived:'Archived',
+  };
+  const filters = Object.keys(FILTER_LABEL);
   const filtered = filter==='All' ? projects : projects.filter(p=>p.status===filter);
 
   const selProj = selected ? projects.find(p=>p.id===selected) : null;
@@ -176,6 +246,7 @@ export default function ERPProjects() {
       clientCompany: proj.clientCompany || '',
       status: proj.status || 'In Progress',
       completion: proj.completion || 0,
+      assignedStaff: Array.isArray(proj.assignedStaff) ? proj.assignedStaff : [],
     });
     setSaveError('');
     setShowEdit(true);
@@ -196,6 +267,7 @@ export default function ERPProjects() {
       clientCompany: editForm.clientCompany.trim(),
       status: editForm.status,
       completion: Math.max(0, Math.min(100, Number(editForm.completion)||0)),
+      ...teamFields(editForm.assignedStaff),
     };
     setProjects(prev => prev.map(p => p.id === selected ? { ...p, ...patch } : p));
     if (live) {
@@ -223,10 +295,11 @@ export default function ERPProjects() {
     setDelBusy(true);
     setDelError('');
     try {
-      // Payments & receipts live inside quotations (no separate invoices
-      // collection), so any linked quotation blocks permanent deletion.
+      // Only money blocks a permanent delete: payments & receipts live inside
+      // quotations, so a linked quotation must survive. Staff task assignments
+      // belong to this project and go with it.
       let quotes = 0;
-      let workCount = 0;
+      let linkedAssignments = [];
       if (live) {
         const [byId, byTitle, byAssignments] = await Promise.all([
           getDocs(query(collection(db,'quotations'), where('projectId','==', delTarget.id))),
@@ -234,19 +307,21 @@ export default function ERPProjects() {
           getDocs(query(collection(db,'workAssignments'), where('projectId','==', delTarget.id))),
         ]);
         quotes = byId.size + byTitle.size;
-        workCount = byAssignments.size;
+        linkedAssignments = byAssignments.docs;
       }
-      if (quotes > 0 || workCount > 0) {
-        const reasons = [];
-        if (quotes > 0) reasons.push(`${quotes} linked quotation(s)`);
-        if (workCount > 0) reasons.push(`${workCount} staff task assignment(s)`);
-        setDelError(`Cannot permanently delete: ${reasons.join(' and ')} exist. Archive the project instead — history is kept.`);
+      if (quotes > 0) {
+        setDelError(`Cannot permanently delete: ${quotes} linked quotation(s) exist. Archive the project instead — the quotation and its money history stay intact.`);
         setDelBusy(false);
         return;
+      }
+      if (linkedAssignments.length > 0) {
+        await Promise.all(linkedAssignments.map(d => deleteDoc(d.ref)));
+        setAssignments(prev => prev.filter(a => a.projectId !== delTarget.id));
       }
       setProjects(prev => prev.filter(p => p.id !== delTarget.id));
       if (selected === delTarget.id) setSelected(null);
       if (live) await deleteDoc(doc(db,'projects', delTarget.id));
+      setNotice({ kind:'ok', msg:`"${delTarget.title}" permanently deleted${linkedAssignments.length ? ` along with ${linkedAssignments.length} staff task(s)` : ''}.` });
       setDelTarget(null);
     } catch (err) {
       console.error(err);
@@ -262,6 +337,7 @@ export default function ERPProjects() {
     try {
       setProjects(prev => prev.map(p => p.id === delTarget.id ? { ...p, status: 'archived' } : p));
       if (live) await updateDoc(doc(db,'projects', delTarget.id), { status: 'archived', archivedAt: serverTimestamp() });
+      setNotice({ kind:'ok', msg:`"${delTarget.title}" archived — it stays visible under the Archived filter.` });
       setDelTarget(null);
       setDelError('');
     } catch (err) {
@@ -271,13 +347,64 @@ export default function ERPProjects() {
     }
   };
 
+  // Create a project straight from this page, optionally for an existing client.
+  const createProject = async () => {
+    if (!newForm.title.trim()) { setNewError('Project title is required.'); return; }
+    setNewError('');
+    setSaving(true);
+    const projectCode = live
+      ? await nextNumber('projects', 'PR')
+      : `PR-${new Date().getFullYear()}-${String(projects.length + 1).padStart(4, '0')}`;
+    const payload = {
+      projectCode,
+      title: newForm.title.trim(),
+      serviceType: newForm.serviceType.trim(),
+      clientId: newForm.clientId || '',
+      clientName: newForm.clientName.trim(),
+      clientCompany: newForm.clientCompany.trim(),
+      status: newForm.status,
+      completion: 0,
+      milestones: [],
+      ...teamFields(newForm.assignedStaff),
+      createdAt: serverTimestamp(),
+    };
+    try {
+      if (live) {
+        const ref = await addDoc(collection(db,'projects'), payload);
+        setProjects(p => [{ ...payload, id: ref.id }, ...p]);
+      } else {
+        setProjects(p => [{ ...payload, id:`P${Date.now()}`, createdAt: new Date().toISOString() }, ...p]);
+      }
+      setNotice({ kind:'ok', msg:`Project "${payload.title}" created.` });
+      setShowNew(false);
+      setFilter('All');
+    } catch (err) {
+      console.error(err);
+      setNewError(err.message || 'Could not create the project.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
 
+      {notice && (
+        <div style={{
+          padding:'10px 14px', borderRadius:10, display:'flex', alignItems:'center', justifyContent:'space-between',
+          background: notice.kind==='ok' ? 'rgba(24,199,122,0.12)' : 'rgba(240,90,103,0.12)',
+          border: `1px solid ${notice.kind==='ok' ? 'rgba(24,199,122,0.35)' : 'rgba(240,90,103,0.35)'}`,
+          color: notice.kind==='ok' ? C.green : C.red, fontSize:12, fontWeight:600,
+        }}>
+          <span>{notice.msg}</span>
+          <button onClick={()=>setNotice(null)} style={{ background:'none', border:'none', color:'inherit', cursor:'pointer', fontSize:14 }}>✕</button>
+        </div>
+      )}
+
       {/* Filters */}
-      <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+      <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
         {filters.map(f => {
-          const lbl = {All:'All','In Progress':'In Progress','advance_paid':'Advance Paid','quotation_sent':'Quote Sent','Completed':'Completed'}[f];
+          const lbl = FILTER_LABEL[f];
           const cnt = f==='All'?projects.length:projects.filter(p=>p.status===f).length;
           return (
             <button key={f} onClick={()=>setFilter(f)} style={{
@@ -290,7 +417,12 @@ export default function ERPProjects() {
             }}>{lbl} {cnt>0&&<span style={{opacity:0.7,marginLeft:4}}>({cnt})</span>}</button>
           );
         })}
-        <div style={{marginLeft:'auto',fontSize:12,color:C.muted,display:'flex',alignItems:'center'}}>{filtered.length} projects</div>
+        <div style={{marginLeft:'auto',fontSize:12,color:C.muted,display:'flex',alignItems:'center',gap:10}}>
+          {filtered.length} projects
+          <ERPBtn variant="primary" onClick={()=>{ setNewForm({ title:'', serviceType:'', status:'requirements_pending', clientId:'', clientName:'', clientCompany:'', assignedStaff:[] }); setNewError(''); setShowNew(true); }}>
+            <Plus size={13}/> New Project
+          </ERPBtn>
+        </div>
       </div>
 
       {/* Load error banner */}
@@ -311,6 +443,8 @@ export default function ERPProjects() {
         {/* Project cards (when no selection) */}
         {!selProj && filtered.map((proj, i) => {
           const projAs = assignments.filter(a=>a.projectId===proj.id);
+          const team   = teamOf(proj);
+          const faces  = team.length ? team.map(t=>t.name) : projAs.map(a=>a.staffName);
           const done  = (proj.milestones||[]).filter(m=>m.done).length;
           return (
             <div key={proj.id}
@@ -326,6 +460,10 @@ export default function ERPProjects() {
 
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8,marginBottom:10}}>
                 <div style={{flex:1,minWidth:0}}>
+                  {proj.projectCode && (
+                    <div style={{fontSize:9.5,fontWeight:800,color:C.cyan,fontFamily:'monospace',
+                      letterSpacing:0.5,marginBottom:4}}>{proj.projectCode}</div>
+                  )}
                   <div style={{fontSize:11,color:C.muted,marginBottom:3}}>{proj.clientName} · {proj.clientCompany}</div>
                   <div style={{fontSize:13,fontWeight:800,color:C.text,lineHeight:1.3}}>{proj.title}</div>
                   <div style={{fontSize:10,color:C.cyan,marginTop:2}}>{proj.serviceType}</div>
@@ -343,15 +481,15 @@ export default function ERPProjects() {
 
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                 <div style={{display:'flex'}}>
-                  {projAs.length>0 ? projAs.slice(0,4).map(a=>(
-                    <div key={a.id} title={`${a.staffName} — ${a.title} (${a.status})`} style={{
-                      width:24,height:24,borderRadius:'50%',background:chipColor(a.staffName),
+                  {faces.length>0 ? faces.slice(0,4).map((nm,k)=>(
+                    <div key={`${nm}-${k}`} title={nm} style={{
+                      width:24,height:24,borderRadius:'50%',background:chipColor(nm),
                       display:'flex',alignItems:'center',justifyContent:'center',
                       fontSize:8.5,fontWeight:800,color:'#fff',
                       border:'2px solid #040D1F',marginLeft:-6,
-                    }}>{initialsOf(a.staffName)}</div>
+                    }}>{initialsOf(nm)}</div>
                   )) : <span style={{fontSize:10,color:C.muted}}>No staff assigned</span>}
-                  {projAs.length>4 && <span style={{fontSize:10,color:C.muted,marginLeft:6,alignSelf:'center'}}>+{projAs.length-4}</span>}
+                  {faces.length>4 && <span style={{fontSize:10,color:C.muted,marginLeft:6,alignSelf:'center'}}>+{faces.length-4}</span>}
                 </div>
                 <span style={{fontSize:10,color:C.muted}}>{formatWhen(proj.createdAt)}</span>
               </div>
@@ -381,7 +519,10 @@ export default function ERPProjects() {
                 <ERPAvatar name={proj.clientName} color={COLORS[i%COLORS.length]} size={30} />
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:11,fontWeight:700,color:C.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{proj.title}</div>
-                  <div style={{fontSize:10,color:C.muted}}>{proj.clientName}</div>
+                  <div style={{fontSize:10,color:C.muted}}>
+                    {proj.projectCode ? <span style={{color:C.cyan,fontFamily:'monospace'}}>{proj.projectCode}</span> : null}
+                    {proj.projectCode ? ' · ' : ''}{proj.clientName}
+                  </div>
                 </div>
                 <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:4}}>
                   <ERPBadge status={proj.status} size="sm" />
@@ -405,6 +546,9 @@ export default function ERPProjects() {
                 <div>
                   <div style={{fontSize:14,fontWeight:800,color:C.text}}>{selProj.clientName}</div>
                   <div style={{fontSize:11,color:C.muted}}>{selProj.clientCompany} · {selProj.serviceType}</div>
+                  {selProj.projectCode && (
+                    <div style={{fontSize:10,color:C.cyan,fontFamily:'monospace',marginTop:3}}>{selProj.projectCode}</div>
+                  )}
                 </div>
               </div>
 
@@ -436,6 +580,27 @@ export default function ERPProjects() {
                 </ERPBtn>
               </div>
 
+              {/* Client requirements — everything they submitted on the form */}
+              {selProj.requirements && Object.keys(selProj.requirements).length > 0 && (
+                <div>
+                  <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'0.8px',marginBottom:10}}>
+                    Client requirements
+                  </div>
+                  <div style={{display:'flex',flexDirection:'column',gap:7,padding:'10px 12px',borderRadius:10,
+                    background:'rgba(10,24,56,0.6)',border:`1px solid ${C.border}30`,
+                    maxHeight:230,overflowY:'auto'}}>
+                    {Object.entries(selProj.requirements)
+                      .filter(([, v]) => v && String(v).trim())
+                      .map(([label, v]) => (
+                        <div key={label} style={{display:'flex',gap:10,fontSize:11,lineHeight:1.5}}>
+                          <span style={{width:110,flexShrink:0,color:C.muted}}>{label}</span>
+                          <span style={{flex:1,color:C.subtle,fontWeight:600,whiteSpace:'pre-wrap',wordBreak:'break-word'}}>{v}</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
               {/* Milestones */}
               <div>
                 <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'0.8px',marginBottom:10}}>
@@ -466,6 +631,23 @@ export default function ERPProjects() {
                       </div>
                     ))}
                   </div>
+                )}
+              </div>
+
+              {/* Project team — picked right here on the project (Edit /
+                  Update → Assigned Staff). Tasks below still come from
+                  Staff → Work. */}
+              <div>
+                <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'0.8px',marginBottom:10}}>
+                  Project Team ({teamOf(selProj).length})
+                </div>
+                {teamOf(selProj).length === 0 ? (
+                  <div style={{fontSize:11,color:C.muted}}>No staff assigned</div>
+                ) : (
+                  <StaffAssignChips
+                    ids={selProj.assignedStaff}
+                    names={selProj.assignedStaffNames}
+                    staff={staff} />
                 )}
               </div>
 
@@ -534,6 +716,10 @@ export default function ERPProjects() {
             onChange={e=>setEditForm(p=>({...p,clientName:e.target.value}))} />
           <ERPInput label="Client Company" value={editForm.clientCompany}
             onChange={e=>setEditForm(p=>({...p,clientCompany:e.target.value}))} />
+          <StaffAssignPicker
+            staff={staff}
+            value={editForm.assignedStaff}
+            onChange={ids=>setEditForm(p=>({ ...p, assignedStaff: ids }))} />
           <ERPSelect label="Status" value={editForm.status}
             onChange={e=>setEditForm(p=>({...p,status:e.target.value}))}
             options={STATUS_OPTS} />
@@ -559,6 +745,85 @@ export default function ERPProjects() {
             <ERPBtn variant="secondary" onClick={()=>setShowEdit(false)} style={{flex:1,justifyContent:'center'}}>Cancel</ERPBtn>
             <ERPBtn variant="primary" onClick={saveEdit} disabled={saving} style={{flex:1,justifyContent:'center'}}>
               {saving ? 'Saving...' : 'Save Changes'}
+            </ERPBtn>
+          </div>
+        </div>
+      </ERPModal>
+
+      {/* Delete confirmation — without this modal the Delete button did
+          nothing at all (it only set delTarget). */}
+      <ERPModal isOpen={!!delTarget} onClose={()=>{setDelTarget(null);setDelError('');}} title="Delete Project?" width={460}>
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={{fontSize:12,color:C.muted,lineHeight:1.6}}>
+            Permanently delete <strong style={{color:C.text}}>{delTarget?.title}</strong>?
+            If this project has quotations or staff task assignments, deletion is blocked —
+            archive it instead and it stays under the Archived filter.
+          </div>
+          {delError && (
+            <div style={{ padding:'10px 12px', borderRadius:10, background:'rgba(245,185,66,0.1)', border:'1px solid rgba(245,185,66,0.35)', fontSize:11, color:C.amber, lineHeight:1.5 }}>
+              {delError}
+            </div>
+          )}
+          <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+            <ERPBtn variant="secondary" onClick={()=>{setDelTarget(null);setDelError('');}} style={{flex:1,justifyContent:'center'}}>Cancel</ERPBtn>
+            {delError ? (
+              <ERPBtn variant="secondary" onClick={archiveProject} disabled={delBusy} style={{flex:1,justifyContent:'center'}}>
+                {delBusy ? 'Saving...' : 'Archive instead'}
+              </ERPBtn>
+            ) : (
+              <ERPBtn variant="danger" onClick={confirmDelete} disabled={delBusy} style={{flex:1,justifyContent:'center'}}>
+                {delBusy ? 'Checking...' : 'Confirm Delete'}
+              </ERPBtn>
+            )}
+          </div>
+          {!delError && (
+            <button onClick={archiveProject} disabled={delBusy}
+              style={{ background:'none', border:'none', color:C.muted, fontSize:11, cursor:'pointer', textDecoration:'underline' }}>
+              or just archive it
+            </button>
+          )}
+        </div>
+      </ERPModal>
+
+      {/* New project */}
+      <ERPModal isOpen={showNew} onClose={()=>setShowNew(false)} title="New Project" width={460}>
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <ERPInput label="Project title" value={newForm.title} required
+            onChange={e=>setNewForm(p=>({...p,title:e.target.value}))}
+            placeholder="e.g. Portfolio Website" />
+          <ERPInput label="Service type" value={newForm.serviceType}
+            onChange={e=>setNewForm(p=>({...p,serviceType:e.target.value}))}
+            placeholder="e.g. Portfolio" />
+          {clients.length > 0 && (
+            <ERPSelect label="Client" value={newForm.clientId}
+              onChange={e=>{
+                const c = clients.find(x => x.id === e.target.value);
+                setNewForm(p => ({ ...p, clientId: e.target.value, clientName: c?.name || '', clientCompany: c?.company || '' }));
+              }}
+              options={[{ value:'', label:'— No client / type manually —' }, ...clients.map(c => ({ value:c.id, label:`${c.name}${c.company ? ` — ${c.company}` : ''}` }))]} />
+          )}
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <ERPInput label="Client name" value={newForm.clientName}
+              onChange={e=>setNewForm(p=>({...p,clientName:e.target.value}))} placeholder="e.g. Nimal Perera" />
+            <ERPInput label="Client company" value={newForm.clientCompany}
+              onChange={e=>setNewForm(p=>({...p,clientCompany:e.target.value}))} placeholder="e.g. Love Cake House" />
+          </div>
+          <StaffAssignPicker
+            staff={staff}
+            value={newForm.assignedStaff}
+            onChange={ids=>setNewForm(p=>({ ...p, assignedStaff: ids }))} />
+          <ERPSelect label="Status" value={newForm.status}
+            onChange={e=>setNewForm(p=>({...p,status:e.target.value}))}
+            options={STATUS_OPTS} />
+          {newError && (
+            <div style={{ padding:'10px 12px', borderRadius:10, background:'rgba(245,185,66,0.1)', border:'1px solid rgba(245,185,66,0.35)', fontSize:11, color:C.amber, lineHeight:1.5 }}>
+              {newError}
+            </div>
+          )}
+          <div style={{display:'flex',gap:10}}>
+            <ERPBtn variant="secondary" onClick={()=>setShowNew(false)} style={{flex:1,justifyContent:'center'}}>Cancel</ERPBtn>
+            <ERPBtn variant="primary" onClick={createProject} disabled={saving} style={{flex:1,justifyContent:'center'}}>
+              <Plus size={12}/> {saving ? 'Creating...' : 'Create Project'}
             </ERPBtn>
           </div>
         </div>

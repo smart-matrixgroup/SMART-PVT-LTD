@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   collection, onSnapshot,
-  doc, updateDoc, addDoc, setDoc, deleteDoc, serverTimestamp
+  doc, updateDoc, addDoc, setDoc, deleteDoc, serverTimestamp,
+  query, where, getDocs
 } from 'firebase/firestore';
 import { createStaffAuthAccount, db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
@@ -9,7 +10,11 @@ import {
   ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn,
   ERPModal, ERPInput, ERPEmpty, ERPAvatar, C
 } from '../components/ERPui';
+import { rulesNotice } from '../rulesNotice';
 import { formatWhen, toMillis } from '../formatWhen';
+import { nextNumber } from '../../staff/staffUtils';
+import { allocateClientCode } from '../clientCode';
+import { passwordError, generateStrongPassword, PASSWORD_HINT } from '../passwordPolicy';
 import { CheckCircle2, XCircle, Trash2, MessageSquare, RefreshCw, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // ── Dev mock leads ────────────────────────────────────────────────
@@ -66,7 +71,16 @@ export default function ERPLeads() {
     const unsub = onSnapshot(
       collection(db, 'leads'),
       (snap) => {
-        const rows = snap.docs.map(d => ({ leadId: d.id, ...d.data() }));
+        const rows = snap.docs.map(d => {
+          const data = d.data();
+          return {
+            ...data,
+            id: d.id,
+            docId: d.id,
+            leadRef: data.leadId || d.id,
+            leadId: d.id,
+          };
+        });
         rows.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
         setLeads(rows);
         setLoadError('');
@@ -75,7 +89,7 @@ export default function ERPLeads() {
         console.error('Leads listener error', err);
         setLoadError(
           err.code === 'permission-denied'
-            ? "Permission denied — deploy the updated Firestore rules and make sure you're signed in as an admin."
+            ? rulesNotice('The leads inbox')
             : (err.message || "Couldn't load leads. Click Refresh to retry.")
         );
       }
@@ -83,12 +97,12 @@ export default function ERPLeads() {
     return unsub;
   }, [isDevSession, refreshTick]);
 
-  // Pre-fill accept form when lead selected (stable one-time password)
+  // Pre-fill accept form when lead selected (fresh strong one-time password)
   useEffect(() => {
     if (selected) {
       setAccForm({
         email:    selected.email    || '',
-        password: 'Smart@1234',
+        password: generateStrongPassword(),
         name:     selected.name     || '',
         company:  selected.company  || '',
       });
@@ -125,6 +139,8 @@ export default function ERPLeads() {
     if (!accForm.email || !accForm.password || !accForm.name) {
       setAccError('Name, email and password are required.'); return;
     }
+    const pwErr = passwordError(accForm.password, accForm.email);
+    if (pwErr) { setAccError(pwErr); return; }
     setAccLoading(true); setAccError('');
     try {
       let uid = `dev-${Date.now()}`;
@@ -135,9 +151,12 @@ export default function ERPLeads() {
         uid = await createStaffAuthAccount(accForm.email, accForm.password);
 
         // Client doc: id = uid (role resolution in AuthContext depends on it)
+        const kind = accForm.company ? 'company' : 'individual';
         await setDoc(doc(db, 'clients', uid), {
-          uid, name: accForm.name, company: accForm.company,
-          email: accForm.email, phone: selected.whatsapp || '',
+          uid, kind, code: await allocateClientCode(kind, []),
+          name: accForm.name, company: accForm.company,
+          email: accForm.email, phone: selected.whatsapp || selected.phone || '',
+          address: selected.address || '',
           clientSince: new Date().toLocaleDateString('en-US', { month:'long', year:'numeric' }),
           projects:[], invoices:[], tickets:[],
           createdAt: serverTimestamp(),
@@ -147,6 +166,7 @@ export default function ERPLeads() {
         // First project — created from the lead request so the client's
         // dashboard shows their work immediately after login.
         const projRef = await addDoc(collection(db, 'projects'), {
+          projectCode:   await nextNumber('projects', 'PR'),
           clientId:      uid,
           clientName:    accForm.name,
           clientCompany: accForm.company || '',
@@ -165,15 +185,32 @@ export default function ERPLeads() {
         });
         projectId = projRef.id;
 
-        // Update lead status + link the created account & project
-        await updateDoc(doc(db, 'leads', selected.leadId), {
+        // Find real Firestore doc ID (handles both doc.id and 'WEB-' references)
+        let targetDocId = selected.docId || selected.id;
+        if (!targetDocId || (selected.leadRef && targetDocId === selected.leadRef) || (typeof selected.leadId === 'string' && selected.leadId.startsWith('WEB-'))) {
+          try {
+            const searchId = selected.leadRef || selected.leadId;
+            const q = query(collection(db, 'leads'), where('leadId', '==', searchId));
+            const qSnap = await getDocs(q);
+            if (!qSnap.empty) {
+              targetDocId = qSnap.docs[0].id;
+            } else {
+              targetDocId = searchId || selected.leadId;
+            }
+          } catch {
+            targetDocId = selected.docId || selected.id || selected.leadId;
+          }
+        }
+
+        // Update lead status + link the created account & project (setDoc merge won't throw even if doc ID varies)
+        await setDoc(doc(db, 'leads', targetDocId), {
           status: 'Accepted', convertedClientId: uid, convertedProjectId: projectId,
           acceptedAt: serverTimestamp(),
-        });
+        }, { merge: true });
       }
 
       // Update local state
-      setLeads(prev => prev.map(l => l.leadId === selected.leadId
+      setLeads(prev => prev.map(l => (l.leadId === selected.leadId || l.id === selected.id || l.docId === selected.docId)
         ? { ...l, status: 'Accepted', convertedProjectId: projectId } : l));
       setAccDone(true);
     } catch (err) {
@@ -192,27 +229,50 @@ export default function ERPLeads() {
   const handleReject = async () => {
     if (!isDevSession && isFirebaseConfigured) {
       try {
-        await updateDoc(doc(db, 'leads', selected.leadId), {
+        let targetDocId = selected.docId || selected.id;
+        if (!targetDocId || (selected.leadRef && targetDocId === selected.leadRef) || (typeof selected.leadId === 'string' && selected.leadId.startsWith('WEB-'))) {
+          try {
+            const searchId = selected.leadRef || selected.leadId;
+            const q = query(collection(db, 'leads'), where('leadId', '==', searchId));
+            const qSnap = await getDocs(q);
+            if (!qSnap.empty) {
+              targetDocId = qSnap.docs[0].id;
+            } else {
+              targetDocId = searchId || selected.leadId;
+            }
+          } catch {
+            targetDocId = selected.docId || selected.id || selected.leadId;
+          }
+        }
+        await setDoc(doc(db, 'leads', targetDocId), {
           status: 'Rejected', rejectedReason: rejectReason, rejectedAt: serverTimestamp(),
-        });
+        }, { merge: true });
       } catch (err) { console.error(err); }
     }
-    setLeads(prev => prev.map(l => l.leadId === selected.leadId ? { ...l, status: 'Rejected' } : l));
+    setLeads(prev => prev.map(l => (l.leadId === selected.leadId || l.id === selected.id || l.docId === selected.docId) ? { ...l, status: 'Rejected' } : l));
     setShowReject(false);
     setRejectReason('');
     setSelected(null);
   };
 
   // ── Delete lead handler ──────────────────────────────────────────
-  const handleDeleteLead = async (leadId, e) => {
+  const handleDeleteLead = async (leadIdOrObj, e) => {
     if (e) e.stopPropagation();
     if (!window.confirm('Delete this lead permanently from the database?')) return;
     try {
+      const leadObj = typeof leadIdOrObj === 'object' ? leadIdOrObj : leads.find(l => l.leadId === leadIdOrObj || l.id === leadIdOrObj || l.leadRef === leadIdOrObj);
+      let targetDocId = leadObj?.docId || leadObj?.id || (typeof leadIdOrObj === 'string' ? leadIdOrObj : '');
       if (isFirebaseConfigured && !isDevSession) {
-        await deleteDoc(doc(db, 'leads', leadId));
+        if (!targetDocId || (leadObj?.leadRef && targetDocId === leadObj.leadRef) || (targetDocId && targetDocId.startsWith('WEB-'))) {
+          const searchKey = leadObj?.leadRef || targetDocId;
+          const q = query(collection(db, 'leads'), where('leadId', '==', searchKey));
+          const qSnap = await getDocs(q);
+          if (!qSnap.empty) targetDocId = qSnap.docs[0].id;
+        }
+        await deleteDoc(doc(db, 'leads', targetDocId));
       }
-      setLeads(prev => prev.filter(l => l.leadId !== leadId));
-      if (selected?.leadId === leadId) setSelected(null);
+      setLeads(prev => prev.filter(l => l.id !== targetDocId && l.docId !== targetDocId && l.leadId !== targetDocId && l.leadId !== leadIdOrObj));
+      if (selected?.id === targetDocId || selected?.docId === targetDocId || selected?.leadId === targetDocId || selected?.leadId === leadIdOrObj) setSelected(null);
     } catch (err) {
       console.error(err);
       if (err.code === 'permission-denied') {
@@ -362,7 +422,7 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
                         }}>📌 {sourceLabel(lead)}</span>
                       </div>
                       <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>
-                        {lead.company} · {lead.email}
+                        {lead.company} · {lead.email || lead.whatsapp || lead.phone || '—'}
                       </div>
                       <div style={{ fontSize:11, color:C.subtle, marginTop:4, display:'flex', gap:16 }}>
                         <span>🎯 {lead.service}</span>
@@ -430,7 +490,8 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
               {/* Info rows */}
               {[
                 { label:'Email',    val:selected.email },
-                { label:'WhatsApp', val:selected.whatsapp },
+                { label:'WhatsApp', val:selected.whatsapp || selected.phone },
+                { label:'Address',  val:selected.address },
                 { label:'Service',  val:selected.service },
                 { label:'Budget',   val:selected.budget },
                 { label:'Source',   val:sourceLabel(selected) },
@@ -510,11 +571,19 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
               <div style={{ display:'flex', gap:8 }}>
                 <input value={accForm.password}
                   onChange={e=>setAccForm(p=>({...p,password:e.target.value}))}
-                  placeholder="Enter one-time password (min 6 characters)"
+                  placeholder="Min 8, caps + small + number + symbol"
                   style={{
                     flex:1, background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`,
                     borderRadius:10, padding:'9px 14px', color:C.text, fontSize:12, outline:'none',
                   }} />
+                <button onClick={() => setAccForm(p => ({ ...p, password: generateStrongPassword() }))}
+                  title="Generate a new strong password"
+                  type="button"
+                  style={{
+                    padding:'9px 12px', borderRadius:10, background:'rgba(0,102,255,0.14)',
+                    border:`1px solid ${C.borderHi}`, color:C.cyan, cursor:'pointer',
+                    fontSize:11, fontWeight:700, display:'flex', alignItems:'center', gap:4
+                  }}>↻ New</button>
                 <button onClick={() => { navigator.clipboard.writeText(accForm.password); }}
                   title="Copy password"
                   type="button"
@@ -525,7 +594,8 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
                   }}>📋 Copy</button>
               </div>
               <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>
-                This is a one-time created password for this client. They will use this password to sign into the Client Portal.
+                This is a one-time password for this client — they use it to sign into the Client Portal.
+                {` Policy: ${PASSWORD_HINT}`}
               </div>
             </div>
 
