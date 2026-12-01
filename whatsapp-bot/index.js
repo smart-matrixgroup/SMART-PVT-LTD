@@ -23,7 +23,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { getFirestore, collection, doc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 
 import { buildWorkReportPdfMobile } from '../src/erp/utils/workReportPdfMobile.js';
 import { normalizeOfficialStaff } from '../src/staff/canonicalStaff.js';
@@ -144,10 +144,38 @@ function pdfToBuffer(doc) {
   return Buffer.from(doc.output('arraybuffer'));
 }
 
+/** Read Admin ERP pause toggle & phone overrides from Firestore settings/whatsappReportBot. */
+async function getReportBotConfig() {
+  const result = { enabled: true, sirPhone: SIR_PHONE, ccPhone: CC_PHONE };
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'whatsappReportBot'));
+    if (snap.exists()) {
+      const cfg = snap.data() || {};
+      if (cfg.enabled === false) result.enabled = false;
+      if (cfg.sirPhone) result.sirPhone = String(cfg.sirPhone).replace(/\D+/g, '') || SIR_PHONE;
+      if (cfg.ccPhone !== undefined) {
+        result.ccPhone = String(cfg.ccPhone || '')
+          .split(',')
+          .map(p => p.replace(/\D+/g, ''))
+          .filter(Boolean)
+          .join(',');
+      }
+    }
+  } catch (err) {
+    console.warn('⚠️ Could not read settings/whatsappReportBot, using env defaults:', err?.message || err);
+  }
+  return result;
+}
+
 /** Auto-checkout anyone who checked in today but did not check out by 5:30 PM. */
 async function runAutoCheckout(todayIso = todayColomboIso()) {
   if (!auth.currentUser) {
     await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+  }
+  const botCfg = await getReportBotConfig();
+  if (!botCfg.enabled) {
+    console.log('⏸️ Daily WhatsApp Report Bot is PAUSED in Admin ERP Settings. Skipping auto-checkout.');
+    return 0;
   }
   const autoOutMs = new Date(`${todayIso}T17:30:00+05:30`).getTime();
   const attSnap = await getDocs(query(collection(db, 'attendance'), where('date', '==', todayIso)));
@@ -181,6 +209,14 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
   if (!auth.currentUser) {
     await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
   }
+
+  const botCfg = await getReportBotConfig();
+  if (!overridePhone && !botCfg.enabled) {
+    console.log('⏸️ Daily WhatsApp Report Bot is PAUSED in Admin ERP Settings. Skipping send.');
+    return;
+  }
+  const activeSirPhone = botCfg.sirPhone;
+  const activeCcPhone = botCfg.ccPhone;
 
   // Ensure any unclosed check-ins are auto-checked-out at 5:30 PM before building the report.
   if (!overridePhone) {
@@ -216,9 +252,9 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
   if (overridePhone) {
     recipients.push(`${overridePhone}@s.whatsapp.net`);
   } else {
-    recipients.push(`${SIR_PHONE}@s.whatsapp.net`);
-    if (CC_PHONE) {
-      for (const extra of CC_PHONE.split(',').map(p => p.replace(/\D+/g, '')).filter(Boolean)) {
+    recipients.push(`${activeSirPhone}@s.whatsapp.net`);
+    if (activeCcPhone) {
+      for (const extra of activeCcPhone.split(',').map(p => p.replace(/\D+/g, '')).filter(Boolean)) {
         const jid = `${extra}@s.whatsapp.net`;
         if (!recipients.includes(jid)) recipients.push(jid);
       }
