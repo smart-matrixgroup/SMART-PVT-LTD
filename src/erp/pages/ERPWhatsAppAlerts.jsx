@@ -82,6 +82,12 @@ export default function ERPWhatsAppAlerts() {
     language: 'en',
   });
   const [configBusy, setConfigBusy] = useState(false);
+  const [reportBot, setReportBot] = useState({
+    enabled: true,
+    sirPhone: '94789999687',
+    ccPhone: '94762100777',
+  });
+  const [botBusy, setBotBusy] = useState(false);
   const [todayRecords, setTodayRecords] = useState([]);
   const [payments, setPayments] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -94,6 +100,14 @@ export default function ERPWhatsAppAlerts() {
     if (!live) return undefined;
     return onSnapshot(doc(db, 'whatsappConfig', 'main'),
       snap => { if (snap.exists()) setConfig(p => ({ ...p, ...snap.data() })); },
+      () => {});
+  }, [live]);
+
+  // ── Daily 6 PM Report Bot control (settings/whatsappReportBot) ────
+  useEffect(() => {
+    if (!live) return undefined;
+    return onSnapshot(doc(db, 'settings', 'whatsappReportBot'),
+      snap => { if (snap.exists()) setReportBot(p => ({ ...p, ...snap.data() })); },
       () => {});
   }, [live]);
 
@@ -152,6 +166,36 @@ export default function ERPWhatsAppAlerts() {
       setNotice({ kind: 'bad', msg: e.code === 'permission-denied' ? rulesNotice('Saving WhatsApp settings') : e.message });
     } finally {
       setConfigBusy(false);
+    }
+  };
+
+  const saveReportBot = async (nextState = reportBot) => {
+    setBotBusy(true); setNotice(null);
+    try {
+      const payload = {
+        enabled: nextState.enabled !== false,
+        sirPhone: String(nextState.sirPhone || '').replace(/\D+/g, '') || '94789999687',
+        ccPhone: String(nextState.ccPhone || '')
+          .split(',')
+          .map(p => p.replace(/\D+/g, ''))
+          .filter(Boolean)
+          .join(','),
+        updatedAt: serverTimestamp(),
+      };
+      if (live) {
+        await setDoc(doc(db, 'settings', 'whatsappReportBot'), payload, { merge: true });
+      }
+      setReportBot(p => ({ ...p, ...payload }));
+      setNotice({
+        kind: 'ok',
+        msg: payload.enabled
+          ? 'Daily 6:00 PM WhatsApp Report Bot is ENABLED (auto-sends Mon–Sat).'
+          : 'Daily 6:00 PM WhatsApp Report Bot is PAUSED (GitHub Actions will skip sending until re-enabled).',
+      });
+    } catch (e) {
+      setNotice({ kind: 'bad', msg: e.code === 'permission-denied' ? rulesNotice('Saving Daily Report Bot settings') : e.message });
+    } finally {
+      setBotBusy(false);
     }
   };
 
@@ -219,6 +263,71 @@ export default function ERPWhatsAppAlerts() {
           <button onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: C.muted, cursor: 'pointer' }}>✕</button>
         </div>
       )}
+
+      {/* ── Daily 6:00 PM Report Bot Control (GitHub Actions) ── */}
+      <ERPPanel>
+        <ERPPanelHeader
+          title="Daily 6:00 PM Report Bot (GitHub Actions)"
+          icon={<MessageCircle size={15} />}
+          action={(
+            <button
+              type="button"
+              disabled={botBusy}
+              onClick={() => saveReportBot({ ...reportBot, enabled: !reportBot.enabled })}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 8, cursor: botBusy ? 'wait' : 'pointer',
+                padding: '6px 14px', borderRadius: 999, fontSize: 11, fontWeight: 800,
+                border: `1px solid ${reportBot.enabled ? 'rgba(24,199,122,0.5)' : 'rgba(240,90,103,0.5)'}`,
+                background: reportBot.enabled ? 'rgba(24,199,122,0.15)' : 'rgba(240,90,103,0.15)',
+                color: reportBot.enabled ? C.green : C.red,
+              }}
+            >
+              <span style={{
+                width: 8, height: 8, borderRadius: '50%',
+                background: reportBot.enabled ? C.green : C.red,
+                boxShadow: `0 0 8px ${reportBot.enabled ? C.green : C.red}`,
+              }} />
+              {reportBot.enabled ? 'ON — Auto 6:00 PM' : 'PAUSED — Off'}
+            </button>
+          )}
+        />
+        <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontSize: 11, color: C.muted, lineHeight: 1.5 }}>
+            Controls the automated 5:30 PM auto-checkout &amp; 6:00 PM combined Attendance + Work Report PDF sent via GitHub Actions (Mon–Sat, even when laptop is off).
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>Sir WhatsApp (94 + 9 digits)</div>
+              <ERPInput
+                value={reportBot.sirPhone}
+                onChange={e => setReportBot(p => ({ ...p, sirPhone: e.target.value }))}
+                placeholder="94789999687"
+              />
+            </div>
+            <div>
+              <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>CC WhatsApp (comma-separated, optional)</div>
+              <ERPInput
+                value={reportBot.ccPhone}
+                onChange={e => setReportBot(p => ({ ...p, ccPhone: e.target.value }))}
+                placeholder="94762100777"
+              />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ERPBtn size="sm" variant="primary" disabled={botBusy} onClick={() => saveReportBot(reportBot)}>
+              {botBusy ? 'Saving...' : 'Save Bot Settings'}
+            </ERPBtn>
+            <a
+              href="https://github.com/smart-matrixgroup/SMART-PVT-LTD/actions/workflows/daily-whatsapp-report.yml"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: 11, color: C.cyan, textDecoration: 'none', fontWeight: 600 }}
+            >
+              Open GitHub Actions (Run Now / Logs) →
+            </a>
+          </div>
+        </div>
+      </ERPPanel>
 
       {/* ── 15:30 check-in confirmations ── */}
       <ERPPanel>
