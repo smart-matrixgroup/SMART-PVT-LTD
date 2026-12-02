@@ -23,7 +23,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { getFirestore, collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 import { buildWorkReportPdfMobile } from '../src/erp/utils/workReportPdfMobile.js';
 import { normalizeOfficialStaff } from '../src/staff/canonicalStaff.js';
@@ -146,7 +146,7 @@ function pdfToBuffer(doc) {
 
 /** Read Admin ERP pause toggle & phone overrides from Firestore settings/whatsappReportBot. */
 async function getReportBotConfig() {
-  const result = { enabled: true, sirPhone: SIR_PHONE, ccPhone: CC_PHONE };
+  const result = { enabled: true, sirPhone: SIR_PHONE, ccPhone: CC_PHONE, lastSentDate: '' };
   try {
     const snap = await getDoc(doc(db, 'settings', 'whatsappReportBot'));
     if (snap.exists()) {
@@ -160,6 +160,7 @@ async function getReportBotConfig() {
           .filter(Boolean)
           .join(',');
       }
+      if (cfg.lastSentDate) result.lastSentDate = String(cfg.lastSentDate);
     }
   } catch (err) {
     console.warn('⚠️ Could not read settings/whatsappReportBot, using env defaults:', err?.message || err);
@@ -213,6 +214,10 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
   const botCfg = await getReportBotConfig();
   if (!overridePhone && !botCfg.enabled) {
     console.log('⏸️ Daily WhatsApp Report Bot is PAUSED in Admin ERP Settings. Skipping send.');
+    return;
+  }
+  if (!overridePhone && !overrideDate && !process.argv.includes('--force') && botCfg.lastSentDate === todayIso) {
+    console.log(`✅ Report for ${todayIso} was already sent today. Skipping duplicate send (pass --force to resend).`);
     return;
   }
   const activeSirPhone = botCfg.sirPhone;
@@ -303,6 +308,17 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
       caption: introMsg,
     });
     console.log(`✅ Sent single combined report PDF to ${jid}`);
+  }
+
+  if (!overridePhone && !overrideDate) {
+    try {
+      await setDoc(doc(db, 'settings', 'whatsappReportBot'), {
+        lastSentDate: todayIso,
+        lastSentAt: serverTimestamp(),
+      }, { merge: true });
+    } catch (err) {
+      console.warn('⚠️ Could not update lastSentDate:', err?.message || err);
+    }
   }
 }
 
