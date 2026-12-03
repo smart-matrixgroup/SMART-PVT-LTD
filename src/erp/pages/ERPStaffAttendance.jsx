@@ -642,16 +642,29 @@ export default function ERPStaffAttendance() {
                         <ERPAvatar name={r.staffName} color={AVATAR_COLORS[(r.staffName || '?').length % AVATAR_COLORS.length]} size={24} />
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <span style={{ fontSize: 12, color: C.subtle, fontWeight: 600 }}>{r.staffName}</span>
-                          {r.isOutOffice && (
-                            <span style={{
-                              fontSize: 9, padding: '1px 5px', borderRadius: 6,
-                              background: 'rgba(245,185,66,0.15)', color: C.amber,
-                              border: '1px solid rgba(245,185,66,0.3)', width: 'fit-content',
-                              display: 'inline-flex', alignItems: 'center', gap: 3,
-                            }}>
-                              <Navigation size={8} /> Out Office
-                            </span>
-                          )}
+                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {r.workMode && (
+                              <span style={{
+                                fontSize: 9, padding: '1px 6px', borderRadius: 6,
+                                background: r.workMode === 'Work From Home' ? 'rgba(245,185,66,0.14)' : 'rgba(0,217,255,0.12)',
+                                color: r.workMode === 'Work From Home' ? C.amber : C.cyan,
+                                border: `1px solid ${r.workMode === 'Work From Home' ? 'rgba(245,185,66,0.35)' : 'rgba(0,217,255,0.3)'}`,
+                                width: 'fit-content', fontWeight: 700,
+                              }}>
+                                {r.workMode === 'Work From Home' ? '🏠 WFH' : '🏢 In Office'}
+                              </span>
+                            )}
+                            {r.isOutOffice && (
+                              <span style={{
+                                fontSize: 9, padding: '1px 5px', borderRadius: 6,
+                                background: 'rgba(245,185,66,0.15)', color: C.amber,
+                                border: '1px solid rgba(245,185,66,0.3)', width: 'fit-content',
+                                display: 'inline-flex', alignItems: 'center', gap: 3,
+                              }}>
+                                <Navigation size={8} /> Out Office
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>

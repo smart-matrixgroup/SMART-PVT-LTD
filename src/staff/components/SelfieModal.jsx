@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Camera, RefreshCw, Check, X, AlertCircle, Sparkles, Upload } from 'lucide-react';
+import { Camera, RefreshCw, Check, X, AlertCircle, Sparkles, Upload, Building2, Home } from 'lucide-react';
 import { ERPModal, ERPBtn, C } from '../../erp/components/ERPui';
 import { captureVideoToMonochrome, processFileToMonochrome } from '../attendanceCamera';
 import { fmtTime } from '../staffUtils';
@@ -16,6 +16,7 @@ export default function SelfieModal({
   const [captured, setCaptured] = useState(null); // { dataUrl, sizeKb, timestamp }
   const [facingMode, setFacingMode] = useState('user'); // 'user' | 'environment'
   const [processing, setProcessing] = useState(false);
+  const [workMode, setWorkMode] = useState('In Office'); // 'In Office' | 'Work From Home'
   const videoRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -83,6 +84,7 @@ export default function SelfieModal({
     }
     setCaptured(null);
     setCameraError('');
+    setWorkMode('In Office');
     onClose();
   };
 
@@ -150,7 +152,7 @@ export default function SelfieModal({
   // Confirm photo and punch
   const handleConfirm = () => {
     if (!captured) return;
-    onConfirm(captured);
+    onConfirm(isCheckIn ? { ...captured, workMode } : captured);
     handleClose();
   };
 
@@ -160,6 +162,50 @@ export default function SelfieModal({
         {staffName && (
           <div style={{ fontSize: 12, color: C.muted }}>
             Staff Member: <strong style={{ color: C.subtle }}>{staffName}</strong>
+          </div>
+        )}
+
+        {/* Work Mode selector (In Office vs Work From Home) for Check-In */}
+        {isCheckIn && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 8,
+            width: '100%',
+            maxWidth: 340,
+          }}>
+            {[
+              { value: 'In Office', label: 'In Office', Icon: Building2, color: C.cyan },
+              { value: 'Work From Home', label: 'Work From Home', Icon: Home, color: C.amber },
+            ].map(({ value, label, Icon, color }) => {
+              const active = workMode === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setWorkMode(value)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    padding: '10px 10px',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: active ? `${color}22` : 'rgba(255,255,255,0.03)',
+                    border: `1.5px solid ${active ? color : C.border}`,
+                    color: active ? color : C.muted,
+                    boxShadow: active ? `0 0 12px ${color}30` : 'none',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  <Icon size={14} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
