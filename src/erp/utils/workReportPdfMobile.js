@@ -137,6 +137,7 @@ const normAttendance = (records = [], staffRecords = []) => {
         outTime: outMs > 0 ? `${fmtTimeColombo(outMs)}${r.autoClosed ? ' (Auto)' : ''}` : '—',
         hours: hrs,
         status: r.status || 'Present',
+        workMode: r.workMode || '',
         breaks,
         checkedIn: true,
       };
@@ -280,8 +281,11 @@ export function buildWorkReportPdfMobile(updates, {
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); ink(doc, C.ink);
       doc.text(pdfSafe(a.name), MG + 6, y + 10);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); ink(doc, C.green);
-      doc.text(pdfSafe(a.status), PW - MG - 5, y + 10, { align: 'right' });
+      const modeLabel = a.workMode ? ` (${a.workMode === 'Work From Home' ? 'WFH' : a.workMode})` : '';
+      const statusTxt = `${a.status}${modeLabel}`;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+      ink(doc, a.workMode === 'Work From Home' ? C.amber : C.green);
+      doc.text(pdfSafe(statusTxt), PW - MG - 5, y + 10, { align: 'right' });
 
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); ink(doc, C.grey);
       const hrsPart = a.hours > 0 ? `  |  ${a.hours.toFixed(1)} hrs` : '';

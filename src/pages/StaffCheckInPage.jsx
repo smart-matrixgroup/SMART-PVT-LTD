@@ -163,6 +163,7 @@ export default function StaffCheckInPage() {
           checkInPhoto: photoResult?.dataUrl || null,
           checkInPhotoKb: photoResult?.sizeKb || null,
           checkInTime: fmtTime(at),
+          workMode: photoResult?.workMode || 'In Office',
           breaks: [],
           isOutOffice: false,
           autoClosed: false, source: 'office-qr',
@@ -172,11 +173,11 @@ export default function StaffCheckInPage() {
         setRecords(p => [{
           id: `dev-${Date.now()}`, staffId: uid, staffName: staffProfile?.name || '—',
           authUid: uid, date: today, checkInMs: at, checkOutMs: 0, minutes: 0,
-          status: 'Present', autoClosed: false, isOutOffice: false, breaks: [],
+          status: 'Present', workMode: photoResult?.workMode || 'In Office', autoClosed: false, isOutOffice: false, breaks: [],
           checkInPhoto: photoResult?.dataUrl || null, checkInPhotoKb: photoResult?.sizeKb || null,
         }, ...p]);
       }
-      setOkMsg(`Checked in at ${fmtTime(at)} with selfie verification. Have a great day!`);
+      setOkMsg(`Checked in at ${fmtTime(at)} (${photoResult?.workMode || 'In Office'}) with selfie verification. Have a great day!`);
     } catch (e) {
       console.error(e);
       setError(e.message || 'Check-in failed. Please try again.');

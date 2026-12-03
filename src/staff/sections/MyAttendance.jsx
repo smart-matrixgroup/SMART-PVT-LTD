@@ -137,6 +137,7 @@ export default function MyAttendance({ variant = 'attendance', onNavigate }) {
         checkInPhoto: photoResult?.dataUrl || null,
         checkInPhotoKb: photoResult?.sizeKb || null,
         checkInTime: fmtTime(at),
+        workMode: photoResult?.workMode || 'In Office',
         breaks: [],
         isOutOffice: false,
         autoClosed: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
