@@ -175,7 +175,7 @@ export const ATTENDANCE_STATUSES = ['Present', 'Late', 'Half Day', 'Absent'];
 // confirms the work in their portal before the clock starts.
 export const ASSIGNMENT_STATUSES = ['Assigned', 'Accepted', 'In Progress', 'On Hold', 'Completed'];
 export const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
-export const STAFF_STATUSES = ['active', 'busy', 'on-leave', 'inactive'];
+export const STAFF_STATUSES = ['active', 'busy', 'on-leave', 'inactive', 'blocked'];
 
 // ── Work matching ────────────────────────────────────────────────
 // Which staff profile fits a client's project type. Matched against the

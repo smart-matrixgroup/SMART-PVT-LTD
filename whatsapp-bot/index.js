@@ -236,7 +236,7 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
 
   const rawStaff = staffSnap.docs
     .map(d => ({ id: d.id, ...d.data() }))
-    .filter(s => s && s.deleted !== true);
+    .filter(s => s && s.deleted !== true && s.blocked !== true && s.status !== 'blocked');
   const staffRecords = normalizeOfficialStaff(rawStaff);
 
   const updates = updatesSnap.docs.map(d => ({ id: d.id, ...d.data() }));

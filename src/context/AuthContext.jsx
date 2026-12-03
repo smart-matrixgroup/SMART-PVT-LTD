@@ -210,8 +210,19 @@ export function AuthProvider({ children }) {
         // Staff portal account: staff/{uid} doc, doc id == auth uid
         const staffSnap = await getDoc(doc(db, 'staff', user.uid));
         if (staffSnap.exists() && !staffSnap.data().deleted) {
+          const staffData = staffSnap.data();
+          if (staffData.blocked || staffData.status === 'blocked') {
+            await firebaseSignOut(auth);
+            setSessionExpiredMsg('Your staff account has been blocked by Admin. Access is disabled.');
+            setCurrentUser(null);
+            setRole(null);
+            setStaffProfile(null);
+            setClientProfile(null);
+            setLoading(false);
+            return;
+          }
           setRole('staff');
-          setStaffProfile({ id: staffSnap.id, ...staffSnap.data() });
+          setStaffProfile({ id: staffSnap.id, ...staffData });
           setClientProfile(null);
           setLoading(false);
           return;
@@ -250,9 +261,21 @@ export function AuthProvider({ children }) {
     if (role !== 'staff' || !currentUser?.uid) return;
     if (sessionStorage.getItem('smart_dev_session')) return;
     const un = onSnapshot(doc(db, 'staff', currentUser.uid), snap => {
-      if (snap.exists() && !snap.data().deleted) {
-        setStaffProfile({ id: snap.id, ...snap.data() });
+      if (!snap.exists() || snap.data().deleted || snap.data().blocked || snap.data().status === 'blocked') {
+        const isBlocked = snap.exists() && (snap.data().blocked || snap.data().status === 'blocked');
+        setSessionExpiredMsg(
+          isBlocked
+            ? 'Your staff account has been blocked by Admin. Access is disabled.'
+            : 'Your staff account is no longer active.'
+        );
+        setCurrentUser(null);
+        setRole(null);
+        setStaffProfile(null);
+        setClientProfile(null);
+        firebaseSignOut(auth).catch(() => {});
+        return;
       }
+      setStaffProfile({ id: snap.id, ...snap.data() });
     }, err => console.error('staff profile live sync failed', err));
     return un;
   }, [role, currentUser?.uid]);
@@ -287,7 +310,12 @@ export function AuthProvider({ children }) {
         // Staff portal account (staff/{uid}, doc id == auth uid)
         const staffSnap = await getDoc(doc(db, 'staff', uid));
         if (staffSnap.exists() && !staffSnap.data().deleted) {
-          const profile = { id: staffSnap.id, ...staffSnap.data() };
+          const staffData = staffSnap.data();
+          if (staffData.blocked || staffData.status === 'blocked') {
+            await firebaseSignOut(auth);
+            throw new Error('Your staff account has been blocked by Admin. You cannot sign in.');
+          }
+          const profile = { id: staffSnap.id, ...staffData };
           setCurrentUser(credential.user);
           setRole('staff');
           setStaffProfile(profile);

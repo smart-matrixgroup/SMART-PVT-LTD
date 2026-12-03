@@ -41,6 +41,7 @@ export const STATUS = {
   'active':               { color: C.green,  bg: 'rgba(24,199,122,0.12)', border: 'rgba(24,199,122,0.3)', label: 'Active'             },
   'archived':             { color: C.muted,  bg: 'rgba(145,160,188,0.1)', border: 'rgba(145,160,188,0.3)',label: 'Archived'           },
   'inactive':             { color: C.muted,  bg: 'rgba(145,160,188,0.1)', border: 'rgba(145,160,188,0.3)',label: 'Inactive'           },
+  'blocked':              { color: C.red,    bg: 'rgba(240,90,103,0.14)', border: 'rgba(240,90,103,0.4)', label: 'Blocked'            },
   'busy':                 { color: C.amber,  bg: 'rgba(245,185,66,0.12)', border: 'rgba(245,185,66,0.3)', label: 'Busy'               },
   'on-leave':             { color: C.muted,  bg: 'rgba(145,160,188,0.1)', border: 'rgba(145,160,188,0.3)',label: 'On Leave'           },
   'draft':                { color: C.muted,  bg: 'rgba(145,160,188,0.1)', border: 'rgba(145,160,188,0.3)',label: 'Draft'              },
