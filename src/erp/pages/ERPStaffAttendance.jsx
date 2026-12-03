@@ -57,19 +57,26 @@ const reportRows = records => records.map(r => [
 
 // Per-staff statement (week / month / year / full) — the day name is in the
 // row because a weekly statement is read Monday to Sunday.
-const STMT_HEADERS = ['Date', 'Day', 'Check In', 'Check Out', 'Hours', 'Status'];
+const STMT_HEADERS = ['Date', 'Day', 'Mode', 'Check In', 'Check Out', 'Hours', 'Status'];
 const STMT_PDF_COLUMNS = [
   { label: 'DATE', width: 13 },
   { label: 'DAY', width: 8, align: 'center' },
+  { label: 'MODE', width: 13, align: 'center' },
   { label: 'CHECK IN', width: 11, align: 'center' },
   { label: 'CHECK OUT', width: 11, align: 'center' },
   { label: 'HOURS', width: 10, align: 'center' },
   { label: 'STATUS', width: 13, align: 'center' },
 ];
 const statusOf = r => r.status || attendanceStatus(r.checkInMs, r.checkOutMs) || '—';
+const modeOf = r => (
+  r.workMode === 'Work From Home'
+    ? 'Work From Home'
+    : (r.workMode === 'In Office' || r.checkInMs ? 'In Office' : '—')
+);
 const stmtRows = records => records.map(r => [
   dayLabel(r.date),
   getDayName(r.date).slice(0, 3),
+  modeOf(r),
   r.checkInMs ? fmtTime(r.checkInMs) : '—',
   r.checkOutMs ? fmtTime(r.checkOutMs) : '—',
   fmtHours(minutesBetween(r.checkInMs, r.checkOutMs)),
@@ -98,6 +105,7 @@ export default function ERPStaffAttendance() {
   const [stMode,  setStMode]  = useState('month');   // week | month | year | all
   const [stWeek,  setStWeek]  = useState(todayKey());
   const [stMonth, setStMonth] = useState(thisMonthKey());
+  const [stChipFilter, setStChipFilter] = useState('all');
   const [stYear,  setStYear]  = useState(String(new Date().getFullYear()));
 
   // ── Leave applications sent from the staff portal ──
@@ -285,30 +293,58 @@ export default function ERPStaffAttendance() {
   const stNoPunch   = stMissing.filter(d => !leaveCover(d));
 
   const stRows = [
-    ...stHits.map(r => ({ date: r.date, missing: false, cells: stmtRows([r])[0] })),
+    ...stHits.map(r => ({
+      date: r.date,
+      missing: false,
+      staffName: r.staffName || '',
+      workMode: modeOf(r),
+      statusKey: statusOf(r),
+      cells: stmtRows([r])[0],
+    })),
     ...stMissing.map(d => {
       const lv = leaveCover(d);
       const activeOffice = isOfficeActiveThatDay(d);
       // If someone checked in that day: unpunched staff is marked as 'Leave'. If nobody checked in: marked as 'Holiday'.
       const missingStatus = lv ? 'Approved leave' : (activeOffice ? 'Leave' : 'Holiday');
       return {
-        date: d, missing: true, onLeave: !!lv,
-        cells: [dayLabel(d), getDayName(d).slice(0, 3), '—', '—', '—', missingStatus],
+        date: d,
+        missing: true,
+        onLeave: !!lv,
+        staffName: '',
+        workMode: '—',
+        statusKey: missingStatus,
+        cells: [dayLabel(d), getDayName(d).slice(0, 3), '—', '—', '—', '—', missingStatus],
       };
     }),
   ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
   const stTotalMin = stHits.reduce((n, r) => n + minutesBetween(r.checkInMs, r.checkOutMs), 0);
-  const stCount = label => stHits.filter(r => statusOf(r) === label).length;
+  const stCount = label => stRows.filter(r => r.statusKey === label).length;
+  const stWfhCount = stRows.filter(r => r.workMode === 'Work From Home').length;
+  const stOfficeCount = stRows.filter(r => r.workMode === 'In Office').length;
+  const stHolidayCount = stRows.filter(r => r.statusKey === 'Holiday').length;
+
   const stStats = [
-    { label: 'Days present',  value: stCount('Present'),   color: C.green },
-    { label: 'Late entries',  value: stCount('Late'),      color: C.amber },
-    { label: 'Half days',     value: stCount('Half Day'),  color: C.amber },
-    { label: 'Marked absent', value: stCount('Absent'),    color: C.red },
-    { label: 'Approved leave', value: stLeaveDays.length,  color: C.cyan },
-    { label: 'Not recorded',  value: stNoPunch.length,     color: C.muted },
-    { label: 'Total hours',   value: Math.round((stTotalMin / 60) * 10) / 10, color: C.cyan },
+    { key: 'Present',        label: 'Days present',   value: stCount('Present'),        color: C.green },
+    { key: 'Late',           label: 'Late entries',   value: stCount('Late'),           color: C.amber },
+    { key: 'Half Day',       label: 'Half days',      value: stCount('Half Day'),       color: C.amber },
+    { key: 'Absent',         label: 'Marked absent',  value: stCount('Absent'),         color: C.red },
+    { key: 'Approved leave', label: 'Approved leave', value: stCount('Approved leave'), color: C.cyan },
+    { key: 'Holiday',        label: 'Holiday',        value: stHolidayCount,            color: '#a78bfa' },
+    { key: 'WFH',            label: 'Work From Home', value: stWfhCount,                color: '#38bdf8' },
+    { key: 'In Office',      label: 'In Office',      value: stOfficeCount,             color: C.green },
+    { key: 'Not recorded',   label: 'Not recorded',   value: stNoPunch.length,          color: C.muted },
+    { key: null,             label: 'Total hours',    value: Math.round((stTotalMin / 60) * 10) / 10, color: C.cyan },
   ];
+
+  const filteredStRows = stChipFilter === 'all'
+    ? stRows
+    : stRows.filter(r => {
+        if (stChipFilter === 'WFH') return r.workMode === 'Work From Home';
+        if (stChipFilter === 'In Office') return r.workMode === 'In Office';
+        if (stChipFilter === 'Not recorded') return r.missing && !r.onLeave;
+        return r.statusKey === stChipFilter;
+      });
 
   const stStep = dir => {
     if (stMode === 'week')  setStWeek(addDaysIso(stWeek, dir * 7));
@@ -321,29 +357,31 @@ export default function ERPStaffAttendance() {
   const statementPdf = () => {
     saveTablePdf({
       title: `Attendance Statement — ${stNameOf(stStaff)}`,
-      subtitle: `${stMode === 'all' ? 'Full record' : stRange.label}${stFrom ? ` · ${dayLabel(stFrom)} → ${dayLabel(stTo)}` : ''}`,
+      subtitle: `${stMode === 'all' ? 'Full record' : stRange.label}${stFrom ? ` · ${dayLabel(stFrom)} → ${dayLabel(stTo)}` : ''}${stChipFilter !== 'all' ? ` · Filter: ${stChipFilter}` : ''}`,
       meta: [
         `Staff: ${stNameOf(stStaff)}`,
         `Period: ${stMode === 'all' ? 'All records' : stRange.label}`,
-        `Records: ${stHits.length} · Approved leave days: ${stLeaveDays.length} · Days not recorded: ${stNoPunch.length}`,
+        `Records: ${filteredStRows.length} · WFH: ${stWfhCount} · In Office: ${stOfficeCount} · Approved leave: ${stCount('Approved leave')}`,
       ],
       columns: STMT_PDF_COLUMNS,
-      rows: stRows.map(r => r.cells),
+      rows: filteredStRows.map(r => r.cells),
       summary: [
         { label: 'Days present', value: String(stCount('Present')) },
         { label: 'Late', value: String(stCount('Late')) },
         { label: 'Half days', value: String(stCount('Half Day')) },
-        { label: 'Approved leave', value: String(stLeaveDays.length) },
+        { label: 'Work From Home', value: String(stWfhCount) },
+        { label: 'In Office', value: String(stOfficeCount) },
+        { label: 'Approved leave', value: String(stCount('Approved leave')) },
         { label: 'Total hours', value: String(Math.round((stTotalMin / 60) * 10) / 10) },
       ],
-      statusCol: 5,
+      statusCol: 6,
       footNote: 'Check-in / check-out punches come from the office attendance QR or the staff portal; manual corrections by an admin are included. "Approved leave" is a working day covered by a leave application the admin approved. "Not recorded" is a working day (Mon–Sat) with no punch for this staff member.',
       generatedBy: adminName,
     }, `${statementFileName}.pdf`);
   };
 
   const statementCsv = () => {
-    downloadCsv(`${statementFileName}.csv`, STMT_HEADERS, stRows.map(r => r.cells));
+    downloadCsv(`${statementFileName}.csv`, STMT_HEADERS, filteredStRows.map(r => r.cells));
   };
 
   // ── Leave applications from the staff portal ──────────────────────
@@ -796,31 +834,68 @@ export default function ERPStaffAttendance() {
             )}
 
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <ERPBtn variant="primary" onClick={statementPdf} disabled={!stRows.length}>
+              <ERPBtn variant="primary" onClick={statementPdf} disabled={!filteredStRows.length}>
                 <Download size={12} /> Statement PDF
               </ERPBtn>
-              <ERPBtn variant="secondary" onClick={statementCsv} disabled={!stRows.length}>
+              <ERPBtn variant="secondary" onClick={statementCsv} disabled={!filteredStRows.length}>
                 <Download size={12} /> CSV
               </ERPBtn>
             </div>
           </div>
 
-          {/* Period totals for the person above */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {stStats.map(s => (
-              <div key={s.label} style={{
-                padding: '7px 12px', borderRadius: 9, background: 'rgba(10,24,56,0.7)',
-                border: `1px solid ${C.border}40`, display: 'flex', alignItems: 'baseline', gap: 7,
-              }}>
-                <span style={{ fontSize: 13, fontWeight: 900, color: s.color }}>{s.value}</span>
-                <span style={{ fontSize: 10, fontWeight: 700, color: C.muted }}>{s.label}</span>
-              </div>
-            ))}
+          {/* Period totals for the person above (clickable to filter table) */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {stStats.map(s => {
+              const active = s.key && stChipFilter === s.key;
+              return (
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => setStChipFilter(prev => (!s.key || prev === s.key) ? 'all' : s.key)}
+                  title={s.key ? `Click to filter by ${s.label}` : 'Click to show all records'}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: 9,
+                    background: active ? `${s.color}22` : 'rgba(10,24,56,0.7)',
+                    border: `1px solid ${active ? s.color : `${C.border}40`}`,
+                    boxShadow: active ? `0 0 0 1px ${s.color}55` : 'none',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 7,
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <span style={{ fontSize: 13, fontWeight: 900, color: s.color }}>{s.value}</span>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: active ? C.text : C.muted }}>{s.label}</span>
+                </button>
+              );
+            })}
+            {stChipFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setStChipFilter('all')}
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: 9,
+                  background: 'rgba(239,68,68,0.12)',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  color: '#fca5a5',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Clear filter ({filteredStRows.length}) ✕
+              </button>
+            )}
           </div>
 
-          {stRows.length === 0 ? (
+          {filteredStRows.length === 0 ? (
             <div style={{ fontSize: 11.5, color: C.muted }}>
-              No attendance in this period{stStaff !== 'All' ? ` for ${stNameOf(stStaff)}` : ''}.
+              {stChipFilter !== 'all'
+                ? `No "${stChipFilter}" records in this period${stStaff !== 'All' ? ` for ${stNameOf(stStaff)}` : ''}.`
+                : `No attendance in this period${stStaff !== 'All' ? ` for ${stNameOf(stStaff)}` : ''}.`}
             </div>
           ) : (
             <div style={{ overflowX: 'auto', maxHeight: 420, overflowY: 'auto' }}>
@@ -836,20 +911,41 @@ export default function ERPStaffAttendance() {
                   </tr>
                 </thead>
                 <tbody>
-                  {stRows.map((row, i) => (
+                  {filteredStRows.map((row, i) => (
                     <tr key={`${row.date}-${i}`}
                       onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.04)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                       {row.cells.map((cell, j) => (
                         <td key={j} style={{
                           padding: '10px 14px', borderTop: `1px solid ${C.border}20`, fontSize: 12,
-                          color: row.missing ? C.muted : (j === 4 ? C.text : C.subtle),
-                          fontWeight: j === 4 ? 700 : 600,
+                          color: row.missing ? C.muted : (j === 5 ? C.text : C.subtle),
+                          fontWeight: j === 5 ? 700 : 600,
                           opacity: row.missing ? 0.8 : 1,
                         }}>
-                          {j === 5
-                            ? <ERPBadge status={cell === 'Present' ? 'Paid' : cell === 'Absent' ? 'Rejected' : cell === 'Late' || cell === 'Half Day' ? 'Pending' : cell === 'Approved leave' ? 'on-leave' : 'archived'} label={cell} />
-                            : cell}
+                          {j === 0 && stStaff === 'All' && row.staffName ? (
+                            <div>
+                              <div>{cell}</div>
+                              <div style={{ fontSize: 10, color: C.cyan, marginTop: 2 }}>{row.staffName}</div>
+                            </div>
+                          ) : j === 2 ? (
+                            cell === 'Work From Home' ? (
+                              <span style={{
+                                display: 'inline-block', padding: '2px 7px', borderRadius: 999,
+                                fontSize: 10, fontWeight: 700,
+                                background: 'rgba(56,189,248,0.14)', color: '#38bdf8',
+                                border: '1px solid rgba(56,189,248,0.35)',
+                              }}>🏠 WFH</span>
+                            ) : cell === 'In Office' ? (
+                              <span style={{
+                                display: 'inline-block', padding: '2px 7px', borderRadius: 999,
+                                fontSize: 10, fontWeight: 700,
+                                background: 'rgba(34,197,94,0.12)', color: '#4ade80',
+                                border: '1px solid rgba(34,197,94,0.3)',
+                              }}>🏢 In Office</span>
+                            ) : '—'
+                          ) : j === 6 ? (
+                            <ERPBadge status={cell === 'Present' ? 'Paid' : cell === 'Absent' ? 'Rejected' : cell === 'Late' || cell === 'Half Day' ? 'Pending' : cell === 'Approved leave' ? 'on-leave' : 'archived'} label={cell} />
+                          ) : cell}
                         </td>
                       ))}
                     </tr>
