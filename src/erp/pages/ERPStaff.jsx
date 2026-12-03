@@ -36,7 +36,7 @@ import {
   ShieldCheck, AlertTriangle, CheckCircle2, Camera, Clock, Calendar,
   Coffee, Check, Hourglass, Search, ChevronDown, ChevronUp, User,
   Briefcase, DollarSign, Activity, Sparkles, FolderKanban, CheckSquare,
-  X, RefreshCw, MapPin, ListChecks, Mail, MailX
+  X, RefreshCw, MapPin, ListChecks, Mail, MailX, Ban
 } from 'lucide-react';
 import ERPStaffWork        from './ERPStaffWork';
 import ERPStaffAttendance  from './ERPStaffAttendance';
@@ -53,6 +53,7 @@ const STATUS_ACCENT = {
   busy:      '#F5B942',
   'on-leave':'#8B5CF6',
   inactive:  '#8B93A7',
+  blocked:   '#F05A67',
 };
 const accentFor = (status) => STATUS_ACCENT[status] || '#00D9FF';
 
@@ -412,6 +413,7 @@ function StaffTab() {
           joinedDate: form.joinedDate, education: form.education.trim(),
           basicSalary: toInt(form.basicSalary), allowances: toInt(form.allowances),
           deductions: toInt(form.deductions), status: form.status,
+          blocked: form.status === 'blocked',
           // Firebase only lets a user move their OWN login email and this app
           // has no server, so the new address is staged here and the staff
           // member applies it once from Staff Portal → Profile.
@@ -489,6 +491,38 @@ function StaffTab() {
       setDetailId(null);
     } catch (e) { console.error(e); setNotice({ kind: 'error', msg: e.message || 'Delete failed.' }); }
     finally { setBusy(false); setConfirmState(null); }
+  };
+
+  // ── block / unblock (keeps all history for Admin, blocks all staff access) ──
+  const handleToggleBlock = async (s) => {
+    const isBlocked = Boolean(s.blocked || s.status === 'blocked');
+    const nextBlocked = !isBlocked;
+    const nextStatus = nextBlocked ? 'blocked' : 'active';
+    setBusy(true); setNotice(null);
+    try {
+      if (!live) {
+        setStaff(p => p.map(x => x.id === s.id ? { ...x, blocked: nextBlocked, status: nextStatus } : x));
+      } else {
+        await updateDoc(doc(db, 'staff', s.id), {
+          blocked: nextBlocked,
+          status: nextStatus,
+          blockedAt: nextBlocked ? serverTimestamp() : null,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      setNotice({
+        kind: 'ok',
+        msg: nextBlocked
+          ? `${s.name} has been blocked. Login & system access are disabled, while all past details and work remain visible to Admin.`
+          : `${s.name} has been unblocked and restored to Active.`,
+      });
+    } catch (e) {
+      console.error(e);
+      setNotice({ kind: 'error', msg: e.message || 'Could not update block status.' });
+    } finally {
+      setBusy(false);
+      setConfirmState(null);
+    }
   };
 
   const handleResetPassword = async (s) => {
@@ -772,9 +806,17 @@ function StaffTab() {
                     </td>
                     <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }} onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)}><Eye size={12} /></ERPBtn>
-                        <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)}><Pencil size={12} /></ERPBtn>
-                        <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })}><Trash2 size={12} /></ERPBtn>
+                        <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)} title="View details & work"><Eye size={12} /></ERPBtn>
+                        <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)} title="Edit"><Pencil size={12} /></ERPBtn>
+                        <ERPBtn
+                          size="sm"
+                          variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
+                          onClick={() => setConfirmState({ type: 'block', staff: s })}
+                          title={(s.blocked || s.status === 'blocked') ? 'Unblock staff' : 'Block staff (disable login, keep history)'}
+                        >
+                          {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
+                        </ERPBtn>
+                        <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })} title="Delete"><Trash2 size={12} /></ERPBtn>
                       </div>
                     </td>
                   </tr>
@@ -933,6 +975,13 @@ function StaffTab() {
                 </ERPBtn>
               )}
               <ERPBadge status={detail.status || 'active'} />
+              <ERPBtn
+                size="sm"
+                variant={(detail.blocked || detail.status === 'blocked') ? 'success' : 'danger'}
+                onClick={() => setConfirmState({ type: 'block', staff: detail })}
+              >
+                {(detail.blocked || detail.status === 'blocked') ? <><ShieldCheck size={12} /> Unblock</> : <><Ban size={12} /> Block</>}
+              </ERPBtn>
             </div>
 
             {/* Tabs */}
@@ -1458,6 +1507,35 @@ function StaffTab() {
 
       {/* ── Confirm modal (delete / reset pw / doc delete) ── */}
       <ERPModal isOpen={!!confirmState} onClose={() => setConfirmState(null)} title="Please Confirm" width={420}>
+        {confirmState?.type === 'block' && (() => {
+          const isBlocked = Boolean(confirmState.staff?.blocked || confirmState.staff?.status === 'blocked');
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', textAlign: 'center' }}>
+              <div style={{ fontSize: 34 }}>{isBlocked ? '✅' : '🚫'}</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>
+                  {isBlocked ? `Unblock ${confirmState.staff?.name}?` : `Block ${confirmState.staff?.name}?`}
+                </div>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.5 }}>
+                  {isBlocked
+                    ? 'This will restore their account to Active so they can sign in to the Staff Portal and Check-In system again.'
+                    : 'They will immediately be logged out and unable to sign in or use any system. All their past details, attendance, work reports, and salary history remain visible to Admin.'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+                <ERPBtn variant="secondary" onClick={() => setConfirmState(null)} style={{ flex: 1, justifyContent: 'center' }}>Cancel</ERPBtn>
+                <ERPBtn
+                  variant={isBlocked ? 'success' : 'danger'}
+                  disabled={busy}
+                  onClick={() => handleToggleBlock(confirmState.staff)}
+                  style={{ flex: 1, justifyContent: 'center' }}
+                >
+                  {isBlocked ? 'Unblock Staff' : 'Block Staff'}
+                </ERPBtn>
+              </div>
+            </div>
+          );
+        })()}
         {confirmState?.type === 'delete' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', textAlign: 'center' }}>
             <div style={{ fontSize: 34 }}>🗑️</div>

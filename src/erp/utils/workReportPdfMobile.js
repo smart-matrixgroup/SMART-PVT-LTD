@@ -165,7 +165,7 @@ const normAttendance = (records = [], staffRecords = []) => {
     records.map(r => r.authUid || r.staffId || '').filter(Boolean)
   );
   const noRecordStaff = staffRecords
-    .filter(s => !recordedIds.has(s.id) && !s.deleted)
+    .filter(s => !recordedIds.has(s.id) && !s.deleted && !s.blocked && s.status !== 'blocked')
     .map(s => ({
       name: s.name || s.id,
       role: s.role || s.position || '',
