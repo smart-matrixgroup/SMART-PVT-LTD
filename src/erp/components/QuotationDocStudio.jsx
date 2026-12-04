@@ -928,7 +928,7 @@ export default function QuotationDocStudio({ isOpen, onClose, quotation, waHref,
         cv.width = base.width; cv.height = base.height;
       }
       const S = base.width / TEMPLATE_QUOTATION.width;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.drawImage(base, 0, 0);
