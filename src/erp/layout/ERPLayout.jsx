@@ -272,7 +272,7 @@ export default function ERPLayout() {
       </div>
 
       {/* ── Main area ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', zIndex: 10 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
         <ERPTopbar
           title={meta.title}
           subtitle={meta.subtitle}

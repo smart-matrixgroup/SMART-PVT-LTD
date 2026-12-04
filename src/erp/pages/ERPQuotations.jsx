@@ -1380,7 +1380,15 @@ We've received your payment — thank you! 🙏
             background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
             animation: qtFade 0.2s ease;
           }
-          .qt-form-sheet, .qt-detail-sheet {
+          .qt-form-sheet {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 12px !important;
+            width: 100% !important;
+          }
+          .qt-form-sheet .qt-sheet-grip { display: none !important; }
+          .qt-form-sheet .qt-sticky { position: static !important; max-height: none !important; overflow: visible !important; }
+          .qt-detail-sheet {
             position: fixed !important;
             left: 0; right: 0; bottom: 0; top: auto !important;
             width: 100% !important; max-width: 100% !important;
@@ -1395,17 +1403,9 @@ We've received your payment — thank you! 🙏
             box-shadow: 0 -24px 70px rgba(0,0,0,0.65);
             animation: qtSheetUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
           }
-          .qt-form-sheet { gap: 12px !important; padding-top: 6px !important; }
-          .qt-form-sheet .qt-sticky { position: static !important; max-height: none !important; }
           .qt-detail-sheet > div:first-child,
           .qt-detail-sheet .qt-detail-head { border-radius: 22px 22px 0 0; }
           .qt-detail-body { max-height: none !important; overflow: visible !important; padding-bottom: 6px !important; }
-          .qt-form-sheet .qt-form-actions {
-            position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom)); z-index: 3;
-            background: linear-gradient(to top, #06112B 72%, rgba(6,17,43,0));
-            padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
-            margin-top: -2px;
-          }
           .qt-sheet-grip {
             display: flex; justify-content: center; align-items: center;
             grid-column: 1 / -1; padding: 10px 0 4px; position: sticky; top: 0; z-index: 4;
@@ -1432,7 +1432,6 @@ We've received your payment — thank you! 🙏
       {/* ═══════════════ CREATE / EDIT FORM ═══════════════ */}
       {view === 'form' && (
         <>
-        <div className="qt-sheet-backdrop" onClick={closeForm}/>
         <div className="qt-split qt-form-sheet" style={{ display:'grid', gridTemplateColumns:'1fr 340px', gap:16, alignItems:'start' }}>
           <div className="qt-sheet-grip"><span/></div>
 

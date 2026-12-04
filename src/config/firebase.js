@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 
@@ -30,7 +30,13 @@ const dummyConfig = { apiKey: 'AIzaSyD-test-placeholder-key-0000000000', project
 const app = getApps().length ? getApps()[0] : initializeApp(isFirebaseConfigured ? firebaseConfig : dummyConfig);
 
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+let firestoreDb;
+try {
+  firestoreDb = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+} catch {
+  firestoreDb = getFirestore(app);
+}
+export const db = firestoreDb;
 export const storage = getStorage(app);
 
 // Cloud Functions are only reached by the weekly report mail button. The

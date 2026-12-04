@@ -49,7 +49,7 @@ function readTemplate(img, W, H) {
   if (hit) return hit;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const cx = c.getContext('2d');
+  const cx = c.getContext('2d', { willReadFrequently: true });
   cx.drawImage(img, 0, 0, W, H);
   const out = { data: cx.getImageData(0, 0, W, H).data };
   sampleMap.set(img, out);
@@ -177,7 +177,7 @@ export function renderTemplate(canvas, img, d, scale, opts = {}) {
 
   canvas.width = W * S;
   canvas.height = H * S;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.setTransform(S, 0, 0, S, 0, 0);
 
   // ---- background: the owner's letterhead ----
