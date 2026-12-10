@@ -5,12 +5,19 @@
 //     (/request?source=qr), which posts directly to ERP Leads!
 //  2. Per-Service QR Codes Directory for individual services.
 // ─────────────────────────────────────────────────────────────────
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
+  arrayUnion, serverTimestamp, writeBatch
+} from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '../../config/firebase';
+import { useAuth } from '../../context/AuthContext';
 import { services as defaultServices } from '../../config/services';
+import { useServicesCatalog } from '../../hooks/useServicesCatalog';
 import { company } from '../../config/company';
 import {
   ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn,
-  ERPModal, ERPEmpty, C
+  ERPModal, ERPInput, ERPSelect, ERPTextarea, ERPEmpty, C
 } from '../components/ERPui';
 import {
   getServicePublicUrl,
@@ -27,12 +34,44 @@ import {
   QrCode, Download, Printer, ExternalLink, Copy, Check,
   Search, Eye, Sparkles, Building2, Globe, FileCheck, Calculator,
   Cpu, Smartphone, Code2, LayoutGrid, Receipt, ShieldCheck,
-  Send, SmartphoneCharging
+  Send, SmartphoneCharging, Plus, Edit2, Trash2
 } from 'lucide-react';
 
+const SERVICE_CATEGORIES = [
+  'Software & Cloud',
+  'Web & Mobile',
+  'Accounting & Audit',
+  'Tax & Compliance',
+  'Business & Corporate',
+  'Digital & Automation',
+];
+
+const slugify = (str) =>
+  String(str || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const EMPTY_SVC = {
+  title: '',
+  slug: '',
+  category: 'Software & Cloud',
+  subtitle: '',
+  shortDesc: '',
+  startingPrice: 'Custom Quotation',
+  timeline: '',
+  badge: '',
+  overview: '',
+  deliverablesText: '',
+  icon: 'Code2',
+};
+
 export default function ERPQRServices() {
-  const [servicesList] = useState(defaultServices);
-  const [activeTab, setActiveTab] = useState('master'); // 'master' | 'services'
+  const { isDevSession } = useAuth();
+  const live = isFirebaseConfigured && !isDevSession;
+  const { services: servicesList } = useServicesCatalog();
+  const [activeTab, setActiveTab] = useState('services'); // 'master' | 'services'
   const [qrMap, setQrMap] = useState({});
   const [masterQr, setMasterQr] = useState(null);
   const [masterServicesQr, setMasterServicesQr] = useState(null);
@@ -41,6 +80,130 @@ export default function ERPQRServices() {
   const [copiedSlug, setCopiedSlug] = useState(null);
   const [copiedMaster, setCopiedMaster] = useState(false);
   const [previewService, setPreviewService] = useState(null);
+
+  // Service CRUD modal state
+  const [svcModal, setSvcModal] = useState(false);
+  const [editSvcId, setEditSvcId] = useState(null);
+  const [svcForm, setSvcForm] = useState(EMPTY_SVC);
+  const [svcError, setSvcError] = useState('');
+  const [svcSaving, setSvcSaving] = useState(false);
+  const [delSvc, setDelSvc] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const seededRef = useRef(false);
+
+  // Seed defaultServices into Firestore `services` once (never re-seeds after initial seed)
+  useEffect(() => {
+    if (!live || seededRef.current) return;
+    seededRef.current = true;
+    getDoc(doc(db, 'settings', 'serviceSeeds'))
+      .then(async (prefSnap) => {
+        if (prefSnap.exists() && prefSnap.data()?.seeded) return;
+        const batch = writeBatch(db);
+        defaultServices.forEach((s, idx) => {
+          const ref = doc(db, 'services', s.id || s.slug);
+          batch.set(ref, { ...s, order: idx, createdAt: serverTimestamp() }, { merge: true });
+        });
+        batch.set(doc(db, 'settings', 'serviceSeeds'), { seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+        await batch.commit();
+      })
+      .catch((e) => console.error('seed services', e));
+  }, [live]);
+
+  const openAddSvc = () => {
+    setEditSvcId(null);
+    setSvcForm(EMPTY_SVC);
+    setSvcError('');
+    setSvcModal(true);
+  };
+
+  const openEditSvc = (s) => {
+    setEditSvcId(s.id || s.slug);
+    setSvcForm({
+      title: s.title || '',
+      slug: s.slug || '',
+      category: s.category || 'Software & Cloud',
+      subtitle: s.subtitle || '',
+      shortDesc: s.shortDesc || '',
+      startingPrice: s.startingPrice || 'Custom Quotation',
+      timeline: s.timeline || '',
+      badge: s.badge || '',
+      overview: s.overview || '',
+      deliverablesText: Array.isArray(s.deliverables) ? s.deliverables.join('\n') : '',
+      icon: s.icon || 'Code2',
+    });
+    setSvcError('');
+    setSvcModal(true);
+  };
+
+  const saveService = async () => {
+    const title = svcForm.title.trim();
+    const slug = slugify(svcForm.slug || title);
+    if (!title) { setSvcError('Service title is required.'); return; }
+    if (!slug) { setSvcError('Valid slug is required.'); return; }
+    setSvcError('');
+    setSvcSaving(true);
+    const deliverables = svcForm.deliverablesText
+      .split(/\r?\n/)
+      .map(l => l.replace(/^\s*[-•*]\s*/, '').trim())
+      .filter(Boolean);
+    const payload = {
+      title,
+      slug,
+      category: svcForm.category || 'Software & Cloud',
+      subtitle: svcForm.subtitle.trim(),
+      shortDesc: svcForm.shortDesc.trim(),
+      startingPrice: svcForm.startingPrice.trim() || 'Custom Quotation',
+      timeline: svcForm.timeline.trim(),
+      badge: svcForm.badge.trim(),
+      overview: svcForm.overview.trim() || svcForm.shortDesc.trim(),
+      deliverables,
+      icon: svcForm.icon || 'Code2',
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      if (live) {
+        if (editSvcId) {
+          await updateDoc(doc(db, 'services', editSvcId), payload);
+        } else {
+          await setDoc(doc(db, 'services', slug), {
+            ...payload,
+            id: slug,
+            order: servicesList.length,
+            createdAt: serverTimestamp(),
+          });
+        }
+      }
+      setSvcModal(false);
+      setEditSvcId(null);
+      setSvcForm(EMPTY_SVC);
+    } catch (e) {
+      setSvcError(e.message || 'Could not save service.');
+    } finally {
+      setSvcSaving(false);
+    }
+  };
+
+  const confirmDeleteService = async () => {
+    if (!delSvc) return;
+    setDelBusy(true);
+    const docId = delSvc.id || delSvc.slug;
+    try {
+      if (live) {
+        await deleteDoc(doc(db, 'services', docId));
+        await setDoc(doc(db, 'settings', 'serviceSeeds'), {
+          seeded: true,
+          deletedIds: arrayUnion(docId),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      }
+      setDelSvc(null);
+    } catch (e) {
+      console.error(e);
+      setDelSvc(null);
+    } finally {
+      setDelBusy(false);
+    }
+  };
 
   // Generate QR codes on mount
   useEffect(() => {
@@ -564,6 +727,10 @@ export default function ERPQRServices() {
                 </button>
               ))}
             </div>
+
+            <ERPBtn variant="primary" onClick={openAddSvc} style={{ marginLeft: 'auto' }}>
+              <Plus size={14} /> Add Service
+            </ERPBtn>
           </div>
 
           {/* Cards Grid */}
@@ -576,10 +743,34 @@ export default function ERPQRServices() {
 
               return (
                 <ERPPanel key={s.slug} style={{ display: 'flex', flexDirection: 'column', padding: 18 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                    <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 12 }}>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 800, color: C.text }}>{s.title}</div>
                       <div style={{ fontSize: 11, color: C.cyan, marginTop: 2 }}>{s.category}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => openEditSvc(s)}
+                        title="Edit service"
+                        style={{
+                          padding: 6, borderRadius: 7, background: 'rgba(255,255,255,0.06)',
+                          border: `1px solid ${C.border}`, color: C.subtle, cursor: 'pointer', display: 'flex',
+                        }}
+                      >
+                        <Edit2 size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDelSvc(s)}
+                        title="Delete service"
+                        style={{
+                          padding: 6, borderRadius: 7, background: 'rgba(239,68,68,0.12)',
+                          border: '1px solid rgba(239,68,68,0.35)', color: '#fca5a5', cursor: 'pointer', display: 'flex',
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </div>
                   </div>
 
@@ -637,6 +828,74 @@ export default function ERPQRServices() {
           </div>
         </div>
       )}
+
+      {/* Add / Edit Service Modal */}
+      <ERPModal isOpen={svcModal} onClose={() => setSvcModal(false)} title={editSvcId ? 'Edit Service' : 'Add New Service'} width={560}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {svcError && (
+            <div style={{ padding: '8px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#fca5a5', fontSize: 12 }}>
+              {svcError}
+            </div>
+          )}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <ERPInput label="Service Title *" value={svcForm.title}
+              onChange={e => {
+                const title = e.target.value;
+                setSvcForm(p => ({ ...p, title, slug: editSvcId ? p.slug : slugify(title) }));
+              }}
+              placeholder="e.g. Corporate Website Development" />
+            <ERPInput label="URL Slug *" value={svcForm.slug}
+              onChange={e => setSvcForm(p => ({ ...p, slug: slugify(e.target.value) }))}
+              placeholder="e.g. corporate-website" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <ERPSelect label="Category" value={svcForm.category}
+              onChange={e => setSvcForm(p => ({ ...p, category: e.target.value }))}
+              options={SERVICE_CATEGORIES.map(c => ({ value: c, label: c }))} />
+            <ERPInput label="Starting Price" value={svcForm.startingPrice}
+              onChange={e => setSvcForm(p => ({ ...p, startingPrice: e.target.value }))}
+              placeholder="e.g. From LKR 15,000" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <ERPInput label="Subtitle" value={svcForm.subtitle}
+              onChange={e => setSvcForm(p => ({ ...p, subtitle: e.target.value }))}
+              placeholder="Short tagline" />
+            <ERPInput label="Timeline" value={svcForm.timeline}
+              onChange={e => setSvcForm(p => ({ ...p, timeline: e.target.value }))}
+              placeholder="e.g. 1 - 2 Weeks" />
+          </div>
+          <ERPTextarea label="Short Description" value={svcForm.shortDesc} rows={2}
+            onChange={e => setSvcForm(p => ({ ...p, shortDesc: e.target.value }))}
+            placeholder="Shown on service cards and QR page..." />
+          <ERPTextarea label="Deliverables (one item per line)" value={svcForm.deliverablesText} rows={4}
+            onChange={e => setSvcForm(p => ({ ...p, deliverablesText: e.target.value }))}
+            placeholder={'Responsive design\nAdmin panel\n12-month support'} />
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
+            <ERPBtn variant="secondary" onClick={() => setSvcModal(false)}>Cancel</ERPBtn>
+            <ERPBtn variant="primary" onClick={saveService} disabled={svcSaving}>
+              {svcSaving ? 'Saving...' : editSvcId ? 'Save Changes' : 'Add Service'}
+            </ERPBtn>
+          </div>
+        </div>
+      </ERPModal>
+
+      {/* Delete Service Confirmation Modal */}
+      <ERPModal isOpen={!!delSvc} onClose={() => setDelSvc(null)} title="Delete Service?" width={420}>
+        {delSvc && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ fontSize: 13, color: C.subtle, lineHeight: 1.6 }}>
+              Delete <strong style={{ color: C.text }}>{delSvc.title}</strong> from the services catalog & website?
+              Existing quotations and leads using this service will not be affected.
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <ERPBtn variant="secondary" onClick={() => setDelSvc(null)}>Cancel</ERPBtn>
+              <ERPBtn variant="danger" onClick={confirmDeleteService} disabled={delBusy}>
+                {delBusy ? 'Deleting...' : 'Delete Service'}
+              </ERPBtn>
+            </div>
+          </div>
+        )}
+      </ERPModal>
 
     </div>
   );

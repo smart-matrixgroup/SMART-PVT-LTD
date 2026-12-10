@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { collection, addDoc, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
-import { services } from '../config/services';
+import { services as defaultServices } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import { company } from '../config/company';
 import {
   X, User, Building, Phone, Mail, Briefcase, FileText, MapPin,
@@ -11,19 +12,19 @@ import {
 // ── ONE service dropdown for every request form ────────────────────
 // Titles come from the canonical services list (src/config/services.js)
 // so the website, quote modal and contact form can never drift apart.
-const SERVICE_OPTIONS = [...services.map(s => s.title), 'Other / Not Sure Yet'];
+const DEFAULT_SERVICE_OPTIONS = [...defaultServices.map(s => s.title), 'Other / Not Sure Yet'];
 
 const EMPTY_FORM = { name: '', company: '', email: '', phone: '', address: '', service: '', message: '' };
 
 // Resolve a free-text service hint ("SMART ERP" from the homepage
 // banner, a full service title from a service page, etc.) to the closest
 // dropdown option so CTA buttons can pre-select the right service.
-export function matchServiceOption(hint) {
+export function matchServiceOption(hint, options = DEFAULT_SERVICE_OPTIONS) {
   const q = String(hint || '').trim().toLowerCase();
   if (!q) return '';
-  const exact = SERVICE_OPTIONS.find(s => s.toLowerCase() === q);
+  const exact = options.find(s => s.toLowerCase() === q);
   if (exact) return exact;
-  const partial = SERVICE_OPTIONS.find(
+  const partial = options.find(
     s => s.toLowerCase().includes(q) || q.includes(s.toLowerCase().split(' with ')[0])
   );
   return partial || '';
@@ -58,6 +59,8 @@ function validate(form) {
 //    On failure a visible error is shown — never a blank page.
 // ═══════════════════════════════════════════════════════════════════
 export default function QuoteRequestForm({ source = 'Quote Request', initialService = '', onSubmitted }) {
+  const { services } = useServicesCatalog();
+  const serviceOptions = [...services.map(s => s.title), 'Other / Not Sure Yet'];
   const [form,      setForm]      = useState(EMPTY_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [loading,   setLoading]   = useState(false);
@@ -67,8 +70,8 @@ export default function QuoteRequestForm({ source = 'Quote Request', initialServ
   // Pre-select the service when opened from a service page / product CTA.
   useEffect(() => {
     if (!initialService) return;
-    setForm(prev => prev.service ? prev : { ...prev, service: matchServiceOption(initialService) });
-  }, [initialService]);
+    setForm(prev => prev.service ? prev : { ...prev, service: matchServiceOption(initialService, serviceOptions) });
+  }, [initialService, services.length]);
 
   const set = (field, val) => setForm(prev => ({ ...prev, [field]: val }));
 
@@ -231,7 +234,7 @@ export default function QuoteRequestForm({ source = 'Quote Request', initialServ
           <select required value={form.service} onChange={e => set('service', e.target.value)}
             className={`${inputCls} appearance-none`}>
             <option value="" disabled>Select a service...</option>
-            {SERVICE_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+            {serviceOptions.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
       </div>

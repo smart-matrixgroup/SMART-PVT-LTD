@@ -42,6 +42,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Public services catalog (admin-managed in ERP, read by website & QR pages)
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Client portal data: the client can read (not write) their own
     // record; admins read AND write everything (ERP Clients page,
     // dashboard stats). Without isAdmin() on read the ERP dashboard's

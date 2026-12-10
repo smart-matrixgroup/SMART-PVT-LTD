@@ -6,6 +6,7 @@ import {
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { QUOTATION_TEMPLATE_SEEDS, REQUIREMENT_TEMPLATE_SEEDS, seedId } from '../data/seedTemplates';
+import { useServicesCatalog } from '../../hooks/useServicesCatalog';
 import { toInt, formatLKR } from '../money';
 import {
   ERPPanel, ERPPanelHeader, ERPBtn, ERPModal, ERPInput, ERPTextarea,
@@ -29,6 +30,7 @@ export default function ERPTemplates() {
   const { isDevSession } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
   const navigate = useNavigate();
+  const { services: liveServices } = useServicesCatalog();
 
   const [tab,        setTab]        = useState('quotation'); // 'quotation' | 'requirement'
   const [qRows,      setQRows]      = useState([]);
@@ -397,9 +399,24 @@ export default function ERPTemplates() {
             </div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 130px', gap: 12 }}>
-            <ERPInput label="Service Name" value={qForm.serviceName} required
-              onChange={e => setQForm(p => ({ ...p, serviceName: e.target.value }))}
-              placeholder="e.g. Website Development" />
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: C.subtle, marginBottom: 6 }}>
+                Service Name <span style={{ color: C.red }}>*</span>
+              </label>
+              <input
+                list="smart-services-datalist"
+                value={qForm.serviceName}
+                onChange={e => setQForm(p => ({ ...p, serviceName: e.target.value }))}
+                placeholder="Pick or type service..."
+                style={{
+                  width: '100%', background: 'rgba(10,24,56,0.8)', border: `1px solid ${C.border}`,
+                  borderRadius: 10, padding: '9px 14px', color: C.text, fontSize: 12, outline: 'none', boxSizing: 'border-box',
+                }}
+              />
+              <datalist id="smart-services-datalist">
+                {liveServices.map(s => <option key={s.slug || s.id} value={s.title} />)}
+              </datalist>
+            </div>
             <ERPInput label="Service Code" value={qForm.serviceCode}
               onChange={e => setQForm(p => ({ ...p, serviceCode: e.target.value }))}
               placeholder="e.g. WD-01" />
@@ -475,9 +492,21 @@ export default function ERPTemplates() {
             </div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 130px', gap: 12 }}>
-            <ERPInput label="Service Name" value={rForm.serviceName} required
-              onChange={e => setRForm(p => ({ ...p, serviceName: e.target.value }))}
-              placeholder="e.g. Website Development" />
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: C.subtle, marginBottom: 6 }}>
+                Service Name <span style={{ color: C.red }}>*</span>
+              </label>
+              <input
+                list="smart-services-datalist"
+                value={rForm.serviceName}
+                onChange={e => setRForm(p => ({ ...p, serviceName: e.target.value }))}
+                placeholder="Pick or type service..."
+                style={{
+                  width: '100%', background: 'rgba(10,24,56,0.8)', border: `1px solid ${C.border}`,
+                  borderRadius: 10, padding: '9px 14px', color: C.text, fontSize: 12, outline: 'none', boxSizing: 'border-box',
+                }}
+              />
+            </div>
             <ERPInput label="Service Code" value={rForm.serviceCode}
               onChange={e => setRForm(p => ({ ...p, serviceCode: e.target.value }))}
               placeholder="e.g. WD-01" />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
-import { services } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import { company } from '../config/company';
 import SEO from '../components/SEO';
 import {
@@ -67,9 +67,13 @@ const PAGE_CSS = `
 
 export default function QrServicePage({ onOpenQuote }) {
   const { slug } = useParams();
+  const { services, loading } = useServicesCatalog();
   const [openFaq, setOpenFaq] = useState(0);
   const service = services.find(s => s.slug === slug);
-  if (!service) return <Navigate to="/services" replace />;
+  if (!service) {
+    if (loading) return null;
+    return <Navigate to="/services" replace />;
+  }
 
   const waText = `Hi ${company.fullName}, I scanned the QR for "${service.title}" and I'm interested. Could you share the details?`;
   const waUrl = `https://wa.me/${company.contact.whatsapp.replace(/[^\d]/g, '')}?text=${encodeURIComponent(waText)}`;

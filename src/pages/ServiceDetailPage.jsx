@@ -1,6 +1,6 @@
 import React from 'react';
 import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
-import { services } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import { company } from '../config/company';
 import SEO from '../components/SEO';
 import FAQAccordion from '../components/FAQAccordion';
@@ -13,12 +13,14 @@ import {
 export default function ServiceDetailPage({ onOpenQuote }) {
   const { slug } = useParams();
   const location = useLocation();
+  const { services, loading } = useServicesCatalog();
   // QR scans land on /services/qr/<slug> — show ONLY the scanned service
   // (no "related solutions"), while a normal visit keeps the full page.
   const isQrScan = location.pathname.startsWith('/services/qr/');
   const service = services.find(s => s.slug === slug);
 
   if (!service) {
+    if (loading) return null;
     return <Navigate to="/services" replace />;
   }
 
