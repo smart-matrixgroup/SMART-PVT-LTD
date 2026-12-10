@@ -189,12 +189,11 @@ export default function ERPQRServices() {
     const docId = delSvc.id || delSvc.slug;
     try {
       if (live) {
-        await deleteDoc(doc(db, 'services', docId));
-        await setDoc(doc(db, 'settings', 'serviceSeeds'), {
-          seeded: true,
-          deletedIds: arrayUnion(docId),
+        await updateDoc(doc(db, 'services', docId), {
+          archived: true,
+          archivedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        }, { merge: true });
+        });
       }
       setDelSvc(null);
     } catch (e) {

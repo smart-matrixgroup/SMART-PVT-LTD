@@ -9,8 +9,10 @@ const sortServices = (rows) =>
 /**
  * Live services catalog backed by Firestore `services` collection,
  * falling back to the static `defaultServices` list until seeded or offline.
+ * By default, archived services (`archived === true`) are excluded so the
+ * public website, QR pages, and quote dropdowns only show active services.
  */
-export function useServicesCatalog() {
+export function useServicesCatalog({ includeArchived = false } = {}) {
   const [services, setServices] = useState(defaultServices);
   const [loading, setLoading] = useState(isFirebaseConfigured);
 
@@ -23,7 +25,9 @@ export function useServicesCatalog() {
       collection(db, 'services'),
       (snap) => {
         if (!snap.empty) {
-          const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const rows = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((r) => includeArchived || !r.archived);
           setServices(sortServices(rows));
         } else {
           setServices(defaultServices);
@@ -36,7 +40,7 @@ export function useServicesCatalog() {
       },
     );
     return unsub;
-  }, []);
+  }, [includeArchived]);
 
   return { services, loading };
 }

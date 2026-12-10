@@ -32,6 +32,8 @@ const PAGE_META = {
   '/erp/invoices':     { title: 'Invoices',          subtitle: 'Billing & payment records' },
   '/erp/staff':        { title: 'Staff',             subtitle: 'Team management & salary tracking' },
   '/erp/messages':     { title: 'Messages',          subtitle: 'All client conversations' },
+  '/erp/services':     { title: 'Services',          subtitle: 'Manage website services & archive' },
+  '/erp/qr-services':  { title: 'QR Services',       subtitle: 'Client request & service QR codes' },
   '/erp/analytics':    { title: 'Analytics',         subtitle: 'Business performance insights' },
   '/erp/achievements': { title: 'Achievements',      subtitle: 'Milestones & success stories' },
   '/erp/settings':     { title: 'Settings',          subtitle: 'System & account configuration' },
