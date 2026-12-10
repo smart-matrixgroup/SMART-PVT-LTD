@@ -84,6 +84,8 @@ export default function ERPWhatsAppAlerts() {
   const [configBusy, setConfigBusy] = useState(false);
   const [reportBot, setReportBot] = useState({
     enabled: true,
+    sendMode: 'group',
+    groupJid: '',
     sirPhone: '94789999687',
     ccPhone: '94762100777',
   });
@@ -174,6 +176,8 @@ export default function ERPWhatsAppAlerts() {
     try {
       const payload = {
         enabled: nextState.enabled !== false,
+        sendMode: nextState.sendMode === 'individual' ? 'individual' : 'group',
+        groupJid: String(nextState.groupJid || '').trim(),
         sirPhone: String(nextState.sirPhone || '').replace(/\D+/g, '') || '94789999687',
         ccPhone: String(nextState.ccPhone || '')
           .split(',')
@@ -297,21 +301,45 @@ export default function ERPWhatsAppAlerts() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
             <div>
-              <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>Sir WhatsApp (94 + 9 digits)</div>
-              <ERPInput
-                value={reportBot.sirPhone}
-                onChange={e => setReportBot(p => ({ ...p, sirPhone: e.target.value }))}
-                placeholder="94789999687"
+              <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>Send Target</div>
+              <ERPSelect
+                value={reportBot.sendMode || 'group'}
+                onChange={e => setReportBot(p => ({ ...p, sendMode: e.target.value }))}
+                options={[
+                  { value: 'group', label: 'WhatsApp Group Only (No personal DMs)' },
+                  { value: 'individual', label: 'Individual Numbers (Sir + CC)' },
+                ]}
               />
             </div>
-            <div>
-              <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>CC WhatsApp (comma-separated, optional)</div>
-              <ERPInput
-                value={reportBot.ccPhone}
-                onChange={e => setReportBot(p => ({ ...p, ccPhone: e.target.value }))}
-                placeholder="94762100777"
-              />
-            </div>
+            {(reportBot.sendMode || 'group') === 'group' ? (
+              <div>
+                <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>Target Group JID (e.g. 120363...@g.us)</div>
+                <ERPInput
+                  value={reportBot.groupJid || ''}
+                  onChange={e => setReportBot(p => ({ ...p, groupJid: e.target.value }))}
+                  placeholder="120363xxxxxxxxxx@g.us"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>Sir WhatsApp (94 + 9 digits)</div>
+                  <ERPInput
+                    value={reportBot.sirPhone}
+                    onChange={e => setReportBot(p => ({ ...p, sirPhone: e.target.value }))}
+                    placeholder="94789999687"
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 4 }}>CC WhatsApp (comma-separated, optional)</div>
+                  <ERPInput
+                    value={reportBot.ccPhone}
+                    onChange={e => setReportBot(p => ({ ...p, ccPhone: e.target.value }))}
+                    placeholder="94762100777"
+                  />
+                </div>
+              </>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <ERPBtn size="sm" variant="primary" disabled={botBusy} onClick={() => saveReportBot(reportBot)}>
