@@ -1,19 +1,16 @@
 import React, { useState } from 'react';
-import { services } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import SEO from '../components/SEO';
 import ServiceCard from '../components/ServiceCard';
 import { LayoutGrid, Code2, Globe, Cpu, Calculator, Sparkles, Filter } from 'lucide-react';
 
 export default function ServicesPage({ onOpenQuote, onOpenClientRequest }) {
+  const { services } = useServicesCatalog();
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const categories = [
     'All',
-    'Software & Cloud',
-    'Web & Mobile',
-    'Automation & AI',
-    'Digital Marketing',
-    'Finance & Compliance'
+    ...new Set(services.map(s => s.category).filter(Boolean)),
   ];
 
   const filteredServices = selectedCategory === 'All' 

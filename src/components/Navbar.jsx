@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { company } from '../config/company';
-import { services } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import { 
   Menu, X, Sun, Moon, Search, 
   User, ArrowRight 
 } from 'lucide-react';
 
 export default function Navbar({ onOpenQuote }) {
+  const { services } = useServicesCatalog();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);

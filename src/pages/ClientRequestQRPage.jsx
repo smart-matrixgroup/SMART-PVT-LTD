@@ -9,7 +9,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
 import { company } from '../config/company';
-import { services } from '../config/services';
+import { useServicesCatalog } from '../hooks/useServicesCatalog';
 import SEO from '../components/SEO';
 import {
   Send, CheckCircle2, AlertCircle, Phone, Mail, Building,
@@ -17,8 +17,7 @@ import {
   ShieldCheck, HelpCircle, MapPin
 } from 'lucide-react';
 
-const SERVICE_OPTIONS = [
-  ...services.map(s => s.title),
+const EXTRA_SERVICES = [
   'ERP & POS System',
   'Custom Software Development',
   'Corporate Business Website',
@@ -29,8 +28,6 @@ const SERVICE_OPTIONS = [
   'Accounting & Tax Services',
   'Other / Custom Requirement'
 ];
-// Deduplicate
-const UNIQUE_SERVICES = [...new Set(SERVICE_OPTIONS)];
 
 const BUDGET_OPTIONS = [
   'Below LKR 50,000',
@@ -42,6 +39,8 @@ const BUDGET_OPTIONS = [
 ];
 
 export default function ClientRequestQRPage() {
+  const { services } = useServicesCatalog();
+  const uniqueServices = [...new Set([...services.map(s => s.title), ...EXTRA_SERVICES])];
   const [params] = useSearchParams();
   const source = params.get('source') || 'QR Code Scan';
 
@@ -324,7 +323,7 @@ export default function ClientRequestQRPage() {
                     onChange={handleChange}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A1838] border border-slate-700/80 text-white text-xs focus:outline-none focus:border-primary-electric transition-colors cursor-pointer"
                   >
-                    {UNIQUE_SERVICES.map(s => <option key={s} value={s}>{s}</option>)}
+                    {uniqueServices.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
 
