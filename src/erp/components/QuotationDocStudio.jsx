@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { getDoc, setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
-import { company } from '../../config/company';
+import { company, DEFAULT_BANK_DETAILS } from '../../config/company';
 import { toInt, formatLKR } from '../money';
 import { ERPBtn, ERPInput, ERPTextarea, C } from './ERPui';
 import { Download, Printer, Copy, Image as ImageIcon, Plus, Trash2, LayoutTemplate, Sparkles, Save, ExternalLink, ArrowUp, ArrowDown } from 'lucide-react';
@@ -569,7 +569,7 @@ export default function QuotationDocStudio({ isOpen, onClose, quotation, waHref,
     pendingRows.current = null;
     lhSig.current = '';
     pendingLH.current = null;
-    const seed = buildDoc(quotation, null);
+    const seed = buildDoc(quotation, DEFAULT_BANK_DETAILS);
     setD(seed);
     if (!isFirebaseConfigured) return () => { alive = false; };
     getDoc(doc(db, 'settings', 'bankDetails'))

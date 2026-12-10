@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth';
 import { db, auth, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { company } from '../../config/company';
+import { company, DEFAULT_BANK_DETAILS } from '../../config/company';
 import ERPAccessRules from './ERPAccessRules';
 import ERPRulesStatus from './ERPRulesStatus';
 import { passwordError, PASSWORD_HINT } from '../passwordPolicy';
@@ -26,9 +26,7 @@ const SECTIONS = [
   {id:'notify',   label:'Notifications',    icon:<Bell size={14}/>     },
 ];
 
-const EMPTY_BANK = {
-  bankName:'', accountName:'', accountNumber:'', branch:'', accountType:'', swiftCode:'', instructions:'',
-};
+const EMPTY_BANK = { ...DEFAULT_BANK_DETAILS };
 
 export default function ERPSettings() {
   const { currentUser } = useAuth();
