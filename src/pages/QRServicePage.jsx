@@ -190,41 +190,49 @@ export default function QrServicePage({ onOpenQuote }) {
           </section>
 
           {/* ── Features ──────────────────────────────────────── */}
-          <div className="qr-sec-title"><Sparkles size={12} /> What this service covers</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {service.features.map((feat, i) => (
-              <div key={i} className="qr-card qr-fade" style={{
-                padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'flex-start',
-                animationDelay: `${Math.min(i, 6) * 40}ms`,
-              }}>
-                <span style={{
-                  width: 28, height: 28, borderRadius: 9, flexShrink: 0, display: 'grid', placeItems: 'center',
-                  background: 'rgba(34,211,238,0.10)', border: '1px solid rgba(34,211,238,0.22)',
-                }}>
-                  <CheckCircle2 size={15} color={C.cyan} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: C.text }}>{feat.name}</div>
-                  <div style={{ marginTop: 3, fontSize: 11.5, lineHeight: 1.55, color: C.muted }}>{feat.desc}</div>
-                </div>
+          {(service.features || []).length > 0 && (
+            <>
+              <div className="qr-sec-title"><Sparkles size={12} /> What this service covers</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(service.features || []).map((feat, i) => (
+                  <div key={i} className="qr-card qr-fade" style={{
+                    padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'flex-start',
+                    animationDelay: `${Math.min(i, 6) * 40}ms`,
+                  }}>
+                    <span style={{
+                      width: 28, height: 28, borderRadius: 9, flexShrink: 0, display: 'grid', placeItems: 'center',
+                      background: 'rgba(34,211,238,0.10)', border: '1px solid rgba(34,211,238,0.22)',
+                    }}>
+                      <CheckCircle2 size={15} color={C.cyan} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: C.text }}>{feat.name}</div>
+                      <div style={{ marginTop: 3, fontSize: 11.5, lineHeight: 1.55, color: C.muted }}>{feat.desc}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
 
           {/* ── Deliverables ──────────────────────────────────── */}
-          <div className="qr-sec-title"><Layers size={12} /> What you receive</div>
-          <div className="qr-card" style={{ padding: '14px 14px 6px' }}>
-            {service.deliverables.map((item, i) => (
-              <div key={i} style={{
-                display: 'flex', gap: 9, alignItems: 'flex-start',
-                padding: '9px 2px',
-                borderBottom: i < service.deliverables.length - 1 ? `1px solid ${C.borderSoft}` : 'none',
-              }}>
-                <CheckCircle2 size={14} color={C.green} style={{ flexShrink: 0, marginTop: 2 }} />
-                <span style={{ fontSize: 12, lineHeight: 1.55, color: '#CBD5E1' }}>{item}</span>
+          {(service.deliverables || []).length > 0 && (
+            <>
+              <div className="qr-sec-title"><Layers size={12} /> What you receive</div>
+              <div className="qr-card" style={{ padding: '14px 14px 6px' }}>
+                {(service.deliverables || []).map((item, i, arr) => (
+                  <div key={i} style={{
+                    display: 'flex', gap: 9, alignItems: 'flex-start',
+                    padding: '9px 2px',
+                    borderBottom: i < arr.length - 1 ? `1px solid ${C.borderSoft}` : 'none',
+                  }}>
+                    <CheckCircle2 size={14} color={C.green} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span style={{ fontSize: 12, lineHeight: 1.55, color: '#CBD5E1' }}>{item}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
 
           {/* ── Pricing ───────────────────────────────────────── */}
           <div className="qr-sec-title"><ShieldCheck size={12} /> Pricing & scope</div>

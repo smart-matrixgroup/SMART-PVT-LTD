@@ -31,6 +31,9 @@ export default function ServiceDetailPage({ onOpenQuote }) {
     return `https://wa.me/${company.contact.whatsapp.replace('+', '')}?text=${encodeURIComponent(text)}`;
   };
 
+  const features = Array.isArray(service.features) ? service.features : [];
+  const deliverables = Array.isArray(service.deliverables) ? service.deliverables : [];
+
   return (
     <div className="pt-28 pb-20 space-y-16">
       <SEO 
@@ -113,58 +116,62 @@ export default function ServiceDetailPage({ onOpenQuote }) {
       </section>
 
       {/* 2. CORE FEATURES & CAPABILITIES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#0A1E3F] dark:text-white">
-            Key Features & Functional Capabilities
-          </h2>
-          <p className="text-xs sm:text-sm text-[#5B6E88] dark:text-text-muted mt-2">
-            Every component is engineered for reliability, security, and measurable operational value.
-          </p>
-        </div>
+      {features.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0A1E3F] dark:text-white">
+              Key Features & Functional Capabilities
+            </h2>
+            <p className="text-xs sm:text-sm text-[#5B6E88] dark:text-text-muted mt-2">
+              Every component is engineered for reliability, security, and measurable operational value.
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {service.features.map((feat, idx) => (
-            <div 
-              key={idx}
-              className="glass-card rounded-2xl p-6 border border-surface-border hover:border-primary-cyan/40 transition-all bg-navy-900/80"
-            >
-              <div className="flex items-start gap-3.5">
-                <span className="p-2 rounded-xl bg-primary/20 text-primary-cyan border border-primary/30 shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-[#0A1E3F] dark:text-white">{feat.name}</h3>
-                  <p className="text-xs text-[#5B6E88] dark:text-text-muted mt-1.5 leading-relaxed">{feat.desc}</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {features.map((feat, idx) => (
+              <div 
+                key={idx}
+                className="glass-card rounded-2xl p-6 border border-surface-border hover:border-primary-cyan/40 transition-all bg-navy-900/80"
+              >
+                <div className="flex items-start gap-3.5">
+                  <span className="p-2 rounded-xl bg-primary/20 text-primary-cyan border border-primary/30 shrink-0">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-[#0A1E3F] dark:text-white">{feat.name}</h3>
+                    <p className="text-xs text-[#5B6E88] dark:text-text-muted mt-1.5 leading-relaxed">{feat.desc}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 3. DELIVERABLES & PRICING CONTEXT */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
           {/* Deliverables */}
-          <div className="lg:col-span-7 glass-card rounded-3xl p-8 border border-surface-border bg-navy-900/90 space-y-6">
-            <h3 className="text-xl font-bold text-[#0A1E3F] dark:text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-primary dark:text-primary-cyan" />
-              What You Receive (Deliverables)
-            </h3>
-            <ul className="space-y-3">
-              {service.deliverables.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-[#F4F8FC] dark:bg-navy-800/60 border border-[#DCE6F2] dark:border-surface-border/50">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span className="text-xs text-[#29405E] dark:text-text-light leading-relaxed">{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {deliverables.length > 0 && (
+            <div className="lg:col-span-7 glass-card rounded-3xl p-8 border border-surface-border bg-navy-900/90 space-y-6">
+              <h3 className="text-xl font-bold text-[#0A1E3F] dark:text-white flex items-center gap-2">
+                <Layers className="w-5 h-5 text-primary dark:text-primary-cyan" />
+                What You Receive (Deliverables)
+              </h3>
+              <ul className="space-y-3">
+                {deliverables.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-[#F4F8FC] dark:bg-navy-800/60 border border-[#DCE6F2] dark:border-surface-border/50">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span className="text-xs text-[#29405E] dark:text-text-light leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Pricing & Scope Guide */}
-          <div className="lg:col-span-5 glass-card rounded-3xl p-8 border border-surface-border bg-navy-900/90 space-y-5">
+          <div className={`${deliverables.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'} glass-card rounded-3xl p-8 border border-surface-border bg-navy-900/90 space-y-5`}>
             <h3 className="text-xl font-bold text-[#0A1E3F] dark:text-white flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-primary dark:text-primary-electric" />
               Pricing & Scope Guidelines
