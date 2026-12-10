@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   collection, query, where, onSnapshot,
-  addDoc, updateDoc, deleteDoc, doc, getDoc, getDocs, serverTimestamp, runTransaction,
+  addDoc, updateDoc, deleteDoc, doc, getDoc, getDocs, setDoc, serverTimestamp, runTransaction,
 } from 'firebase/firestore';
 import { db, storage, isFirebaseConfigured } from '../../config/firebase';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
@@ -402,6 +402,7 @@ export default function ERPQuotations() {
 
   // Quotation → shareable image / PDF studio
   const [studioOpen, setStudioOpen] = useState(false);
+  const [previewTab, setPreviewTab] = useState('proposal'); // 'proposal' | 'letterhead'
   // /erp/quotations?docdemo=1 → open the studio with a sample quotation so
   // the document design can be previewed (read-only, writes nothing).
   const [searchParams] = useSearchParams();
@@ -422,6 +423,21 @@ export default function ERPQuotations() {
       .then(snap => {
         if (!alive || !snap.exists()) return;
         const b = snap.data();
+        if (b?.accountNumber === '81836597') {
+          const next = {
+            ...DEFAULT_BANK_DETAILS,
+            payRows: [
+              { label: 'Bank Name', value: DEFAULT_BANK_DETAILS.bankName },
+              { label: 'Branch', value: DEFAULT_BANK_DETAILS.branch },
+              { label: 'Account No.', value: DEFAULT_BANK_DETAILS.accountNumber },
+              { label: 'Account Name', value: DEFAULT_BANK_DETAILS.accountName },
+            ],
+          };
+          setDoc(doc(db, 'settings', 'bankDetails'), next, { merge: true }).catch(() => {});
+          try { window.localStorage.removeItem('smart.payRows.v1'); } catch {}
+          setBankDetails(DEFAULT_BANK_DETAILS);
+          return;
+        }
         if (b?.bankName || b?.accountNumber) setBankDetails(b);
       })
       .catch(() => { /* bank section is optional */ });
@@ -1542,7 +1558,7 @@ We've received your payment — thank you! 🙏
                     placeholder={form.service ? 'Select template...' : 'Select a service first'}
                     onChange={e => onTemplateChange(e.target.value)}
                     options={tplOptions.map(t => ({ value:t.id,
-                      label:`${t.serviceName}${t.serviceCode ? ` (${t.serviceCode})` : ''}` }))}/>
+                      label:`${t.templateName || t.serviceName}${t.serviceCode ? ` (${t.serviceCode})` : ''}` }))}/>
                 </div>
                 <div style={{ fontSize:11, color:C.muted, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
                   <Info size={12}/> Template details are <b style={{ color:C.subtle }}>copied</b> into this quotation —
@@ -1809,19 +1825,90 @@ We've received your payment — thank you! 🙏
           <ERPPanel className="qt-sticky" style={{ position:'sticky', top:0, maxHeight:'calc(100vh - 110px)', overflowY:'auto' }}>
             <ERPPanelHeader title="Preview" icon="👁️"/>
             <div style={{ padding:18, display:'flex', flexDirection:'column', gap:12 }}>
+              <div style={{ display:'flex', gap:6, background:'rgba(10,24,56,0.75)', padding:4, borderRadius:10, border:`1px solid ${C.border}` }}>
+                <button type="button" onClick={() => setPreviewTab('proposal')} style={{
+                  flex:1, padding:'6px 8px', borderRadius:7, border:'none', cursor:'pointer', fontSize:11, fontWeight:700,
+                  background: previewTab === 'proposal' ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'transparent',
+                  color: previewTab === 'proposal' ? '#fff' : C.muted,
+                }}>📄 3-Page PDF Format</button>
+                <button type="button" onClick={() => setPreviewTab('letterhead')} style={{
+                  flex:1, padding:'6px 8px', borderRadius:7, border:'none', cursor:'pointer', fontSize:11, fontWeight:700,
+                  background: previewTab === 'letterhead' ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'transparent',
+                  color: previewTab === 'letterhead' ? '#fff' : C.muted,
+                }}>🖼 Image Letterhead</button>
+              </div>
               <div style={{ fontSize:11, color:C.muted }}>
                 {editId ? 'Editing existing quotation' : 'New quotation — number is assigned on save'}
               </div>
-              <QuotationLetterheadPreview quotation={formPreview} onOpen={() => setStudioOpen(true)} />
-              {editId && (editingQuote?.renderImage?.path || editingQuote?.renderImage?.blobUrl)
-                ? <SavedLetterheadCard info={editingQuote.renderImage} onEdit={() => setStudioOpen(true)}/>
-                : (
-                  <div style={{ fontSize:10, color:C.muted, lineHeight:1.5 }}>
-                    {editId
-                      ? 'No saved letterhead image yet — open the studio and press “Save to quotation”.'
-                      : 'Save the draft once, then the studio can keep its letterhead image on the quotation.'}
+              {previewTab === 'proposal' ? (
+                <div style={{ background:'#fff', color:'#192230', borderRadius:10, padding:14, border:`1px solid ${C.border}`, display:'flex', flexDirection:'column', gap:10, fontSize:10.5 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', borderBottom:'2px solid #0E73B9', paddingBottom:8 }}>
+                    <img src="/logos/SMART_LOGO_LM_WTHOT_BG.png" alt="SMART" style={{ height:28, objectFit:'contain' }}/>
+                    <div style={{ textAlign:'right', fontSize:8.5, color:'#5F6C7D', lineHeight:1.3 }}>
+                      <div style={{ fontWeight:800, color:'#0F3B68', fontSize:9.5 }}>SMART (PVT) LTD</div>
+                      <div>Trincomalee 31000, Sri Lanka</div>
+                      <div>Reg. No. PV 0027791</div>
+                    </div>
                   </div>
-                )}
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline' }}>
+                    <div style={{ fontWeight:900, fontSize:14, color:'#0F3B68' }}>QUOTATION</div>
+                    <div style={{ fontSize:8.5, color:'#5F6C7D' }}>3-Page A4 PDF</div>
+                  </div>
+                  <div style={{ fontSize:8.5, fontWeight:800, color:'#0E73B9', letterSpacing:'0.4px' }}>
+                    {form.tagline || (form.service ? String(form.service).toUpperCase() : 'CORPORATE WEBSITE • ADMIN PANEL • DIGITAL PRESENCE')}
+                  </div>
+                  <div style={{ border:'1px solid #D0DBE8', borderRadius:4, overflow:'hidden' }}>
+                    <div style={{ background:'#0F3B68', color:'#fff', display:'grid', gridTemplateColumns:'1fr 1fr', padding:'4px 8px', fontSize:8.5, fontWeight:700 }}>
+                      <span>PREPARED FOR</span><span>PROJECT</span>
+                    </div>
+                    <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', padding:'6px 8px', fontSize:9.5, gap:8 }}>
+                      <span style={{ fontWeight:700 }}>{clientSel?.company || clientSel?.name || 'Select client'}</span>
+                      <span style={{ fontWeight:700 }}>{form.projectTitle || form.service || 'Website Development'}</span>
+                    </div>
+                  </div>
+                  <div style={{ fontSize:9, color:'#0E73B9', fontWeight:800, borderBottom:'1px solid #0E73B9', paddingBottom:2 }}>
+                    01 | PROJECT SCOPE & DELIVERABLES ({(form.scope || '').split(/\r?\n/).filter(Boolean).length} items)
+                  </div>
+                  {Array.isArray(form.seoDeliverables) && form.seoDeliverables.length > 0 && (
+                    <div style={{ fontSize:9, color:'#0E73B9', fontWeight:800, borderBottom:'1px solid #0E73B9', paddingBottom:2 }}>
+                      02 | SEO DELIVERABLES ({form.seoDeliverables.length} activities)
+                    </div>
+                  )}
+                  <div style={{ fontSize:9, color:'#0E73B9', fontWeight:800, borderBottom:'1px solid #0E73B9', paddingBottom:2 }}>
+                    03 | PRICING & COMMERCIAL TERMS
+                  </div>
+                  <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, fontWeight:800, background:'#EBF3FB', padding:'5px 8px', borderRadius:4, color:'#0F3B68' }}>
+                    <span>FINAL QUOTATION AMOUNT</span>
+                    <span>LKR {total.toLocaleString('en-US')}</span>
+                  </div>
+                  <div style={{ fontSize:9, color:'#0E73B9', fontWeight:800, borderBottom:'1px solid #0E73B9', paddingBottom:2 }}>
+                    04 | BANK DETAILS ({bankDetails?.bankName || DEFAULT_BANK_DETAILS.bankName})
+                  </div>
+                  <div style={{ fontSize:9, color:'#334155', lineHeight:1.4 }}>
+                    <div><b>Bank:</b> {bankDetails?.bankName || DEFAULT_BANK_DETAILS.bankName} · <b>Branch:</b> {bankDetails?.branch || DEFAULT_BANK_DETAILS.branch}</div>
+                    <div><b>Account No.:</b> {bankDetails?.accountNumber || DEFAULT_BANK_DETAILS.accountNumber} · <b>Name:</b> {bankDetails?.accountName || DEFAULT_BANK_DETAILS.accountName}</div>
+                  </div>
+                  <div style={{ fontSize:8.5, color:'#5F6C7D' }}>
+                    05 | SERVICE PERIOD & CONDITIONS · 06 | ACCEPTANCE & SEAL
+                  </div>
+                  <ERPBtn variant="primary" onClick={() => saveQuotationProposalPdf(formPreview, bankDetails)} style={{ justifyContent:'center' }}>
+                    <FileText size={13}/> Download 3-Page Proposal PDF
+                  </ERPBtn>
+                </div>
+              ) : (
+                <>
+                  <QuotationLetterheadPreview quotation={formPreview} onOpen={() => setStudioOpen(true)} />
+                  {editId && (editingQuote?.renderImage?.path || editingQuote?.renderImage?.blobUrl)
+                    ? <SavedLetterheadCard info={editingQuote.renderImage} onEdit={() => setStudioOpen(true)}/>
+                    : (
+                      <div style={{ fontSize:10, color:C.muted, lineHeight:1.5 }}>
+                        {editId
+                          ? 'No saved letterhead image yet — open the studio and press “Save to quotation”.'
+                          : 'Save the draft once, then the studio can keep its letterhead image on the quotation.'}
+                      </div>
+                    )}
+                </>
+              )}
               <div style={{ height:1, background:C.border }}/>
               {form.clientId && (
                 <div style={{ display:'flex', gap:10, alignItems:'center' }}>

@@ -10,7 +10,7 @@
 //  · same-origin static (js/css/img/font) → stale-while-revalidate
 //  · anything else (Firebase, gstatic, fonts API) → untouched
 // ─────────────────────────────────────────────────────────────────
-const VERSION = 'smart-shell-v2';
+const VERSION = 'smart-shell-v3';
 const SHELL = [
   '/',
   '/index.html',
