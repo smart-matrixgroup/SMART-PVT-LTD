@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   collection, onSnapshot, addDoc, updateDoc, deleteDoc,
-  doc, setDoc, serverTimestamp
+  doc, getDoc, setDoc, arrayUnion, serverTimestamp
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
@@ -70,12 +70,17 @@ export default function ERPTemplates() {
       if (!seeded.current) {
         seeded.current = true;
         const have = new Set(snap.docs.map(d => d.id));
-        QUOTATION_TEMPLATE_SEEDS.forEach(s => {
-          const id = seedId(s.serviceCode);
-          if (have.has(id)) return;
-          setDoc(doc(db, 'quotationTemplates', id),
-            { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed q-template', e));
-        });
+        getDoc(doc(db, 'settings', 'templateSeeds')).then(prefSnap => {
+          const prefs = prefSnap.exists() ? prefSnap.data() : {};
+          const delIds = new Set(prefs.deletedQuotationIds || []);
+          const delCodes = new Set(prefs.deletedQuotationCodes || []);
+          QUOTATION_TEMPLATE_SEEDS.forEach(s => {
+            const id = seedId(s.serviceCode);
+            if (have.has(id) || delIds.has(id) || delCodes.has(s.serviceCode)) return;
+            setDoc(doc(db, 'quotationTemplates', id),
+              { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed q-template', e));
+          });
+        }).catch(() => {});
       }
     }, err => { console.error(err); setLoadError(err.message || 'Failed to load quotation templates.'); setLoading(false); });
 
@@ -84,12 +89,17 @@ export default function ERPTemplates() {
       if (!seededR.current) {
         seededR.current = true;
         const have = new Set(snap.docs.map(d => d.id));
-        REQUIREMENT_TEMPLATE_SEEDS.forEach(s => {
-          const id = seedId(s.serviceCode);
-          if (have.has(id)) return;
-          setDoc(doc(db, 'requirementTemplates', id),
-            { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed r-template', e));
-        });
+        getDoc(doc(db, 'settings', 'templateSeeds')).then(prefSnap => {
+          const prefs = prefSnap.exists() ? prefSnap.data() : {};
+          const delIds = new Set(prefs.deletedRequirementIds || []);
+          const delCodes = new Set(prefs.deletedRequirementCodes || []);
+          REQUIREMENT_TEMPLATE_SEEDS.forEach(s => {
+            const id = seedId(s.serviceCode);
+            if (have.has(id) || delIds.has(id) || delCodes.has(s.serviceCode)) return;
+            setDoc(doc(db, 'requirementTemplates', id),
+              { ...s, createdAt: serverTimestamp() }).catch(e => console.error('seed r-template', e));
+          });
+        }).catch(() => {});
       }
     }, err => { console.error(err); setLoadError(err.message || 'Failed to load requirement templates.'); setLoading(false); });
 
@@ -199,7 +209,16 @@ export default function ERPTemplates() {
     setDelBusy(true);
     const { type, row } = delTarget;
     try {
-      if (live) await deleteDoc(doc(db, type === 'quotation' ? 'quotationTemplates' : 'requirementTemplates', row.id));
+      if (live) {
+        await deleteDoc(doc(db, type === 'quotation' ? 'quotationTemplates' : 'requirementTemplates', row.id));
+        const idField = type === 'quotation' ? 'deletedQuotationIds' : 'deletedRequirementIds';
+        const codeField = type === 'quotation' ? 'deletedQuotationCodes' : 'deletedRequirementCodes';
+        await setDoc(doc(db, 'settings', 'templateSeeds'), {
+          [idField]: arrayUnion(row.id),
+          ...(row.serviceCode ? { [codeField]: arrayUnion(row.serviceCode) } : {}),
+          updatedAt: serverTimestamp(),
+        }, { merge: true }).catch(() => {});
+      }
       if (type === 'quotation') setQRows(p => p.filter(r => r.id !== row.id));
       else setRRows(p => p.filter(r => r.id !== row.id));
       setDelTarget(null);
