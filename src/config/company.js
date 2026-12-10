@@ -115,3 +115,25 @@ export const company = {
     }
   ]
 };
+
+export const DEFAULT_BANK_DETAILS = {
+  bankName: 'SDB Bank',
+  accountName: 'SMART (PVT) LTD',
+  accountNumber: '000003411682',
+  branch: 'Trincomalee',
+  accountType: '',
+  swiftCode: '',
+  instructions: '',
+};
+
+export const QUOTATION_LETTERHEAD = {
+  companyName: 'SMART (PVT) LTD',
+  addressLine1: "135, 2nd Floor, Inner Harbour Road, Orr's Hill,",
+  addressLine2: 'Trincomalee 31000, Sri Lanka.',
+  phones: '+94 78 9999 786 | +94 26 222 7878',
+  webLine: 'info@findmysmart.com | www.findmysmart.com',
+  regNo: 'Company Reg. No. PV 0027791',
+  footerLine: 'SMART (PVT) LTD | INTELLIGENT SOLUTIONS. SMARTER FUTURE.',
+  signatoryName: 'Sanjeev T',
+  signatoryTitle: 'Director',
+};

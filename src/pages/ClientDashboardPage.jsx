@@ -474,11 +474,11 @@ export default function ClientDashboardPage() {
   useEffect(()=>{
     if(!uid) return;
     if(!isFirebaseConfigured||isDevSession){
-      setBankDetails({bankName:'Bank of Ceylon',accountName:'SMART [PVT] LTD',accountNumber:'1234567890',branch:'Colombo Main Branch',swiftCode:'BCEYLYLX',instructions:'(Demo) Transfer the advance to the account above, then upload a photo of the payment receipt.'});
+      setBankDetails({bankName:'SDB Bank',accountName:'SMART (PVT) LTD',accountNumber:'000003411682',branch:'Trincomalee',instructions:'(Demo) Transfer the advance to the account above, then upload a photo of the payment receipt.'});
       setProofs([]);return;
     }
     const un1=onSnapshot(doc(db,'settings','bankDetails'),snap=>{
-      setBankDetails(snap.exists()?snap.data():null);
+      setBankDetails(snap.exists()?snap.data():{bankName:'SDB Bank',accountName:'SMART (PVT) LTD',accountNumber:'000003411682',branch:'Trincomalee'});
     },err=>console.error('Bank details listener error',err));
     const un2=onSnapshot(query(collection(db,'paymentProofs'),where('clientId','==',uid)),snap=>{
       setProofs(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toMillis(b.createdAt)-toMillis(a.createdAt)));

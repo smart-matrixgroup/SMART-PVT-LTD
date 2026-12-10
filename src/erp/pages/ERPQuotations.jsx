@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { syncFinanceIncome } from '../finance/financeSync';
 import { usePrivateUrl, revOf } from '../usePrivateUrl';
 import PrivateFileLink from '../components/PrivateFileLink';
-import { company } from '../../config/company';
+import { company, DEFAULT_BANK_DETAILS } from '../../config/company';
 import { QUOTATION_TEMPLATE_SEEDS, seedId } from '../data/seedTemplates';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
 import {
@@ -21,11 +21,12 @@ import {
 import {
   Plus, Send, Trash2, Edit2, CheckCircle2, Eye, Copy, Info,
   Printer, CreditCard, Play, AlertTriangle, Receipt as ReceiptIcon, XCircle,
-  MessageSquare, Image as ImageIcon, RotateCcw, Download
+  MessageSquare, Image as ImageIcon, RotateCcw, Download, FileText
 } from 'lucide-react';
 import QuotationDocStudio from '../components/QuotationDocStudio';
 import QuotationLetterheadPreview from '../components/QuotationLetterheadPreview';
 import { renderQuotationImageBlob, preloadQuotationTemplate } from '../components/quotationImage';
+import { saveQuotationProposalPdf } from '../utils/quotationProposalPdf';
 
 // ── Helpers ───────────────────────────────────────────────────────
 const buid = () => `b${Date.now()}_${Math.random().toString(36).slice(2,5)}`;
@@ -225,6 +226,7 @@ const DEV_PAYMENTS = [
 
 const EMPTY_FORM = {
   clientId:'', projectTitle:'', service:'', templateId:'',
+  tagline:'', seoDeliverables:[], seoNote:'',
   description:'', scope:'',
   items:[{ id:buid(), label:'', amount:'' }],
   customFields:[],
@@ -395,7 +397,7 @@ export default function ERPQuotations() {
 
   // Auto quotation image — bank details feed the letterhead, and the
   // template is preloaded so "Save & Send" can paint instantly.
-  const [bankDetails, setBankDetails] = useState(null);
+  const [bankDetails, setBankDetails] = useState(DEFAULT_BANK_DETAILS);
   const [toast, setToast] = useState('');
 
   // Quotation → shareable image / PDF studio
@@ -417,7 +419,11 @@ export default function ERPQuotations() {
     if (!live) return;
     let alive = true;
     getDoc(doc(db, 'settings', 'bankDetails'))
-      .then(snap => { if (alive && snap.exists()) setBankDetails(snap.data()); })
+      .then(snap => {
+        if (!alive || !snap.exists()) return;
+        const b = snap.data();
+        if (b?.bankName || b?.accountNumber) setBankDetails(b);
+      })
       .catch(() => { /* bank section is optional */ });
     return () => { alive = false; };
   }, [live]);
@@ -452,8 +458,11 @@ export default function ERPQuotations() {
 
     unis.push(onSnapshot(collection(db, 'quotationTemplates'), snap => {
       const rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-      // Fallback to seeds until the Templates page auto-seeds the collection
-      setTemplates(rows.length ? rows : QUOTATION_TEMPLATE_SEEDS.map(t => ({ id: seedId(t.serviceCode), ...t })));
+      const haveCodes = new Set(rows.map(r => r.serviceCode).filter(Boolean));
+      const missingSeeds = QUOTATION_TEMPLATE_SEEDS
+        .filter(t => !haveCodes.has(t.serviceCode))
+        .map(t => ({ id: seedId(t.serviceCode), ...t }));
+      setTemplates([...rows, ...missingSeeds]);
     }, e => { console.error(e); setLoadError('Could not load quotation templates.'); }));
 
     return () => unis.forEach(u => u());
@@ -563,10 +572,18 @@ We've received your payment — thank you! 🙏
     clientCompany: clientSel?.company || '',
     projectTitle: form.projectTitle || '',
     service: form.service || '',
+    tagline: form.tagline || '',
+    seoDeliverables: Array.isArray(form.seoDeliverables) ? form.seoDeliverables : [],
+    seoNote: form.seoNote || '',
     description: form.description || '',
     scope: form.scope || '',
     items: form.items.filter(i => i.label.trim() && toInt(i.amount) > 0)
-      .map(i => ({ label:i.label, amount:toInt(i.amount) })),
+      .map(i => ({
+        label: i.label,
+        ...(i.sub ? { sub: i.sub } : {}),
+        ...(toInt(i.standardAmount) > 0 ? { standardAmount: toInt(i.standardAmount) } : {}),
+        amount: toInt(i.amount),
+      })),
     totalAmount: total,
     subtotal,
     discountAmount,
@@ -601,9 +618,18 @@ We've received your payment — thank you! 🙏
       projectTitle:q.projectTitle || '',
       service:     q.service || '',
       templateId:  q.templateId || '',
+      tagline:     q.tagline || '',
+      seoDeliverables: Array.isArray(q.seoDeliverables) ? q.seoDeliverables : [],
+      seoNote:     q.seoNote || '',
       description: q.description || '',
       scope:       q.scope || '',
-      items:       (q.items || []).map(b => ({ id:b.id || buid(), label:b.label, amount:String(toInt(b.amount)) })),
+      items:       (q.items || []).map(b => ({
+        id: b.id || buid(),
+        label: b.label,
+        sub: b.sub || '',
+        standardAmount: toInt(b.standardAmount) ? String(toInt(b.standardAmount)) : '',
+        amount: String(toInt(b.amount)),
+      })),
       customFields:(q.customFields || []).map(f => ({ id:f.id || buid(), label:f.label || '', value:f.value || '' })),
       quoteRows:   q.quoteRows || null,
       discountMode: q.discountMode || (discountOf(q) > 0 ? 'amount' : 'none'),
@@ -754,18 +780,33 @@ We've received your payment — thank you! 🙏
 
   // ── Template copy-on-create ──────────────────────────────────────
   const applyTemplate = (tpl) => {
-    const items = [{ id:buid(), label:`Professional Fee — ${tpl.serviceName}`,
-      amount: toInt(tpl.professionalFee) ? String(toInt(tpl.professionalFee)) : '' }];
-    if (toInt(tpl.otherCharges) > 0) {
-      items.push({ id:buid(), label:'Other Charges', amount:String(toInt(tpl.otherCharges)) });
+    let items;
+    if (Array.isArray(tpl.items) && tpl.items.length) {
+      items = tpl.items.map(it => ({
+        id: buid(),
+        label: it.label || '',
+        sub: it.sub || '',
+        standardAmount: toInt(it.standardAmount) ? String(toInt(it.standardAmount)) : '',
+        amount: toInt(it.amount) ? String(toInt(it.amount)) : '',
+      }));
+    } else {
+      items = [{ id:buid(), label:`Professional Fee — ${tpl.serviceName}`,
+        amount: toInt(tpl.professionalFee) ? String(toInt(tpl.professionalFee)) : '' }];
+      if (toInt(tpl.otherCharges) > 0) {
+        items.push({ id:buid(), label:'Other Charges', amount:String(toInt(tpl.otherCharges)) });
+      }
     }
     setForm(p => ({
       ...p,
       templateId:   tpl.id,
+      tagline:      tpl.tagline      || '',
+      seoDeliverables: Array.isArray(tpl.seoDeliverables) ? tpl.seoDeliverables : [],
+      seoNote:      tpl.seoNote      || '',
       description:  tpl.description  || '',
       scope:        tpl.scope        || '',
       terms:        tpl.terms        || '',
       paymentTerms: tpl.paymentTerms || '',
+      ...(toInt(tpl.advanceAmount) > 0 ? { advanceAmount: String(toInt(tpl.advanceAmount)), advanceManual: true } : {}),
       items,
       // Copy-on-create: snapshot the template's custom fields with fresh ids,
       // so later template edits never change this quotation.
@@ -775,7 +816,7 @@ We've received your payment — thank you! 🙏
 
   const onTemplateChange = (val) => {
     if (!val) {
-      setForm(p => ({ ...p, templateId:'', description:'', scope:'', terms:'', paymentTerms:'',
+      setForm(p => ({ ...p, templateId:'', tagline:'', seoDeliverables:[], seoNote:'', description:'', scope:'', terms:'', paymentTerms:'',
         items:[{ id:buid(), label:'', amount:'' }], customFields:[] }));
       return;
     }
@@ -872,7 +913,13 @@ We've received your payment — thank you! 🙏
     if (sendNow && !form.clientId) { setFormError('Select a client before sending the quotation.'); return; }
     if (!form.projectTitle.trim()) { setFormError('Enter the project / service title.'); return; }
     const items = form.items.filter(i => i.label.trim() && toInt(i.amount) > 0)
-      .map(i => ({ id:i.id, label:i.label.trim(), amount:toInt(i.amount) }));
+      .map(i => ({
+        id: i.id,
+        label: i.label.trim(),
+        ...(i.sub ? { sub: String(i.sub).trim() } : {}),
+        ...(toInt(i.standardAmount) > 0 ? { standardAmount: toInt(i.standardAmount) } : {}),
+        amount: toInt(i.amount),
+      }));
     if (!items.length) { setFormError('Add at least one line item with a description and amount.'); return; }
 
     const subtotal  = items.reduce((s,i) => s + i.amount, 0);
@@ -915,6 +962,9 @@ We've received your payment — thank you! 🙏
       service:      form.service || '',
       templateId:   form.templateId || null,
       templateCode: tplSel?.serviceCode || '',
+      tagline:      form.tagline || '',
+      seoDeliverables: Array.isArray(form.seoDeliverables) ? form.seoDeliverables : [],
+      seoNote:      form.seoNote || '',
       projectTitle: form.projectTitle.trim(),
       description:  form.description,
       scope:        form.scope,
@@ -1447,6 +1497,9 @@ We've received your payment — thank you! 🙏
                   </div>
                 </div>
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                  <ERPBtn variant="secondary" onClick={() => saveQuotationProposalPdf(formPreview, bankDetails)} title="Download 3-page formal PDF quotation">
+                    <FileText size={13}/> Proposal PDF
+                  </ERPBtn>
                   <ERPBtn variant="secondary" onClick={() => setStudioOpen(true)} title="Preview the letterhead and export as image / PDF">
                     <ImageIcon size={13}/> Letterhead / Image
                   </ERPBtn>
@@ -1554,23 +1607,31 @@ We've received your payment — thank you! 🙏
                   <ERPBtn size="sm" variant="secondary" onClick={addItem}><Plus size={12}/> Add Item</ERPBtn>
                 </div>
 
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 130px 32px', gap:8, padding:'6px 4px', marginBottom:4 }}>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 105px 105px 32px', gap:8, padding:'6px 4px', marginBottom:4 }}>
                   <span style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px' }}>Description</span>
-                  <span style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px' }}>Amount (LKR)</span>
+                  <span style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px', textAlign:'right' }}>Std (Opt)</span>
+                  <span style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px', textAlign:'right' }}>Price (LKR)</span>
                   <span/>
                 </div>
 
                 {form.items.map((item, idx) => (
-                  <div key={item.id} style={{ display:'grid', gridTemplateColumns:'1fr 130px 32px', gap:8, marginBottom:8, alignItems:'center' }}>
+                  <div key={item.id} style={{ display:'grid', gridTemplateColumns:'1fr 105px 105px 32px', gap:8, marginBottom:8, alignItems:'center' }}>
                     <input value={item.label} onChange={e => setItem(item.id, 'label', e.target.value)}
                       placeholder={`Item ${idx+1} — e.g. UI/UX Design`}
                       style={{ background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, borderRadius:10, padding:'8px 12px',
                         color:C.text, fontSize:12, outline:'none', minWidth:0 }}
                       onFocus={e => e.target.style.borderColor = 'rgba(0,102,255,0.5)'}
                       onBlur={e => e.target.style.borderColor = C.border}/>
+                    <input value={item.standardAmount || ''} onChange={e => setItem(item.id, 'standardAmount', e.target.value)}
+                      type="number" min="0" placeholder="Std"
+                      title="Optional standard price (crossed out on Proposal PDF if higher than quoted price)"
+                      style={{ background:'rgba(10,24,56,0.55)', border:`1px solid ${C.border}`, borderRadius:10, padding:'8px 10px',
+                        color:C.muted, fontSize:12, outline:'none', textAlign:'right', minWidth:0 }}
+                      onFocus={e => e.target.style.borderColor = 'rgba(0,102,255,0.5)'}
+                      onBlur={e => e.target.style.borderColor = C.border}/>
                     <input value={item.amount} onChange={e => setItem(item.id, 'amount', e.target.value)}
                       type="number" min="0" placeholder="0"
-                      style={{ background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, borderRadius:10, padding:'8px 12px',
+                      style={{ background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`, borderRadius:10, padding:'8px 10px',
                         color:C.text, fontSize:12, outline:'none', textAlign:'right', minWidth:0 }}
                       onFocus={e => e.target.style.borderColor = 'rgba(0,102,255,0.5)'}
                       onBlur={e => e.target.style.borderColor = C.border}/>
@@ -2201,6 +2262,9 @@ We've received your payment — thank you! 🙏
                         {canPay(sel) && (
                           <ERPBtn size="sm" variant="success" onClick={() => openPay(sel)}><CreditCard size={12}/> Record Payment</ERPBtn>
                         )}
+                        <ERPBtn size="sm" variant="secondary" onClick={() => saveQuotationProposalPdf(sel, bankDetails)} title="Download 3-page formal proposal PDF">
+                          <FileText size={12}/> Proposal PDF
+                        </ERPBtn>
                         <ERPBtn size="sm" variant="secondary" onClick={() => setStudioOpen(true)} title="Build an editable image / PDF of this quotation">
                           <ImageIcon size={12}/> Image / PDF
                         </ERPBtn>
