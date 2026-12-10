@@ -258,7 +258,7 @@ export async function saveQuotationProposalPdf(q, bankInput) {
   y += 18;
 
   const clientLines = doc.splitTextToSize(pdfSafe(clientDisplay.toUpperCase()), halfW - 16);
-  const attnLine = q.clientName && q.clientCompany ? `Attn: ${q.clientName}` : 'Attn: Management';
+  const attnLine = 'Attn: Management';
   const projLines = doc.splitTextToSize(pdfSafe(q.projectTitle || q.service || 'Website Development'), projW - 16);
   const boxH = Math.max(38, Math.max(clientLines.length * 11 + 18, projLines.length * 11 + 14));
 
