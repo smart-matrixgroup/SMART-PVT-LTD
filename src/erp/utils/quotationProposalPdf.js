@@ -56,7 +56,7 @@ export function numberToWordsLKR(amount) {
   return `Sri Lankan Rupees ${out.join(' ')} Only.`;
 }
 
-function loadLogoDataUrl(src) {
+function loadLogoDataUrl(src, stripOuterBg = false) {
   return new Promise((resolve) => {
     if (typeof Image === 'undefined') { resolve(null); return; }
     const img = new Image();
@@ -66,8 +66,21 @@ function loadLogoDataUrl(src) {
         const cv = document.createElement('canvas');
         cv.width = img.naturalWidth || 400;
         cv.height = img.naturalHeight || 160;
-        const ctx = cv.getContext('2d');
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(img, 0, 0);
+        if (stripOuterBg && cv.width > 8 && cv.height > 8) {
+          const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+          const d = imgData.data;
+          // Sample corner pixel as outer background colour
+          const br = d[0], bg = d[1], bb = d[2];
+          for (let i = 0; i < d.length; i += 4) {
+            const dr = Math.abs(d[i] - br);
+            const dg = Math.abs(d[i + 1] - bg);
+            const db = Math.abs(d[i + 2] - bb);
+            if (dr < 24 && dg < 24 && db < 24) d[i + 3] = 0;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
         resolve({ dataUrl: cv.toDataURL('image/png'), w: cv.width, h: cv.height });
       } catch {
         resolve(null);
@@ -189,7 +202,10 @@ export async function saveQuotationProposalPdf(q, bankInput) {
   const pageH = doc.internal.pageSize.getHeight();
   const M = 42;
   const W = pageW - M * 2;
-  const logo = await loadLogoDataUrl('/logos/SMART_LOGO_LM_WTHOT_BG.png');
+  const [logo, seal] = await Promise.all([
+    loadLogoDataUrl('/logos/SMART_LOGO_LM_WTHOT_BG.png'),
+    loadLogoDataUrl('/logos/smart-seal.png', true),
+  ]);
 
   const bank = {
     ...DEFAULT_BANK_DETAILS,
@@ -610,7 +626,13 @@ export async function saveQuotationProposalPdf(q, bankInput) {
   doc.text(pdfSafe(QUOTATION_LETTERHEAD.signatoryTitle), M + 10, y + 50);
   doc.text('Signature: __________________', M + 10, y + 66);
 
-  drawCompanySeal(doc, M + sigHalf - 46, y + 48);
+  if (seal?.dataUrl) {
+    const sealH = 66;
+    const sealW = (seal.w / Math.max(1, seal.h)) * sealH;
+    doc.addImage(seal.dataUrl, 'PNG', M + sigHalf - sealW - 14, y + (sigBoxH - sealH) / 2, sealW, sealH);
+  } else {
+    drawCompanySeal(doc, M + sigHalf - 46, y + 48);
+  }
 
   // Right: Client Acceptance
   doc.setFont('helvetica', 'bold');
