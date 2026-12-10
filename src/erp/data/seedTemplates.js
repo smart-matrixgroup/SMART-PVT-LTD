@@ -23,7 +23,8 @@ export const QUOTATION_TEMPLATE_SEEDS = [
     paymentTerms: '50% advance with order confirmation, 50% on completion before go-live.',
   },
   {
-    serviceName: 'Website Development — Corporate Package',
+    serviceName: 'Website Development',
+    templateName: 'Corporate Website, Admin Panel & Digital Presence (3-Page PDF)',
     serviceCode: 'WD-CORP',
     tagline: 'CORPORATE WEBSITE • ADMIN PANEL • DIGITAL PRESENCE',
     description: 'Thank you for considering SMART (PVT) LTD. We are pleased to offer a complete digital presence solution, including a corporate website, administration panel, Google Business Profile improvements, QR code designs, SEO setup and one year of technical maintenance.',
