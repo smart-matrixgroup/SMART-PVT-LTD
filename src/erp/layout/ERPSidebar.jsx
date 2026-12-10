@@ -36,6 +36,7 @@ const NAV = [
       { path: '/erp/templates',    label: 'Templates',    icon: FileStack     },
       { path: '/erp/invoices',     label: 'Invoices',     icon: FileText      },
       { path: '/erp/finance',      label: 'Finance',      icon: Wallet        },
+      { path: '/erp/services',     label: 'Services',     icon: Briefcase     },
       { path: '/erp/qr-services',  label: 'QR Services',  icon: QrCode        },
     ]
   },

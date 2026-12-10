@@ -15,6 +15,7 @@ const ERPQuotations   = lazy(() => import('./pages/ERPQuotations'));
 const ERPInvoices     = lazy(() => import('./pages/ERPInvoices'));
 const ERPStaff        = lazy(() => import('./pages/ERPStaff'));
 const ERPMessages     = lazy(() => import('./pages/ERPMessages'));
+const ERPServices     = lazy(() => import('./pages/ERPServices'));
 const ERPQRServices   = lazy(() => import('./pages/ERPQRServices'));
 const ERPAnalytics    = lazy(() => import('./pages/ERPAnalytics'));
 const ERPAchievements = lazy(() => import('./pages/ERPAchievements'));
@@ -58,6 +59,7 @@ export default function ERPApp() {
         <Route path="nda"               element={<Suspense fallback={<ERPFallback/>}><ERPNDAs /></Suspense>} />
         <Route path="whatsapp-alerts"   element={<Suspense fallback={<ERPFallback/>}><ERPWhatsAppAlerts /></Suspense>} />
         <Route path="messages"          element={<Suspense fallback={<ERPFallback/>}><ERPMessages /></Suspense>} />
+        <Route path="services"          element={<Suspense fallback={<ERPFallback/>}><ERPServices /></Suspense>} />
         <Route path="qr-services"       element={<Suspense fallback={<ERPFallback/>}><ERPQRServices /></Suspense>} />
         <Route path="analytics"         element={<Suspense fallback={<ERPFallback/>}><ERPAnalytics /></Suspense>} />
         <Route path="achievements"      element={<Suspense fallback={<ERPFallback/>}><ERPAchievements /></Suspense>} />
