@@ -60,6 +60,8 @@ healthServer.listen(PORT, () => {
 
 const SIR_PHONE = (process.env.SIR_PHONE || '94789999687').replace(/\D+/g, '');
 const CC_PHONE = (process.env.CC_PHONE || '').replace(/\D+/g, '');
+const GROUP_JID = (process.env.GROUP_JID || '').trim();
+const SEND_MODE = (process.env.SEND_MODE || 'group').trim().toLowerCase();
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@findmysmart.com';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const CRON_SCHEDULE = process.env.CRON_SCHEDULE || '0 18 * * 1-6';
@@ -67,8 +69,10 @@ const AUTO_CHECKOUT_CRON = process.env.AUTO_CHECKOUT_CRON || '30 17 * * 1-6';
 const TIME_ZONE = process.env.TIME_ZONE || 'Asia/Colombo';
 const TEST_NOW = process.argv.includes('--test-now');
 const RUN_ONCE = process.argv.includes('--run-once');
+const LIST_GROUPS = process.argv.includes('--list-groups');
 const testToArg = process.argv.find(a => a.startsWith('--test-to='));
-const TEST_TO_PHONE = testToArg ? testToArg.split('=')[1].replace(/\D+/g, '') : '';
+const TEST_TO_RAW = testToArg ? testToArg.split('=')[1].trim() : '';
+const TEST_TO_PHONE = TEST_TO_RAW.includes('@g.us') ? TEST_TO_RAW : TEST_TO_RAW.replace(/\D+/g, '');
 const testDateArg = process.argv.find(a => a.startsWith('--test-date='));
 const TEST_DATE = testDateArg ? testDateArg.split('=')[1].trim() : '';
 
@@ -144,14 +148,23 @@ function pdfToBuffer(doc) {
   return Buffer.from(doc.output('arraybuffer'));
 }
 
-/** Read Admin ERP pause toggle & phone overrides from Firestore settings/whatsappReportBot. */
+/** Read Admin ERP pause toggle & recipient config from Firestore settings/whatsappReportBot. */
 async function getReportBotConfig() {
-  const result = { enabled: true, sirPhone: SIR_PHONE, ccPhone: CC_PHONE, lastSentDate: '' };
+  const result = {
+    enabled: true,
+    sendMode: SEND_MODE === 'individual' ? 'individual' : 'group',
+    groupJid: GROUP_JID,
+    sirPhone: SIR_PHONE,
+    ccPhone: CC_PHONE,
+    lastSentDate: '',
+  };
   try {
     const snap = await getDoc(doc(db, 'settings', 'whatsappReportBot'));
     if (snap.exists()) {
       const cfg = snap.data() || {};
       if (cfg.enabled === false) result.enabled = false;
+      if (cfg.sendMode === 'individual' || cfg.sendMode === 'group') result.sendMode = cfg.sendMode;
+      if (cfg.groupJid !== undefined) result.groupJid = String(cfg.groupJid || '').trim() || GROUP_JID;
       if (cfg.sirPhone) result.sirPhone = String(cfg.sirPhone).replace(/\D+/g, '') || SIR_PHONE;
       if (cfg.ccPhone !== undefined) {
         result.ccPhone = String(cfg.ccPhone || '')
@@ -255,7 +268,13 @@ async function sendDailyWorkReportPdfs(sock, overridePhone = '', overrideDate = 
 
   const recipients = [];
   if (overridePhone) {
-    recipients.push(`${overridePhone}@s.whatsapp.net`);
+    recipients.push(overridePhone.includes('@g.us') ? overridePhone : `${overridePhone}@s.whatsapp.net`);
+  } else if (botCfg.sendMode === 'group') {
+    if (!botCfg.groupJid) {
+      console.warn('⚠️ sendMode is "group" but no Group JID is configured in ERP Settings or GROUP_JID env. Skipping send (no individual DMs).');
+      return;
+    }
+    recipients.push(botCfg.groupJid.includes('@g.us') ? botCfg.groupJid : `${botCfg.groupJid}@g.us`);
   } else {
     recipients.push(`${activeSirPhone}@s.whatsapp.net`);
     if (activeCcPhone) {
@@ -372,7 +391,22 @@ async function startBot() {
     if (connection === 'open') {
       botConnected = true;
       latestQrDataUrl = '';
-      console.log(`✅ WhatsApp Bot Connected! (Target Sir: ${SIR_PHONE}, Schedule: "${CRON_SCHEDULE}" ${TIME_ZONE})`);
+      console.log(`✅ WhatsApp Bot Connected! (Schedule: "${CRON_SCHEDULE}" ${TIME_ZONE})`);
+
+      if (LIST_GROUPS || (!RUN_ONCE && !TEST_NOW)) {
+        try {
+          const groups = await sock.groupFetchAllParticipating();
+          const list = Object.values(groups || {});
+          console.log(`\n👥 Joined WhatsApp Groups (${list.length}):`);
+          list.forEach((g, idx) => console.log(`   ${idx + 1}. ${g.subject}  -->  ${g.id}`));
+          console.log('');
+          if (LIST_GROUPS) {
+            process.exit(0);
+          }
+        } catch (err) {
+          console.warn('⚠️ Could not list WhatsApp groups:', err?.message || err);
+        }
+      }
 
       if (!cronStarted) {
         cronStarted = true;
