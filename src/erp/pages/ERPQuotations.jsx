@@ -472,11 +472,21 @@ export default function ERPQuotations() {
         .sort((a,b) => (a.name||'').localeCompare(b.name||'')));
     }, e => { console.error(e); setLoadError('Could not load clients.'); }));
 
-    unis.push(onSnapshot(collection(db, 'quotationTemplates'), snap => {
+    unis.push(onSnapshot(collection(db, 'quotationTemplates'), async snap => {
       const rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      let delIds = new Set();
+      let delCodes = new Set();
+      try {
+        const prefSnap = await getDoc(doc(db, 'settings', 'templateSeeds'));
+        if (prefSnap.exists()) {
+          const prefs = prefSnap.data() || {};
+          delIds = new Set(prefs.deletedQuotationIds || []);
+          delCodes = new Set(prefs.deletedQuotationCodes || []);
+        }
+      } catch { /* ignore */ }
       const haveCodes = new Set(rows.map(r => r.serviceCode).filter(Boolean));
       const missingSeeds = QUOTATION_TEMPLATE_SEEDS
-        .filter(t => !haveCodes.has(t.serviceCode))
+        .filter(t => !haveCodes.has(t.serviceCode) && !delCodes.has(t.serviceCode) && !delIds.has(seedId(t.serviceCode)))
         .map(t => ({ id: seedId(t.serviceCode), ...t }));
       setTemplates([...rows, ...missingSeeds]);
     }, e => { console.error(e); setLoadError('Could not load quotation templates.'); }));
