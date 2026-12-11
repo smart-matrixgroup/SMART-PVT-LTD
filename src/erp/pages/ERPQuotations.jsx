@@ -2257,6 +2257,31 @@ We've received your payment — thank you! 🙏
                       </div>
                     )}
 
+                    {sel.clientSignatureDataUrl && (
+                      <div style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
+                        padding: '10px 12px', borderRadius: 11,
+                        background: 'rgba(24,199,122,0.08)', border: '1px solid rgba(24,199,122,0.3)',
+                      }}>
+                        <div>
+                          <div style={{ fontSize: 10.5, fontWeight: 800, color: C.green }}>
+                            ✍️ Client E-Signature
+                          </div>
+                          <div style={{ fontSize: 11, color: C.text, fontWeight: 700, marginTop: 2 }}>
+                            {sel.clientSignedBy || sel.clientName || 'Client'}
+                            {sel.clientSignedTitle ? ` · ${sel.clientSignedTitle}` : ''}
+                          </div>
+                          {sel.clientSignedAt && (
+                            <div style={{ fontSize: 9.5, color: C.muted }}>
+                              Signed: {fmtDate(sel.clientSignedAt)}
+                            </div>
+                          )}
+                        </div>
+                        <img src={sel.clientSignatureDataUrl} alt="Client signature"
+                          style={{ height: 42, width: 'auto', maxWidth: 150, background: '#fff', borderRadius: 7, padding: '3px 8px', objectFit: 'contain' }} />
+                      </div>
+                    )}
+
                     {/* Payment history */}
                     <div>
                       <div style={{ fontSize:10, fontWeight:700, color:C.muted, textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:4 }}>

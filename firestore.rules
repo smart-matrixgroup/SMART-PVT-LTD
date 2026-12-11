@@ -182,7 +182,10 @@ service cloud.firestore {
         (request.auth != null &&
          resource.data.clientId == request.auth.uid &&
          request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['status', 'acceptedAt', 'updatedAt']));
+           .hasOnly([
+             'status', 'acceptedAt', 'updatedAt',
+             'clientSignatureDataUrl', 'clientSignedBy', 'clientSignedTitle', 'clientSignedAt'
+           ]));
     }
 
     // Payments (each payment embeds its unique receiptNo — there is no

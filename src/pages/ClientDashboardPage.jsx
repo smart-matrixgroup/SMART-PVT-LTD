@@ -17,6 +17,7 @@ import { usePrivateUrl, revOf } from '../erp/usePrivateUrl';
 import PrivateFileLink from '../erp/components/PrivateFileLink';
 import { getConversationId, sendChatMessage, markConversationAsRead } from '../erp/messagingUtils';
 import NotificationAlert from '../components/NotificationAlert';
+import SignaturePad from '../components/SignaturePad';
 import {
   LayoutDashboard, FolderKanban, FileText, HeadphonesIcon,
   LogOut, MessageSquare, Sparkles, ChevronRight,
@@ -24,7 +25,8 @@ import {
   Receipt, TrendingUp, DollarSign, MessageCircle, Bell,
   Plus, ArrowRight, ChevronDown, ChevronUp, Phone,
   ExternalLink, Zap, Shield, BarChart2, Activity,
-  CreditCard, Printer, Download, Award, Search, Check
+  CreditCard, Printer, Download, Award, Search, Check,
+  PenTool, Copy, Menu, X
 } from 'lucide-react';
 
 // ─── DEV MOCK ────────────────────────────────────────────────────
@@ -170,19 +172,15 @@ const Chip = ({status, sm=true}) => {
   );
 };
 
-// ─── NAV ─────────────────────────────────────────────────────────
+// ─── NAV (streamlined for clarity) ───────────────────────────────
 const NAV = [
   {id:'overview',     label:'Dashboard',          icon:LayoutDashboard},
   {id:'projects',     label:'Projects',           icon:FolderKanban},
-  {id:'progress',     label:'Project Progress',   icon:Activity},
   {id:'quotation',    label:'Quotations',         icon:Receipt},
   {id:'payments',     label:'Payments & Balance', icon:CreditCard},
   {id:'receipts',     label:'Receipts',           icon:FileText},
-  {id:'completion',   label:'Project Completion', icon:Award},
   {id:'messages',     label:'Messages',           icon:MessageSquare},
   {id:'forms',        label:'My Forms',           icon:ClipboardList},
-  {id:'requirements', label:'New Request',        icon:Plus},
-  {id:'support',      label:'Support',            icon:HeadphonesIcon},
 ];
 
 const REQ_SERVICES = ['ERP & POS System','Custom Software Development','Portfolio Website','Corporate Business Website','Mobile App (Android & iOS)','Business Process Automation','AI-Powered Solutions','Digital Marketing','Accounting & Tax Services','Audit & Assurance','Other'];
@@ -392,6 +390,14 @@ export default function ClientDashboardPage() {
   const [formAnswers,setFormAnswers] = useState({});
   const [formSubmitting,setFormSubmitting] = useState(false);
   const [formError,setFormError]     = useState('');
+  const [signQuote,setSignQuote]     = useState(null);
+  const [signName,setSignName]       = useState('');
+  const [signTitle,setSignTitle]     = useState('');
+  const [signDataUrl,setSignDataUrl] = useState('');
+  const [signBusy,setSignBusy]       = useState(false);
+  const [signError,setSignError]     = useState('');
+  const [copiedBank,setCopiedBank]   = useState(false);
+  const [mobileMoreOpen,setMobileMoreOpen] = useState(false);
 
   // Advance payment: company bank details + receipt proofs uploaded by client
   const [bankDetails,setBankDetails] = useState(null);
@@ -634,16 +640,55 @@ export default function ClientDashboardPage() {
     if(!isFirebaseConfigured||isDevSession){setProjects(p=>p.map(x=>x.id===id?{...x,status:'advance_paid'}:x));return;}
     try{await updateDoc(doc(db,'projects',id),{status:'advance_paid',updatedAt:serverTimestamp(),'payment.advancePaidByClient':true});}catch(e){console.error(e);}
   };
-  const handleAcceptLiveQuote=async(q)=>{
+  const openSignModal=(q)=>{
+    setSignQuote(q);
+    setSignName(client?.name||'');
+    setSignTitle('');
+    setSignDataUrl('');
+    setSignError('');
+  };
+  const handleAcceptLiveQuote=async(q, sig=null)=>{
+    const sigFields = sig ? {
+      clientSignatureDataUrl: sig.dataUrl,
+      clientSignedBy: sig.name,
+      clientSignedTitle: sig.title || '',
+      clientSignedAt: new Date().toISOString(),
+    } : {};
     if(!isFirebaseConfigured||isDevSession){
-      setQuotes(p=>p.map(x=>x.id===q.id?{...x,status:'Accepted'}:x));
+      setQuotes(p=>p.map(x=>x.id===q.id?{...x,status:'Accepted',...sigFields}:x));
       if(q.projectId) acceptQuote(q.projectId);
-      return;
+      return true;
     }
     try{
-      await updateDoc(doc(db,'quotations',q.id),{status:'Accepted',acceptedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      await updateDoc(doc(db,'quotations',q.id),{
+        status:'Accepted',
+        acceptedAt:serverTimestamp(),
+        updatedAt:serverTimestamp(),
+        ...sigFields,
+      });
       if(q.projectId){await updateDoc(doc(db,'projects',q.projectId),{status:'quotation_accepted',updatedAt:serverTimestamp()});}
-    }catch(e){console.error(e);}
+      return true;
+    }catch(e){
+      console.error(e);
+      return false;
+    }
+  };
+  const submitSignAndAccept=async()=>{
+    if(!signQuote) return;
+    setSignError('');
+    if(!signName.trim()){setSignError('Please enter your full name.');return;}
+    if(!signDataUrl){setSignError('Please draw your E-Signature in the box above.');return;}
+    setSignBusy(true);
+    const ok = await handleAcceptLiveQuote(signQuote, {
+      name: signName.trim(),
+      title: signTitle.trim(),
+      dataUrl: signDataUrl,
+    });
+    setSignBusy(false);
+    if(!ok){setSignError('Could not save signature. Please try again.');return;}
+    const acceptedQ = { ...signQuote, status: 'Accepted', clientSignatureDataUrl: signDataUrl, clientSignedBy: signName.trim() };
+    setSignQuote(null);
+    openProofModal(acceptedQ);
   };
 
   // Advance payment receipt upload → paymentProofs (+ Storage photo)
@@ -1624,7 +1669,22 @@ export default function ClientDashboardPage() {
               {/* Bank details — visible as soon as the quotation reaches the client */}
               {['Sent','Accepted'].includes(q.status)&&bankDetails&&(
                 <div style={{padding:'14px 16px',borderRadius:14,background:'rgba(0,102,255,0.07)',border:'1px solid rgba(0,102,255,0.22)'}}>
-                  <div style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.8px',color:'#93C5FD',marginBottom:8}}>🏦 Bank Details — Advance Payment</div>
+                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8,flexWrap:'wrap'}}>
+                    <div style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.8px',color:'#93C5FD'}}>🏦 Bank Transfer — Advance Payment</div>
+                    {bankDetails.accountNumber&&(
+                      <button type="button" onClick={()=>{
+                        navigator.clipboard?.writeText(String(bankDetails.accountNumber)).catch(()=>{});
+                        setCopiedBank(true);
+                        setTimeout(()=>setCopiedBank(false),2000);
+                      }} style={{
+                        display:'inline-flex',alignItems:'center',gap:4,padding:'4px 9px',borderRadius:8,
+                        border:'1px solid rgba(56,189,248,0.35)',background:'rgba(56,189,248,0.12)',
+                        color:'#7DD3FC',fontSize:10.5,fontWeight:700,cursor:'pointer',
+                      }}>
+                        {copiedBank ? <><Check size={11}/> Copied</> : <><Copy size={11}/> Copy Acc No</>}
+                      </button>
+                    )}
+                  </div>
                   <div style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'5px 16px',fontSize:12.5}}>
                     <span style={{color:'#94A3B8'}}>Bank</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.bankName||'—'}</span>
                     <span style={{color:'#94A3B8'}}>Account Name</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.accountName||'—'}</span>
@@ -1636,16 +1696,34 @@ export default function ClientDashboardPage() {
                 </div>
               )}
 
+              {q.clientSignatureDataUrl&&(
+                <div style={{
+                  display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',
+                  padding:'11px 14px',borderRadius:14,
+                  background:'rgba(16,185,129,0.08)',border:'1px solid rgba(16,185,129,0.28)',
+                }}>
+                  <div>
+                    <div style={{fontSize:11,fontWeight:800,color:'#34D399'}}>✍️ Digitally Signed & Accepted</div>
+                    <div style={{fontSize:11.5,color:'#E2E8F0',marginTop:2}}>
+                      {q.clientSignedBy||client?.name||'Client'}{q.clientSignedTitle?` · ${q.clientSignedTitle}`:''}
+                    </div>
+                  </div>
+                  <img src={q.clientSignatureDataUrl} alt="Client signature"
+                    style={{height:44,width:'auto',maxWidth:150,background:'#fff',borderRadius:8,padding:'3px 8px',objectFit:'contain'}}/>
+                </div>
+              )}
+
               {q.status==='Sent'&&(
-                <button onClick={()=>handleAcceptLiveQuote(q)} style={{
+                <button onClick={()=>openSignModal(q)} style={{
                   width:'100%',padding:'13px',borderRadius:14,border:'none',cursor:'pointer',
                   fontSize:14,fontWeight:800,color:'#fff',
                   background:'linear-gradient(135deg,#10B981,#059669)',
                   boxShadow:'0 4px 16px rgba(16,185,129,0.3)',transition:'all 0.2s',
+                  display:'flex',alignItems:'center',justifyContent:'center',gap:8,
                 }}
                   onMouseEnter={e=>e.currentTarget.style.transform='scale(1.01)'}
                   onMouseLeave={e=>e.currentTarget.style.transform='scale(1)'}>
-                  ✅ Accept Quotation
+                  <PenTool size={15}/> Sign & Accept Quotation
                 </button>
               )}
               {q.status==='Accepted'&&(
@@ -1773,6 +1851,58 @@ export default function ClientDashboardPage() {
             )}
           </div>
         ))}
+
+        {/* E-Signature & Accept Quotation Modal */}
+        {signQuote&&(
+          <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.78)',backdropFilter:'blur(6px)',zIndex:110,display:'flex',alignItems:'center',justifyContent:'center',padding:14}}>
+            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:460,maxHeight:'92vh',overflowY:'auto',background:'#0B1836',border:'1px solid rgba(99,102,241,0.35)',borderRadius:20,padding:'20px',boxShadow:'0 24px 60px rgba(0,0,0,0.6)',display:'flex',flexDirection:'column',gap:12}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
+                <div>
+                  <div style={{fontSize:16,fontWeight:900,color:'#F1F5F9'}}>✍️ Sign & Accept Quotation</div>
+                  <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>
+                    {signQuote.quotationNo||'Quotation'} · Total {formatLKR(toInt(signQuote.totalAmount))}
+                    {toInt(signQuote.advanceAmount)>0?` · Advance ${formatLKR(toInt(signQuote.advanceAmount))}`:''}
+                  </div>
+                </div>
+                <button type="button" onClick={()=>setSignQuote(null)} style={{background:'rgba(255,255,255,0.08)',border:'none',borderRadius:8,color:'#94A3B8',padding:'5px 8px',cursor:'pointer'}}><X size={14}/></button>
+              </div>
+
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+                <div>
+                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:5}}>Full Name *</label>
+                  <input type="text" value={signName} onChange={e=>setSignName(e.target.value)} placeholder="Your full name"
+                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:12.5,outline:'none'}}/>
+                </div>
+                <div>
+                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:5}}>Title / Designation</label>
+                  <input type="text" value={signTitle} onChange={e=>setSignTitle(e.target.value)} placeholder="e.g. Director / Owner"
+                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:12.5,outline:'none'}}/>
+                </div>
+              </div>
+
+              <div>
+                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Your E-Signature *</label>
+                <SignaturePad value={signDataUrl} onChange={setSignDataUrl} height={140}/>
+              </div>
+
+              {signError&&<div style={{padding:'9px 12px',borderRadius:10,background:'rgba(239,68,68,0.12)',border:'1px solid rgba(239,68,68,0.35)',color:'#F87171',fontSize:12}}>{signError}</div>}
+
+              <div style={{display:'flex',gap:10,marginTop:2}}>
+                <button type="button" onClick={()=>setSignQuote(null)} disabled={signBusy}
+                  style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid rgba(255,255,255,0.16)',background:'transparent',color:'#94A3B8',fontSize:13,fontWeight:700,cursor:'pointer'}}>
+                  Cancel
+                </button>
+                <button type="button" onClick={submitSignAndAccept} disabled={signBusy}
+                  style={{flex:1.6,padding:'11px',borderRadius:12,border:'none',background:'linear-gradient(135deg,#10B981,#059669)',color:'#fff',fontSize:13,fontWeight:800,cursor:signBusy?'wait':'pointer',opacity:signBusy?0.7:1}}>
+                  {signBusy?'Saving…':'✅ Sign & Proceed to Bank Transfer'}
+                </button>
+              </div>
+              <div style={{fontSize:10.5,color:'#64748B',lineHeight:1.45}}>
+                Next step: transfer the advance via Bank Transfer and upload your bank slip so our team can verify and start work.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Advance payment receipt upload modal */}
         {proofModal&&(
@@ -2437,38 +2567,93 @@ export default function ClientDashboardPage() {
           </div>
         </header>
 
-        {/* ── Mobile nav tabs ── */}
-        <div style={{
-          display:'flex',alignItems:'center',gap:4,padding:'8px 12px',overflowX:'auto',
-          background:'rgba(15,23,42,0.95)',
-          borderBottom:'1px solid rgba(255,255,255,0.05)',
-        }} className="mobile-tabs">
-          {NAV.map(({id,label,icon:Icon})=>{
-            const badge=id==='quotation'?quoteSentCount:id==='forms'?formsPending:id==='messages'?unreadMsgCount:0;
+        {/* ── Mobile Bottom Nav (dedicated phone layout) ── */}
+        <nav className="cp-mobile-nav" style={{
+          position:'fixed',bottom:0,left:0,right:0,zIndex:70,height:64,
+          background:'rgba(11,20,42,0.97)',backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)',
+          borderTop:'1px solid rgba(99,102,241,0.25)',boxShadow:'0 -6px 26px rgba(0,0,0,0.45)',
+          display:'flex',alignItems:'stretch',padding:'0 4px',
+        }}>
+          {[
+            {id:'overview',  label:'Home',     icon:LayoutDashboard},
+            {id:'projects',  label:'Projects', icon:FolderKanban},
+            {id:'quotation', label:'Quotes',   icon:Receipt, badge:quoteSentCount},
+            {id:'payments',  label:'Payments', icon:CreditCard},
+          ].map(({id,label,icon:Icon,badge})=>{
             const active=tab===id;
             return(
-              <button key={id} onClick={()=>setTab(id)} style={{
-                position:'relative',display:'flex',flexDirection:'column',alignItems:'center',gap:2,
-                padding:'6px 9px',borderRadius:10,border:'none',cursor:'pointer',flexShrink:0,
-                background:active?'rgba(79,70,229,0.3)':'transparent',
-                color:active?'#A78BFA':'rgba(255,255,255,0.35)',
-                fontSize:10,fontWeight:700,transition:'all 0.15s',
-                boxShadow:active?'inset 0 0 0 1px rgba(139,92,246,0.4)':'none',
+              <button key={id} onClick={()=>{setTab(id);setMobileMoreOpen(false);}} style={{
+                flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,
+                border:'none',background:'transparent',cursor:'pointer',position:'relative',
+                color:active?'#A78BFA':'rgba(148,163,184,0.75)',
               }}>
-                <Icon size={13}/>
-                <span style={{whiteSpace:'nowrap'}}>{label}</span>
-                {badge>0&&<span style={{position:'absolute',top:-2,right:-2,width:13,height:13,borderRadius:'50%',background:'#EF4444',color:'#fff',fontSize:9,fontWeight:900,display:'flex',alignItems:'center',justifyContent:'center',border:'1.5px solid #0F172A'}}>{badge}</span>}
+                {active&&<span style={{position:'absolute',top:0,left:'22%',right:'22%',height:2.5,borderRadius:'0 0 3px 3px',background:'linear-gradient(90deg,#6366F1,#A78BFA)'}}/>}
+                <div style={{position:'relative',padding:'4px 10px',borderRadius:10,background:active?'rgba(99,102,241,0.18)':'transparent'}}>
+                  <Icon size={18}/>
+                  {badge>0&&<span style={{position:'absolute',top:-2,right:2,minWidth:15,height:15,borderRadius:'50%',background:'#EF4444',color:'#fff',fontSize:9,fontWeight:900,display:'flex',alignItems:'center',justifyContent:'center',padding:'0 3px'}}>{badge}</span>}
+                </div>
+                <span style={{fontSize:10,fontWeight:active?800:600}}>{label}</span>
               </button>
             );
           })}
-          <button onClick={handleLogout} style={{marginLeft:'auto',display:'flex',flexDirection:'column',alignItems:'center',gap:2,padding:'6px 9px',borderRadius:10,border:'none',cursor:'pointer',background:'transparent',color:'rgba(248,113,113,0.6)',fontSize:10,fontWeight:700,flexShrink:0}}>
-            <LogOut size={13}/><span>Out</span>
+          <button onClick={()=>setMobileMoreOpen(v=>!v)} style={{
+            flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,
+            border:'none',background:'transparent',cursor:'pointer',
+            color:mobileMoreOpen?'#A78BFA':'rgba(148,163,184,0.75)',
+          }}>
+            <div style={{padding:'4px 10px',borderRadius:10,background:mobileMoreOpen?'rgba(99,102,241,0.18)':'transparent'}}>
+              <Menu size={18}/>
+            </div>
+            <span style={{fontSize:10,fontWeight:mobileMoreOpen?800:600}}>More</span>
           </button>
-        </div>
-        <style>{`@media(min-width:1024px){.mobile-tabs{display:none!important}.tb-brand{display:none!important}}.brand-text{display:none}`}</style>
+        </nav>
+
+        {/* Mobile More Drawer */}
+        {mobileMoreOpen&&(
+          <div onClick={()=>setMobileMoreOpen(false)} className="cp-mobile-nav" style={{
+            position:'fixed',inset:0,zIndex:65,background:'rgba(2,6,23,0.7)',backdropFilter:'blur(6px)',
+            display:'flex',alignItems:'flex-end',justifyContent:'center',padding:'12px 12px 74px',
+          }}>
+            <div onClick={e=>e.stopPropagation()} style={{
+              width:'100%',maxWidth:420,borderRadius:20,padding:14,
+              background:'#0B1836',border:'1px solid rgba(99,102,241,0.3)',boxShadow:'0 20px 50px rgba(0,0,0,0.6)',
+              display:'flex',flexDirection:'column',gap:6,
+            }}>
+              {[
+                {id:'receipts', label:'Receipts',     icon:FileText},
+                {id:'messages', label:'Messages',     icon:MessageSquare, badge:unreadMsgCount},
+                {id:'forms',    label:'My Forms',     icon:ClipboardList, badge:formsPending},
+                {id:'requirements', label:'New Project Request', icon:Plus},
+                {id:'support',  label:'Support',      icon:HeadphonesIcon},
+              ].map(({id,label,icon:Icon,badge})=>(
+                <button key={id} onClick={()=>{setTab(id);setMobileMoreOpen(false);}} style={{
+                  display:'flex',alignItems:'center',gap:10,padding:'11px 13px',borderRadius:12,border:'none',cursor:'pointer',
+                  background:tab===id?'rgba(99,102,241,0.22)':'rgba(255,255,255,0.03)',
+                  color:tab===id?'#C4B5FD':'#E2E8F0',fontSize:13,fontWeight:700,textAlign:'left',
+                }}>
+                  <Icon size={16}/>
+                  <span style={{flex:1}}>{label}</span>
+                  {badge>0&&<span style={{padding:'2px 7px',borderRadius:20,background:'#EF4444',color:'#fff',fontSize:10,fontWeight:900}}>{badge}</span>}
+                </button>
+              ))}
+              <button onClick={handleLogout} style={{
+                display:'flex',alignItems:'center',gap:10,padding:'11px 13px',borderRadius:12,border:'1px solid rgba(239,68,68,0.3)',cursor:'pointer',
+                background:'rgba(239,68,68,0.1)',color:'#F87171',fontSize:13,fontWeight:800,marginTop:4,
+              }}>
+                <LogOut size={16}/> Sign Out
+              </button>
+            </div>
+          </div>
+        )}
+
+        <style>{`
+          @media(min-width:1024px){.cp-mobile-nav{display:none!important}.tb-brand{display:none!important}}
+          @media(max-width:1023px){.cp-main-pad{padding:14px 12px 92px!important}.cp-header-pad{padding:0 14px!important}}
+          .brand-text{display:none}
+        `}</style>
 
         {/* ── Page content ── */}
-        <main ref={mainRef} style={{
+        <main ref={mainRef} className="cp-main-pad" style={{
           flex:1,overflowY:'auto',
           padding:'28px 28px 40px',
           maxWidth:1100,width:'100%',

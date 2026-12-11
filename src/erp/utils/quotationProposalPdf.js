@@ -643,10 +643,25 @@ export async function saveQuotationProposalPdf(q, bankInput) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.2);
   doc.setTextColor(...DARK);
-  ['Name: __________________________', 'Title: ___________________________', 'Date: ___________________________', 'Signature: _______________________']
-    .forEach((line, i) => {
-      doc.text(line, M + sigHalf + 10, y + 36 + i * 13);
-    });
+  if (q.clientSignatureDataUrl) {
+    const cName = q.clientSignedBy || q.clientName || clientDisplay;
+    const cTitle = q.clientSignedTitle || 'Authorized Signatory';
+    const cDate = fmtDateLong(q.clientSignedAt || q.acceptedAt || new Date());
+    doc.text(pdfSafe(`Name: ${cName}`), M + sigHalf + 10, y + 32);
+    doc.text(pdfSafe(`Title: ${cTitle}`), M + sigHalf + 10, y + 44);
+    doc.text(pdfSafe(`Date: ${cDate}`), M + sigHalf + 10, y + 56);
+    doc.text('Signature:', M + sigHalf + 10, y + 72);
+    try {
+      doc.addImage(q.clientSignatureDataUrl, 'PNG', M + sigHalf + 56, y + 58, 108, 25);
+    } catch {
+      doc.text('Digitally Signed', M + sigHalf + 58, y + 72);
+    }
+  } else {
+    ['Name: __________________________', 'Title: ___________________________', 'Date: ___________________________', 'Signature: _______________________']
+      .forEach((line, i) => {
+        doc.text(line, M + sigHalf + 10, y + 36 + i * 13);
+      });
+  }
 
   const fileNo = String(q.quotationNo || 'Quotation').replace(/[^\w.-]+/g, '-');
   doc.save(`${fileNo}-Proposal.pdf`);
