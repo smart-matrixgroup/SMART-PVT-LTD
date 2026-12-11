@@ -3,11 +3,12 @@ import {
   collection, query, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDoc,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
+import { setDoc } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPInput, ERPSelect, ERPTextarea, ERPEmpty, ERPAvatar, C } from '../components/ERPui';
 import { syncFinanceIncome } from '../finance/financeSync';
 import PrivateFileLink from '../components/PrivateFileLink';
-import { Plus, CheckCircle2, FileText, ExternalLink, ReceiptText, XCircle, Printer, Search, Download, Share2, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, CheckCircle2, FileText, ExternalLink, ReceiptText, XCircle, Printer, Search, Download, Share2, Trash2, AlertTriangle, Pencil } from 'lucide-react';
 import { nextNumber } from '../../staff/staffUtils';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
 import { formatAdminName } from '../utils/adminDisplay';
@@ -287,6 +288,9 @@ export default function ERPInvoices() {
   const [delWithReceipt, setDelWithReceipt] = useState(false);
   const [delReceipt, setDelReceipt] = useState(null);  // saved receipt being deleted
   const [receipt, setReceipt] = useState(null);       // printable receipt modal
+  const [editReceiptOpen, setEditReceiptOpen] = useState(false);
+  const [editReceiptMethod, setEditReceiptMethod] = useState('Bank Transfer');
+  const [editReceiptType, setEditReceiptType] = useState('Advance');
   const [receiptBusy, setReceiptBusy] = useState(''); // 'download' | 'share' while the PNG is drawn
   const [receiptMsg, setReceiptMsg] = useState('');   // inline hint under the actions
   const [receiptQ, setReceiptQ] = useState('');       // search by payer / number
@@ -732,6 +736,58 @@ export default function ERPInvoices() {
       setReceipt({ ...receiptRow, createdAt: new Date() });
     }
     setMarkPaidId(null);
+  };
+
+  const openReceiptModal = (r) => {
+    setReceipt(r);
+    setEditReceiptMethod(PAYMENT_METHODS.includes(r?.method) ? r.method : 'Bank Transfer');
+    setEditReceiptType(['Advance', 'Final', 'Part'].includes(r?.kind) ? r.kind : 'Advance');
+    setEditReceiptOpen(false);
+    setReceiptMsg('');
+  };
+
+  const handleUpdateReceiptMeta = async () => {
+    if (!receipt) return;
+    setBusy(true);
+    try {
+      const nextMethod = editReceiptMethod || 'Bank Transfer';
+      const nextKind = editReceiptType || 'Advance';
+      const financeStatus = nextKind === 'Advance' ? 'Advance Paid' : nextKind === 'Final' ? 'Full Paid' : 'Balance Paid';
+      if (live) {
+        if (receipt.id && !receipt.invoiceOnly) {
+          await updateDoc(doc(db, 'payments', receipt.id), {
+            method: nextMethod,
+            kind: nextKind,
+          }).catch(() => {});
+          await setDoc(doc(db, 'financeIncome', receipt.id), {
+            method: nextMethod,
+            status: financeStatus,
+            kind: nextKind,
+            updatedAt: serverTimestamp(),
+          }, { merge: true }).catch(() => {});
+        }
+        if (receipt.invoiceId) {
+          await updateDoc(doc(db, 'invoices', receipt.invoiceId), {
+            paymentMethod: nextMethod,
+            paymentType: nextKind,
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
+      } else {
+        setPayments(p => p.map(x => x.id === receipt.id ? { ...x, method: nextMethod, kind: nextKind } : x));
+        if (receipt.invoiceId) {
+          setInvoices(p => p.map(x => x.id === receipt.invoiceId ? { ...x, paymentMethod: nextMethod, paymentType: nextKind } : x));
+        }
+      }
+      setReceipt(prev => prev ? { ...prev, method: nextMethod, kind: nextKind } : prev);
+      setEditReceiptOpen(false);
+      setReceiptMsg('Payment method & type updated.');
+    } catch (e) {
+      console.error(e);
+      setReceiptMsg(e.message || 'Could not update payment method/type.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   // ── Permanent delete ─────────────────────────────────────────────
@@ -1212,7 +1268,7 @@ export default function ERPInvoices() {
                     </td>
                     <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <ERPBtn size="sm" variant="secondary" onClick={() => setReceipt(r)}>
+                        <ERPBtn size="sm" variant="secondary" onClick={() => openReceiptModal(r)}>
                           <ReceiptText size={11} /> View
                         </ERPBtn>
                         {!r.invoiceOnly && (
@@ -1604,12 +1660,44 @@ export default function ERPInvoices() {
               </div>
             </div>
 
+            {editReceiptOpen && (
+              <div style={{
+                display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: 12,
+                background: 'rgba(10,24,56,0.9)', border: `1px solid ${C.border}`,
+              }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: C.cyan }}>
+                  Update Payment Method & Type
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <ERPSelect label="Payment Method" value={editReceiptMethod}
+                    onChange={e => setEditReceiptMethod(e.target.value)}
+                    options={PAYMENT_METHODS} />
+                  <ERPSelect label="Payment Type" value={editReceiptType}
+                    onChange={e => setEditReceiptType(e.target.value)}
+                    options={PAYMENT_TYPES} />
+                </div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  <ERPBtn size="sm" variant="secondary" onClick={() => setEditReceiptOpen(false)}>Cancel</ERPBtn>
+                  <ERPBtn size="sm" variant="success" disabled={busy} onClick={handleUpdateReceiptMeta}>
+                    <CheckCircle2 size={12} /> {busy ? 'Saving…' : 'Save Changes'}
+                  </ERPBtn>
+                </div>
+              </div>
+            )}
+
             <div style={{
               display: 'flex', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12,
               background: 'linear-gradient(100deg, rgba(0,102,255,0.14), rgba(32,184,232,0.08))',
               border: '1px solid rgba(0,102,255,0.35)',
             }}>
-              <ERPBtn variant="secondary" onClick={() => { setReceipt(null); setReceiptMsg(''); }} style={{ flex: '1 1 100px', justifyContent: 'center' }}>Close</ERPBtn>
+              <ERPBtn variant="secondary" onClick={() => { setReceipt(null); setReceiptMsg(''); setEditReceiptOpen(false); }} style={{ flex: '1 1 80px', justifyContent: 'center' }}>Close</ERPBtn>
+              <ERPBtn variant="secondary" onClick={() => {
+                setEditReceiptMethod(PAYMENT_METHODS.includes(receipt?.method) ? receipt.method : 'Bank Transfer');
+                setEditReceiptType(['Advance', 'Final', 'Part'].includes(receipt?.kind) ? receipt.kind : 'Advance');
+                setEditReceiptOpen(v => !v);
+              }} style={{ flex: '1 1 130px', justifyContent: 'center' }}>
+                <Pencil size={13} /> Edit Method / Type
+              </ERPBtn>
               <ERPBtn variant="primary" onClick={() => downloadReceipt(receipt)} disabled={receiptBusy === 'download'} style={{ flex: '1 1 140px', justifyContent: 'center' }}>
                 <Download size={13} /> {receiptBusy === 'download' ? 'Preparing…' : 'Download PNG'}
               </ERPBtn>
