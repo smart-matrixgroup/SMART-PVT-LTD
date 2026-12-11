@@ -4,13 +4,14 @@ import SEO from '../components/SEO';
 import { useAuth } from '../context/AuthContext';
 import {
   ShieldCheck, Lock, Mail, ArrowRight,
-  Sparkles, Eye, EyeOff, User, AlertCircle, ArrowLeft, Eraser
+  Sparkles, Eye, EyeOff, User, AlertCircle, ArrowLeft, Eraser, Users, Briefcase
 } from 'lucide-react';
 
 export default function ClientLoginPage({ onOpenQuote }) {
   const navigate = useNavigate();
   const { login, isFirebaseConfigured } = useAuth();
 
+  const [portalRole, setPortalRole] = useState('client'); // 'client' | 'admin'
   const [identifier, setIdentifier] = useState('');   // email
   const [password, setPassword]     = useState('');
   const [showPass, setShowPass]     = useState(false);
@@ -42,16 +43,49 @@ export default function ClientLoginPage({ onOpenQuote }) {
   };
 
   return (
-    <div className="pt-28 pb-20 min-h-[85vh] flex items-center justify-center bg-white dark:bg-navy-950">
+    <div className="min-h-screen py-10 flex items-center justify-center bg-[#F4F7FB] dark:bg-navy-950">
       <SEO
-        title="Login"
+        title="Portal Login"
         description="Sign in to your SMART Pvt Ltd account."
       />
 
       <div className="w-full max-w-md mx-auto px-4">
 
         {/* Card */}
-        <div className="rounded-3xl p-8 border border-[#DCE6F2] dark:border-surface-border bg-white dark:bg-navy-900 shadow-xl dark:shadow-2xl space-y-6">
+        <div className="rounded-3xl p-7 sm:p-8 border border-[#DCE6F2] dark:border-surface-border bg-white dark:bg-navy-900 shadow-xl dark:shadow-2xl space-y-5">
+
+          {/* Portal Switcher: Client / Staff / Admin */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F0F5FC] dark:bg-navy-800 border border-[#DCE6F2] dark:border-surface-border">
+            <button
+              type="button"
+              onClick={() => { setPortalRole('client'); setError(''); }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                portalRole === 'client'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-[#5B6E88] dark:text-text-muted hover:text-[#0A1E3F] dark:hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" /> Client
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/staff-login')}
+              className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-[#5B6E88] dark:text-text-muted hover:text-[#0A1E3F] dark:hover:text-white transition-all"
+            >
+              <Users className="w-3.5 h-3.5" /> Staff
+            </button>
+            <button
+              type="button"
+              onClick={() => { setPortalRole('admin'); setError(''); }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                portalRole === 'admin'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-[#5B6E88] dark:text-text-muted hover:text-[#0A1E3F] dark:hover:text-white'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5" /> Admin
+            </button>
+          </div>
 
           {/* Header */}
           <div className="text-center space-y-2">
@@ -59,10 +93,12 @@ export default function ClientLoginPage({ onOpenQuote }) {
               <ShieldCheck className="w-8 h-8" />
             </div>
             <h1 className="text-2xl font-extrabold text-[#0A1E3F] dark:text-white">
-              Sign In to Your Account
+              {portalRole === 'admin' ? 'Admin ERP Sign In' : 'Sign In to Your Account'}
             </h1>
             <p className="text-xs text-[#5B6E88] dark:text-text-muted">
-              Sign in to access your projects, invoices, and support desk.
+              {portalRole === 'admin'
+                ? 'Sign in to access SMART ERP, finance, staff & client operations.'
+                : 'Sign in to access your projects, quotations, invoices, and support.'}
             </p>
           </div>
 
@@ -70,7 +106,9 @@ export default function ClientLoginPage({ onOpenQuote }) {
           <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-primary/5 dark:bg-primary/10 border border-primary/20">
             <Sparkles className="w-4 h-4 text-primary dark:text-primary-cyan shrink-0 mt-0.5" />
             <p className="text-[13px] leading-relaxed text-[#29405E] dark:text-text-light">
-              <strong>Active clients</strong> — use the email address registered during your project onboarding.
+              {portalRole === 'admin'
+                ? <><strong>Administrators</strong> — sign in with your SMART Admin credentials to open the ERP.</>
+                : <><strong>Active clients</strong> — use the email address registered during your project onboarding.</>}
             </p>
           </div>
 
@@ -90,7 +128,7 @@ export default function ClientLoginPage({ onOpenQuote }) {
                   autoComplete="username"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="client@company.com"
+                  placeholder={portalRole === 'admin' ? 'admin@findmysmart.com' : 'client@company.com'}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F4F8FC] dark:bg-navy-800 border border-[#C8D8EE] dark:border-surface-border text-[#0A1E3F] dark:text-white text-sm placeholder:text-[#8B9AAF] focus:outline-none focus:border-primary dark:focus:border-primary-electric transition-colors"
                 />
               </div>

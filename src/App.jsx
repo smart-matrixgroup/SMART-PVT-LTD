@@ -73,6 +73,7 @@ function StandaloneRoutes() {
         <Route path="/admin-panel" element={
           <ProtectedRoute role="admin"><AdminPanelPage /></ProtectedRoute>
         } />
+        <Route path="/client-login" element={<ClientLoginPage onOpenQuote={handleOpenQuote} />} />
         <Route path="/staff-login" element={<StaffLoginPage />} />
         <Route path="/staff-checkin" element={<StaffCheckInPage />} />
         <Route path="/staff-portal" element={
@@ -135,7 +136,6 @@ function WebsiteRoutes() {
             <Route path="/insights/:slug" element={<PublicPage><InsightDetailPage onOpenQuote={handleOpenQuote} onOpenClientRequest={handleOpenClientRequest} /></PublicPage>} />
             <Route path="/contact" element={<PublicPage><ContactPage onOpenQuote={handleOpenQuote} /></PublicPage>} />
             <Route path="/locations" element={<PublicPage><ContactPage onOpenQuote={handleOpenQuote} /></PublicPage>} />
-            <Route path="/client-login" element={<PublicPage><ClientLoginPage onOpenQuote={handleOpenQuote} /></PublicPage>} />
             <Route path="/request" element={<ClientRequestQRPage />} />
             <Route path="/qr-request" element={<ClientRequestQRPage />} />
             <Route path="/privacy" element={<PublicPage><PrivacyPolicyPage /></PublicPage>} />
@@ -160,6 +160,7 @@ function AppRouter() {
   const isStandalone =
     pathname.startsWith('/erp') ||
     pathname.startsWith('/client-dashboard') ||
+    pathname.startsWith('/client-login') ||
     pathname.startsWith('/admin-panel') ||
     pathname.startsWith('/staff-portal') ||
     pathname.startsWith('/staff-login') ||

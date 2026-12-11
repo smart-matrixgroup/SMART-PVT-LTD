@@ -199,19 +199,19 @@ function QuotationLetterheadImage({ path, rev }) {
   );
   if (busy || !url) return (
     <div style={{ padding:'18px 12px', borderRadius:12, fontSize:12, fontWeight:700, textAlign:'center',
-      color:'#94A3B8', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)' }}>
+      color:'#64748B', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)' }}>
       Loading your quotation image…
     </div>
   );
   return (
     <a href={url} target="_blank" rel="noreferrer" style={{
       display:'block',borderRadius:14,overflow:'hidden',textDecoration:'none',
-      border:'1px solid rgba(255,255,255,0.12)',background:'#fff',
+      border:'1px solid #E2E8F0',background:'#fff',
     }}>
       <img src={url} alt="Quotation letterhead" style={{width:'100%',display:'block'}}/>
       <div style={{
         display:'flex',alignItems:'center',justifyContent:'center',gap:6,padding:'10px 12px',
-        fontSize:12,fontWeight:800,color:'#A5B4FC',background:'rgba(99,102,241,0.12)',
+        fontSize:12,fontWeight:800,color:'#4338CA',background:'rgba(99,102,241,0.12)',
       }}>
         <ExternalLink size={12}/> View / download quotation image
       </div>
@@ -256,7 +256,7 @@ function AssignedTeam({ works, heading = "Who's working on this" }) {
                 {String(w.staffName || '?').trim().charAt(0).toUpperCase()}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#F1F5F9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.staffName || 'Team member'}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.staffName || 'Team member'}</div>
                 <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 1 }}>
                   {w.staffRole || 'SMART team'}{due ? ` · due ${due}` : ''}
                 </div>
@@ -320,7 +320,7 @@ function ApprovedStages({ stages, heading = 'Work progress' }) {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#F1F5F9' }}>{s.title || 'Work stage'}</span>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A' }}>{s.title || 'Work stage'}</span>
                 <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, color: tone.c, background: tone.bg }}>{status}</span>
               </div>
               {s.details && <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 4, lineHeight: 1.55 }}>{s.details}</div>}
@@ -549,8 +549,8 @@ export default function ClientDashboardPage() {
   const handleLogout=async()=>{await logout();navigate('/client-login');};
 
   if(!client) return(
-    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'#0F172A'}}>
-      <div style={{width:40,height:40,borderRadius:'50%',border:'3px solid rgba(255,255,255,0.15)',borderTopColor:'#818CF8',animation:'spin 0.8s linear infinite'}}/>
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'#F8FAFC'}}>
+      <div style={{width:40,height:40,borderRadius:'50%',border:'3px solid #E2E8F0',borderTopColor:'#2563EB',animation:'spin 0.8s linear infinite'}}/>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
@@ -745,7 +745,7 @@ export default function ClientDashboardPage() {
     const val=formAnswers[fld.id];
     const setVal=v=>setFormAnswers(a=>({...a,[fld.id]:v}));
     const baseLabel=(
-      <div style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>
+      <div style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>
         {fld.label} {fld.required&&<span style={{color:'#EF4444'}}>*</span>}
       </div>
     );
@@ -810,7 +810,7 @@ export default function ClientDashboardPage() {
         <label style={{
           display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'14px',
           borderRadius:12,border:'1.5px dashed rgba(129,140,248,0.4)',background:'rgba(99,102,241,0.08)',
-          cursor:'pointer',fontSize:13,fontWeight:700,color:'#A5B4FC',transition:'all 0.15s',
+          cursor:'pointer',fontSize:13,fontWeight:700,color:'#4338CA',transition:'all 0.15s',
         }}>
           <ClipboardList size={14}/> {files.length?`${files.length} file(s) selected`:'Choose file(s)'}
           <input type="file" accept={CLIENT_FILE_ACCEPTS[fld.fileAccept]||'*/*'} multiple style={{display:'none'}}
@@ -819,8 +819,8 @@ export default function ClientDashboardPage() {
         {files.length>0&&(
           <div style={{marginTop:6,display:'flex',flexDirection:'column',gap:4}}>
             {files.map((f,i)=>(
-              <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'6px 10px',borderRadius:8,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.12)'}}>
-                <span style={{fontSize:12,color:'#CBD5E1',fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>📎 {f.name}</span>
+              <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'6px 10px',borderRadius:8,background:'#F8FAFC',border:'1px solid #E2E8F0'}}>
+                <span style={{fontSize:12,color:'#334155',fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>📎 {f.name}</span>
                 <button type="button" onClick={()=>setVal(files.filter((_,j)=>j!==i))} style={{background:'none',border:'none',cursor:'pointer',color:'#EF4444',fontSize:13,fontWeight:800,flexShrink:0}}>✕</button>
               </div>
             ))}
@@ -888,29 +888,29 @@ export default function ClientDashboardPage() {
 
   // ── SIDEBAR ────────────────────────────────────────────────────
   const SidebarContent=()=>(
-    <div style={{display:'flex',flexDirection:'column',height:'100%'}}>
-      {/* Brand — full dark-mode logo with tagline */}
-      <div style={{padding:'22px 20px 16px',borderBottom:'1px solid rgba(255,255,255,0.07)'}}>
-        <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:16}}>
-          <img src="/logos/SMART_LOGO_DM_WTHOT_BG_1.png" alt="SMART Pvt Ltd"
-            style={{height:44,width:'auto',maxWidth:168,objectFit:'contain',objectPosition:'left center',display:'block',flexShrink:0,filter:'drop-shadow(0 3px 8px rgba(79,70,229,0.35))'}}
-            onError={e=>{e.target.style.display='none';e.target.parentNode.innerHTML='<div style="display:flex;align-items:center;gap:10px"><div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#4F46E5,#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:16;">S</div><div><div style="color:#fff;font-size:14px;font-weight:900;letter-spacing:0.5px;">SMART</div><div style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:rgba(167,139,250,0.9);text-transform:uppercase;">Client Portal</div></div></div>';}}/>
+    <div style={{display:'flex',flexDirection:'column',height:'100%',background:'#FFFFFF'}}>
+      {/* Brand — clean light-mode logo only (no "SMART CLIENT PORTAL" text) */}
+      <div style={{padding:'18px 18px 14px',borderBottom:'1px solid #E2E8F0'}}>
+        <div style={{display:'flex',alignItems:'center',marginBottom:14}}>
+          <img src={company.logos?.lightMode || '/logos/SMART_LOGO_LGHT_MDE.png'} alt="SMART Pvt Ltd"
+            style={{height:38,width:'auto',maxWidth:168,objectFit:'contain',objectPosition:'left center',display:'block',flexShrink:0}}
+            onError={e=>{e.target.style.display='none';}}/>
         </div>
         {/* Client chip */}
         <div style={{
           display:'flex',alignItems:'center',gap:10,
-          background:'rgba(255,255,255,0.05)',borderRadius:12,padding:'8px 10px',
-          border:'1px solid rgba(255,255,255,0.06)',
+          background:'#F8FAFC',borderRadius:12,padding:'9px 10px',
+          border:'1px solid #E2E8F0',
         }}>
           <div style={{
-            width:30,height:30,borderRadius:9,flexShrink:0,
-            background:'linear-gradient(135deg,#4F46E5,#7C3AED)',
+            width:32,height:32,borderRadius:9,flexShrink:0,
+            background:'linear-gradient(135deg,#2563EB,#4F46E5)',
             display:'flex',alignItems:'center',justifyContent:'center',
             fontSize:14,fontWeight:900,color:'#fff',
           }}>{client.name?.[0]?.toUpperCase()||'C'}</div>
           <div style={{minWidth:0}}>
-            <div style={{fontSize:12,fontWeight:700,color:'#F1F5F9',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.name}</div>
-            <div style={{fontSize:11,color:'rgba(255,255,255,0.35)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.company}</div>
+            <div style={{fontSize:12.5,fontWeight:800,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.name}</div>
+            <div style={{fontSize:11,color:'#64748B',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.company}</div>
           </div>
         </div>
       </div>
@@ -922,26 +922,25 @@ export default function ClientDashboardPage() {
           const active=tab===id;
           return(
             <button key={id} onClick={()=>setTab(id)} style={{
-              width:'100%',display:'flex',alignItems:'center',gap:10,
+              width:'100%',display:'flex',alignItems:'center',gap:10,position:'relative',
               padding:'10px 12px',borderRadius:12,marginBottom:2,border:'none',cursor:'pointer',
-              background: active ? 'linear-gradient(135deg,rgba(79,70,229,0.4),rgba(124,58,237,0.2))' : 'transparent',
-              boxShadow: active ? 'inset 0 0 0 1px rgba(139,92,246,0.3)' : 'none',
+              background: active ? '#EFF6FF' : 'transparent',
+              boxShadow: active ? 'inset 0 0 0 1px #BFDBFE' : 'none',
               transition:'all 0.15s',
             }}
-              onMouseEnter={e=>{ if(!active) e.currentTarget.style.background='rgba(255,255,255,0.05)'; }}
+              onMouseEnter={e=>{ if(!active) e.currentTarget.style.background='#F1F5F9'; }}
               onMouseLeave={e=>{ if(!active) e.currentTarget.style.background='transparent'; }}>
-              {active && <div style={{position:'absolute',left:0,width:3,height:20,borderRadius:'0 3px 3px 0',background:'linear-gradient(180deg,#818CF8,#A78BFA)'}}/>}
-              <Icon size={15} style={{color:active?'#A78BFA':'rgba(255,255,255,0.35)',flexShrink:0}}/>
-              <span style={{flex:1,textAlign:'left',fontSize:13,fontWeight:active?700:500,color:active?'#E2E8F0':'rgba(255,255,255,0.45)'}}>
+              {active && <div style={{position:'absolute',left:0,width:3,height:20,borderRadius:'0 3px 3px 0',background:'#2563EB'}}/>}
+              <Icon size={16} style={{color:active?'#2563EB':'#64748B',flexShrink:0}}/>
+              <span style={{flex:1,textAlign:'left',fontSize:13,fontWeight:active?700:600,color:active?'#1E40AF':'#475569'}}>
                 {label}
               </span>
               {badge>0&&(
                 <span style={{
                   minWidth:18,height:18,borderRadius:9,
-                  background:'linear-gradient(135deg,#EF4444,#F97316)',
+                  background:'#EF4444',
                   color:'#fff',fontSize:11,fontWeight:800,
                   display:'flex',alignItems:'center',justifyContent:'center',padding:'0 5px',
-                  boxShadow:'0 2px 8px rgba(239,68,68,0.4)',
                 }}>{badge}</span>
               )}
             </button>
@@ -950,30 +949,30 @@ export default function ClientDashboardPage() {
       </nav>
 
       {/* Bottom */}
-      <div style={{padding:'10px',borderTop:'1px solid rgba(255,255,255,0.06)'}}>
+      <div style={{padding:'10px',borderTop:'1px solid #E2E8F0'}}>
         <button onClick={handleLogout} style={{
           width:'100%',display:'flex',alignItems:'center',gap:10,
           padding:'10px 12px',borderRadius:12,border:'none',cursor:'pointer',background:'transparent',
-          color:'rgba(248,113,113,0.7)',fontSize:13,fontWeight:600,transition:'all 0.15s',
+          color:'#DC2626',fontSize:13,fontWeight:700,transition:'all 0.15s',
         }}
-          onMouseEnter={e=>{e.currentTarget.style.background='rgba(239,68,68,0.08)';e.currentTarget.style.color='#F87171';}}
-          onMouseLeave={e=>{e.currentTarget.style.background='transparent';e.currentTarget.style.color='rgba(248,113,113,0.7)';}}>
-          <LogOut size={14}/> Sign Out
+          onMouseEnter={e=>{e.currentTarget.style.background='#FEF2F2';}}
+          onMouseLeave={e=>{e.currentTarget.style.background='transparent';}}>
+          <LogOut size={15}/> Sign Out
         </button>
       </div>
     </div>
   );
 
-  // shared card style — dark slate card with 3D depth (layered shadow + top light edge)
+  // shared card style — crisp white card with subtle elevation
   const cardSt={
-    background:'linear-gradient(180deg,#243349 0%,#1E293B 100%)',
-    borderRadius:20,
-    border:'1px solid rgba(255,255,255,0.09)',
-    boxShadow:'0 1px 2px rgba(0,0,0,0.45),0 12px 32px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.08)',
+    background:'#FFFFFF',
+    borderRadius:18,
+    border:'1px solid #E2E8F0',
+    boxShadow:'0 1px 3px rgba(15,23,42,0.05), 0 8px 24px rgba(15,23,42,0.04)',
     overflow:'hidden',
     transition:'all 0.2s',
   };
-  const iCls="w-full px-4 py-3 rounded-xl text-[15px] border bg-[#141C2E] border-[rgba(255,255,255,0.12)] text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all";
+  const iCls="w-full px-4 py-3 rounded-xl text-[14px] border bg-[#F8FAFC] border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15 transition-all";
   const selChevron="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
 
   // ── OVERVIEW ──────────────────────────────────────────────────
@@ -1008,7 +1007,7 @@ export default function ClientDashboardPage() {
           background:'linear-gradient(135deg,#4F46E5 0%,#6D28D9 40%,#7C3AED 100%)',
           boxShadow:'0 8px 32px rgba(79,70,229,0.35)',
         }}>
-          <div style={{position:'absolute',top:-30,right:-20,width:160,height:160,borderRadius:'50%',background:'rgba(255,255,255,0.06)'}}/>
+          <div style={{position:'absolute',top:-30,right:-20,width:160,height:160,borderRadius:'50%',background:'#F8FAFC'}}/>
           <div style={{position:'absolute',bottom:-40,right:40,width:100,height:100,borderRadius:'50%',background:'rgba(255,255,255,0.04)'}}/>
           <div style={{position:'absolute',top:0,left:0,right:0,height:1,background:'rgba(255,255,255,0.15)'}}/>
           <div style={{position:'relative',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:12}}>
@@ -1044,20 +1043,20 @@ export default function ClientDashboardPage() {
           {/* Projects */}
           <button onClick={()=>setTab('projects')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Projects</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Projects</span>
               <FolderKanban size={16} style={{color:'#818CF8'}}/>
             </div>
-            <div style={{fontSize:22,fontWeight:900,color:'#F1F5F9'}}>{projects.length}</div>
+            <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{projects.length}</div>
             <div style={{fontSize:11,color:'#818CF8',marginTop:4,fontWeight:600}}>{activeCount} active · {completedCount} completed</div>
           </button>
 
           {/* Quotations */}
           <button onClick={()=>setTab('quotation')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Quotations</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Quotations</span>
               <Receipt size={16} style={{color:'#A78BFA'}}/>
             </div>
-            <div style={{fontSize:22,fontWeight:900,color:'#F1F5F9'}}>{quotes.length || projects.filter(p=>p.quotation).length}</div>
+            <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{quotes.length || projects.filter(p=>p.quotation).length}</div>
             <div style={{fontSize:11,color:quoteSentCount>0?'#F59E0B':'#94A3B8',marginTop:4,fontWeight:600}}>
               {quoteSentCount>0 ? `${quoteSentCount} pending review` : 'All reviewed'}
             </div>
@@ -1066,19 +1065,19 @@ export default function ClientDashboardPage() {
           {/* Total Quoted */}
           <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Total Quoted</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Quoted</span>
               <TrendingUp size={16} style={{color:'#60A5FA'}}/>
             </div>
-            <div style={{fontSize:18,fontWeight:900,color:'#F1F5F9',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+            <div style={{fontSize:18,fontWeight:900,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {formatLKR(totalQuoted)}
             </div>
-            <div style={{fontSize:11,color:'#94A3B8',marginTop:4}}>Approved scope</div>
+            <div style={{fontSize:11,color:'#64748B',marginTop:4}}>Approved scope</div>
           </button>
 
           {/* Total Paid */}
           <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Total Paid</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Paid</span>
               <DollarSign size={16} style={{color:'#34D399'}}/>
             </div>
             <div style={{fontSize:18,fontWeight:900,color:'#34D399',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
@@ -1092,7 +1091,7 @@ export default function ClientDashboardPage() {
           {/* Balance Due */}
           <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Balance Due</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Balance Due</span>
               <CreditCard size={16} style={{color:balanceDue>0?'#F87171':'#34D399'}}/>
             </div>
             <div style={{fontSize:18,fontWeight:900,color:balanceDue>0?'#F87171':'#34D399',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
@@ -1106,10 +1105,10 @@ export default function ClientDashboardPage() {
           {/* Messages */}
           <button onClick={()=>setTab('messages')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Messages</span>
+              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Messages</span>
               <MessageSquare size={16} style={{color:'#C084FC'}}/>
             </div>
-            <div style={{fontSize:22,fontWeight:900,color:'#F1F5F9'}}>{unreadMsgCount}</div>
+            <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{unreadMsgCount}</div>
             <div style={{fontSize:11,color:unreadMsgCount>0?'#EF4444':'#94A3B8',marginTop:4,fontWeight:600}}>
               {unreadMsgCount>0?`${unreadMsgCount} unread message${unreadMsgCount>1?'s':''}`:'Direct Admin line'}
             </div>
@@ -1176,7 +1175,7 @@ export default function ClientDashboardPage() {
         {active.length>0&&(
           <>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-              <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>Active Projects</div>
+              <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>Active Projects</div>
               <button onClick={()=>setTab('projects')} style={{background:'none',border:'none',cursor:'pointer',fontSize:13,fontWeight:600,color:'#818CF8',display:'flex',alignItems:'center',gap:4}}>
                 See all <ChevronRight size={13}/>
               </button>
@@ -1193,17 +1192,17 @@ export default function ClientDashboardPage() {
                   onMouseLeave={e=>{e.currentTarget.style.transform='translateY(0)';e.currentTarget.style.boxShadow='0 1px 2px rgba(0,0,0,0.45),0 12px 32px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.08)';}}>
                   <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10,marginBottom:12}}>
                     <div style={{minWidth:0}}>
-                      <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{proj.title}</div>
-                      <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{proj.serviceType}</div>
+                      <div style={{fontSize:15,fontWeight:800,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{proj.title}</div>
+                      <div style={{fontSize:12,color:'#64748B',marginTop:2}}>{proj.serviceType}</div>
                     </div>
                     <Chip status={proj.status}/>
                   </div>
                   <div style={{marginBottom:8}}>
                     <div style={{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:5}}>
-                      <span style={{color:'#94A3B8'}}>{tot>0?`${done}/${tot} milestones`:'Progress'}</span>
-                      <span style={{fontWeight:800,color:'#A5B4FC'}}>{proj.completion||0}%</span>
+                      <span style={{color:'#64748B'}}>{tot>0?`${done}/${tot} milestones`:'Progress'}</span>
+                      <span style={{fontWeight:800,color:'#4338CA'}}>{proj.completion||0}%</span>
                     </div>
-                    <div style={{height:6,borderRadius:4,background:'rgba(255,255,255,0.08)',overflow:'hidden'}}>
+                    <div style={{height:6,borderRadius:4,background:'#F1F5F9',overflow:'hidden'}}>
                       <div style={{
                         height:'100%',borderRadius:4,transition:'width 0.6s ease',
                         width:`${proj.completion||0}%`,
@@ -1225,7 +1224,7 @@ export default function ClientDashboardPage() {
                           }}>{String(w.staffName||'?').trim().charAt(0).toUpperCase()}</div>
                         ))}
                       </div>
-                      <span style={{fontSize:12,color:'#94A3B8'}}>
+                      <span style={{fontSize:12,color:'#64748B'}}>
                         {wks.map(w=>String(w.staffName||'').split(' ')[0]).filter(Boolean).join(' & ')}
                         {lead?` · ${lead.status==='In Progress'?'working now':lead.status.toLowerCase()}`:''}
                       </span>
@@ -1244,7 +1243,7 @@ export default function ClientDashboardPage() {
                           }}>{s.avatar}</div>
                         ))}
                       </div>
-                      <span style={{fontSize:12,color:'#94A3B8'}}>{staff.map(s=>s.name.split(' ')[0]).join(' & ')}</span>
+                      <span style={{fontSize:12,color:'#64748B'}}>{staff.map(s=>s.name.split(' ')[0]).join(' & ')}</span>
                     </div>
                   )}
                 </div>
@@ -1269,8 +1268,8 @@ export default function ClientDashboardPage() {
             boxShadow:'0 4px 14px rgba(79,70,229,0.35)',
           }}><Zap size={20} style={{color:'#fff'}}/></div>
           <div style={{flex:1}}>
-            <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9'}}>Start a new project</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Tell us what you need — we'll send a quote</div>
+            <div style={{fontSize:14,fontWeight:800,color:'#0F172A'}}>Start a new project</div>
+            <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Tell us what you need — we'll send a quote</div>
           </div>
           <div style={{
             display:'flex',alignItems:'center',gap:6,padding:'8px 16px',borderRadius:10,
@@ -1284,8 +1283,8 @@ export default function ClientDashboardPage() {
             <div style={{width:56,height:56,borderRadius:16,background:'linear-gradient(135deg,rgba(79,70,229,0.1),rgba(124,58,237,0.05))',display:'flex',alignItems:'center',justifyContent:'center'}}>
               <Sparkles size={24} style={{color:'#6D28D9'}}/>
             </div>
-            <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>Your portal is ready!</div>
-            <div style={{fontSize:13,color:'#94A3B8'}}>Submit a project request to get started.</div>
+            <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>Your portal is ready!</div>
+            <div style={{fontSize:13,color:'#64748B'}}>Submit a project request to get started.</div>
           </div>
         )}
       </div>
@@ -1304,11 +1303,11 @@ export default function ClientDashboardPage() {
       <div style={{display:'flex',flexDirection:'column',gap:14}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:10}}>
           <div>
-            <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>My Projects</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>All active and completed engagements with SMART Pvt Ltd</div>
+            <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>My Projects</div>
+            <div style={{fontSize:12,color:'#64748B',marginTop:2}}>All active and completed engagements with SMART Pvt Ltd</div>
           </div>
           {/* Status filter pills */}
-          <div style={{display:'flex',gap:6,background:'rgba(255,255,255,0.04)',padding:3,borderRadius:12,border:'1px solid rgba(255,255,255,0.08)'}}>
+          <div style={{display:'flex',gap:6,background:'rgba(255,255,255,0.04)',padding:3,borderRadius:12,border:'1px solid #E2E8F0'}}>
             {[
               {id:'all', label:'All', count:projects.length},
               {id:'active', label:'Active', count:activeCount},
@@ -1327,12 +1326,12 @@ export default function ClientDashboardPage() {
 
         {filteredProjects.length===0&&(
           <div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}>
-            <FolderKanban size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/>
-            <div style={{fontSize:14,color:'#94A3B8'}}>
+            <FolderKanban size={36} style={{color:'#334155',margin:'0 auto 12px'}}/>
+            <div style={{fontSize:14,color:'#64748B'}}>
               {projectFilter==='completed'?'No completed projects yet.':projectFilter==='active'?'No active projects currently.':'No projects yet.'}
             </div>
             {projectFilter==='all'&&(
-              <button onClick={()=>setTab('requirements')} style={{background:'none',border:'none',cursor:'pointer',fontSize:13,fontWeight:700,color:'#A5B4FC',marginTop:8}}>+ Start your first project</button>
+              <button onClick={()=>setTab('requirements')} style={{background:'none',border:'none',cursor:'pointer',fontSize:13,fontWeight:700,color:'#4338CA',marginTop:8}}>+ Start your first project</button>
             )}
           </div>
         )}
@@ -1366,15 +1365,15 @@ export default function ClientDashboardPage() {
                         </span>
                       )}
                     </div>
-                    <div style={{fontSize:16,fontWeight:800,color:'#F1F5F9',marginTop:6,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{proj.title}</div>
-                    <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{proj.serviceType}</div>
+                    <div style={{fontSize:16,fontWeight:800,color:'#0F172A',marginTop:6,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{proj.title}</div>
+                    <div style={{fontSize:12,color:'#64748B',marginTop:2}}>{proj.serviceType}</div>
                   </div>
                   <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:4,flexShrink:0}}>
                     <span style={{fontSize:17,fontWeight:900,color:isCompleted?'#34D399':'#A5B4FC'}}>{proj.completion||0}%</span>
-                    {isExp?<ChevronUp size={15} style={{color:'#CBD5E1'}}/>:<ChevronDown size={15} style={{color:'#CBD5E1'}}/>}
+                    {isExp?<ChevronUp size={15} style={{color:'#334155'}}/>:<ChevronDown size={15} style={{color:'#334155'}}/>}
                   </div>
                 </div>
-                <div style={{marginTop:12,height:6,borderRadius:3,background:'rgba(255,255,255,0.08)',overflow:'hidden'}}>
+                <div style={{marginTop:12,height:6,borderRadius:3,background:'#F1F5F9',overflow:'hidden'}}>
                   <div style={{
                     height:'100%',borderRadius:3,width:`${proj.completion||0}%`,
                     background:isCompleted?'linear-gradient(90deg,#10B981,#059669,#34D399)':'linear-gradient(90deg,#4F46E5,#7C3AED)',
@@ -1384,7 +1383,7 @@ export default function ClientDashboardPage() {
               </button>
 
               {isExp&&(
-                <div style={{padding:'0 20px 20px',borderTop:'1px solid rgba(255,255,255,0.08)',paddingTop:16,display:'flex',flexDirection:'column',gap:14}}>
+                <div style={{padding:'0 20px 20px',borderTop:'1px solid #E2E8F0',paddingTop:16,display:'flex',flexDirection:'column',gap:14}}>
                   {isCompleted&&(
                     <div style={{
                       padding:'14px 16px',borderRadius:14,background:'rgba(16,185,129,0.12)',border:'1px solid rgba(16,185,129,0.3)',
@@ -1410,7 +1409,7 @@ export default function ClientDashboardPage() {
 
                   {(proj.milestones||[]).length>0&&(
                     <div>
-                      <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:10}}>
+                      <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#64748B',marginBottom:10}}>
                         Milestones — {done}/{proj.milestones.length} done
                       </div>
                       <div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -1432,7 +1431,7 @@ export default function ClientDashboardPage() {
                                 {m.title}
                               </span>
                               {m.done&&<span style={{fontSize:11,fontWeight:700,color:'#10B981',background:'rgba(16,185,129,0.1)',padding:'2px 7px',borderRadius:6}}>Done</span>}
-                              {!m.done&&isCurrent&&<span style={{fontSize:11,fontWeight:700,color:'#A5B4FC',background:'rgba(99,102,241,0.16)',padding:'2px 7px',borderRadius:6}}>Active</span>}
+                              {!m.done&&isCurrent&&<span style={{fontSize:11,fontWeight:700,color:'#4338CA',background:'rgba(99,102,241,0.16)',padding:'2px 7px',borderRadius:6}}>Active</span>}
                             </div>
                           );
                         })}
@@ -1445,7 +1444,7 @@ export default function ClientDashboardPage() {
 
                   {staff.length>0 && worksFor(proj).length===0 &&(
                     <div>
-                      <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:8}}>Assigned Team</div>
+                      <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#64748B',marginBottom:8}}>Assigned Team</div>
                       <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
                         {staff.map(s=>(
                           <div key={s.id} style={{
@@ -1456,8 +1455,8 @@ export default function ClientDashboardPage() {
                               {s.avatar}
                             </div>
                             <div>
-                              <div style={{fontSize:12,fontWeight:700,color:'#CBD5E1'}}>{s.name}</div>
-                              <div style={{fontSize:11,color:'#94A3B8'}}>{s.role}</div>
+                              <div style={{fontSize:12,fontWeight:700,color:'#334155'}}>{s.name}</div>
+                              <div style={{fontSize:11,color:'#64748B'}}>{s.role}</div>
                             </div>
                           </div>
                         ))}
@@ -1469,7 +1468,7 @@ export default function ClientDashboardPage() {
                     <button onClick={()=>setTab('progress')} style={{
                       flex:1,minWidth:160,display:'flex',alignItems:'center',justifyContent:'center',gap:6,
                       padding:'10px',borderRadius:12,border:'1px solid rgba(99,102,241,0.28)',background:'rgba(99,102,241,0.1)',
-                      cursor:'pointer',fontSize:13,fontWeight:700,color:'#A5B4FC'
+                      cursor:'pointer',fontSize:13,fontWeight:700,color:'#4338CA'
                     }}>
                       <Activity size={14}/> View Full Progress
                     </button>
@@ -1497,15 +1496,15 @@ export default function ClientDashboardPage() {
       <div style={{display:'flex',flexDirection:'column',gap:14}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
           <div>
-            <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Project Progress & Milestones</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Live tracking of development, design, and delivery phases</div>
+            <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Project Progress & Milestones</div>
+            <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Live tracking of development, design, and delivery phases</div>
           </div>
         </div>
         {activeProjs.length === 0 ? (
           <div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}>
-            <Activity size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/>
-            <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>No active projects currently in progress</div>
-            <div style={{fontSize:13,color:'#94A3B8',marginTop:4}}>
+            <Activity size={36} style={{color:'#334155',margin:'0 auto 12px'}}/>
+            <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>No active projects currently in progress</div>
+            <div style={{fontSize:13,color:'#64748B',marginTop:4}}>
               {completedCount > 0 ? 'All your projects are completed! Check the Project Completion tab.' : 'Submit a project request to begin.'}
             </div>
           </div>
@@ -1520,25 +1519,25 @@ export default function ClientDashboardPage() {
                   <div>
                     <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
                       <Chip status={proj.status}/>
-                      <span style={{fontSize:12,color:'#94A3B8'}}>{proj.serviceType}</span>
+                      <span style={{fontSize:12,color:'#64748B'}}>{proj.serviceType}</span>
                     </div>
-                    <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>{proj.title}</div>
+                    <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>{proj.title}</div>
                   </div>
                   <div style={{textAlign:'right'}}>
                     <div style={{fontSize:24,fontWeight:900,color:'#818CF8'}}>{proj.completion || 0}%</div>
-                    <div style={{fontSize:11,color:'#94A3B8'}}>{tot > 0 ? `${done} of ${tot} milestones` : 'Overall completion'}</div>
+                    <div style={{fontSize:11,color:'#64748B'}}>{tot > 0 ? `${done} of ${tot} milestones` : 'Overall completion'}</div>
                   </div>
                 </div>
 
                 {/* Progress bar */}
-                <div style={{height:8,borderRadius:4,background:'rgba(255,255,255,0.08)',overflow:'hidden',marginBottom:20}}>
+                <div style={{height:8,borderRadius:4,background:'#F1F5F9',overflow:'hidden',marginBottom:20}}>
                   <div style={{height:'100%',borderRadius:4,width:`${proj.completion||0}%`,background:'linear-gradient(90deg,#4F46E5,#7C3AED,#38BDF8)',boxShadow:'0 0 12px rgba(79,70,229,0.4)',transition:'width 0.6s'}}/>
                 </div>
 
                 {/* Milestones timeline */}
                 {(proj.milestones || []).length > 0 ? (
                   <div style={{marginBottom:18}}>
-                    <div style={{fontSize:12,fontWeight:700,color:'#94A3B8',textTransform:'uppercase',letterSpacing:'0.8px',marginBottom:12}}>Milestone Timeline</div>
+                    <div style={{fontSize:12,fontWeight:700,color:'#64748B',textTransform:'uppercase',letterSpacing:'0.8px',marginBottom:12}}>Milestone Timeline</div>
                     <div style={{display:'flex',flexDirection:'column',gap:10}}>
                       {proj.milestones.map((m, i) => {
                         const isCurrent = i === proj.milestones.findIndex(x => !x.done);
@@ -1575,7 +1574,7 @@ export default function ClientDashboardPage() {
                     </div>
                   </div>
                 ) : (
-                  <div style={{padding:'12px 14px',borderRadius:12,background:'rgba(255,255,255,0.03)',color:'#94A3B8',fontSize:13,marginBottom:16}}>
+                  <div style={{padding:'12px 14px',borderRadius:12,background:'rgba(255,255,255,0.03)',color:'#64748B',fontSize:13,marginBottom:16}}>
                     Milestones are being scheduled by the project management team.
                   </div>
                 )}
@@ -1587,12 +1586,12 @@ export default function ClientDashboardPage() {
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',paddingTop:14,borderTop:'1px solid rgba(255,255,255,0.07)',flexWrap:'wrap',gap:10}}>
                   {staff.length > 0 && worksFor(proj).length === 0 ? (
                     <div style={{display:'flex',alignItems:'center',gap:8}}>
-                      <span style={{fontSize:12,color:'#94A3B8'}}>Assigned Team:</span>
+                      <span style={{fontSize:12,color:'#64748B'}}>Assigned Team:</span>
                       <div style={{display:'flex',gap:6}}>
                         {staff.map(s => (
-                          <div key={s.id} style={{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:16,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.1)'}}>
+                          <div key={s.id} style={{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:16,background:'#F8FAFC',border:'1px solid rgba(255,255,255,0.1)'}}>
                             <div className={s.avatarColor} style={{width:20,height:20,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:10,fontWeight:800}}>{s.avatar}</div>
-                            <span style={{fontSize:12,color:'#E2E8F0',fontWeight:600}}>{s.name}</span>
+                            <span style={{fontSize:12,color:'#1E293B',fontWeight:600}}>{s.name}</span>
                           </div>
                         ))}
                       </div>
@@ -1600,7 +1599,7 @@ export default function ClientDashboardPage() {
                   ) : <div/>}
                   <button onClick={()=>setTab('messages')} style={{
                     padding:'8px 14px',borderRadius:10,border:'1px solid rgba(129,140,248,0.3)',background:'rgba(79,70,229,0.15)',
-                    color:'#A5B4FC',fontSize:12,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:6
+                    color:'#4338CA',fontSize:12,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:6
                   }}>
                     <MessageSquare size={13}/> Message Admin about this project
                   </button>
@@ -1619,20 +1618,20 @@ export default function ClientDashboardPage() {
     const projQuoted=quotes.length===0?projects.filter(p=>['quotation_sent','quotation_accepted','advance_paid'].includes(p.status)&&p.quotation):[];
     return(
       <div style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Quotations</div>
-        {quotes.length===0&&projQuoted.length===0&&<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><Receipt size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No quotations yet.</div></div>}
+        <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Quotations</div>
+        {quotes.length===0&&projQuoted.length===0&&<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><Receipt size={36} style={{color:'#334155',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#64748B'}}>No quotations yet.</div></div>}
 
         {/* Live ERP quotations */}
         {quotes.map(q=>{const qProofs=proofs.filter(p=>p.quotationId===q.id);return (
           <div key={q.id} style={cardSt}>
-            <div style={{padding:'16px 20px',borderBottom:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
+            <div style={{padding:'16px 20px',borderBottom:'1px solid #E2E8F0',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
               <div>
                 <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
-                  <span style={{fontSize:11,fontWeight:800,color:'#A5B4FC',fontFamily:'monospace'}}>{q.quotationNo}</span>
+                  <span style={{fontSize:11,fontWeight:800,color:'#4338CA',fontFamily:'monospace'}}>{q.quotationNo}</span>
                   <Chip status={q.status}/>
                 </div>
-                <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>{q.projectTitle||q.service||'Quotation'}</div>
-                <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{q.service}</div>
+                <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>{q.projectTitle||q.service||'Quotation'}</div>
+                <div style={{fontSize:12,color:'#64748B',marginTop:2}}>{q.service}</div>
               </div>
             </div>
             <div style={{padding:'16px 20px',display:'flex',flexDirection:'column',gap:14}}>
@@ -1642,35 +1641,35 @@ export default function ClientDashboardPage() {
                 background:'linear-gradient(135deg,rgba(99,102,241,0.14),rgba(124,58,237,0.08))',border:'1px solid rgba(99,102,241,0.25)',
               }}>
                 <div>
-                  <div style={{fontSize:12,color:'#94A3B8',marginBottom:2}}>Total Amount</div>
-                  <div style={{fontSize:26,fontWeight:900,color:'#F1F5F9'}}>{formatLKR(toInt(q.totalAmount))}</div>
+                  <div style={{fontSize:12,color:'#64748B',marginBottom:2}}>Total Amount</div>
+                  <div style={{fontSize:26,fontWeight:900,color:'#0F172A'}}>{formatLKR(toInt(q.totalAmount))}</div>
                 </div>
                 {toInt(q.advanceAmount)>0&&<div style={{textAlign:'right'}}>
-                  <div style={{fontSize:12,color:'#94A3B8',marginBottom:2}}>Advance</div>
+                  <div style={{fontSize:12,color:'#64748B',marginBottom:2}}>Advance</div>
                   <div style={{fontSize:16,fontWeight:800,color:'#059669'}}>{formatLKR(toInt(q.advanceAmount))}</div>
                 </div>}
               </div>
               {q.renderImage?.path && <QuotationLetterheadImage path={q.renderImage.path} rev={q.renderImage.savedAt} />}
               {(q.items||[]).length>0&&(
                 <div>
-                  <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:8}}>Breakdown</div>
+                  <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#64748B',marginBottom:8}}>Breakdown</div>
                   {q.items.map((b,i)=>(
                     <div key={b.id||i} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'7px 0',borderBottom:i<q.items.length-1?'1px solid #F1F5F9':'none'}}>
-                      <span style={{color:'#94A3B8'}}>{b.label}</span>
-                      <span style={{fontWeight:700,color:'#CBD5E1'}}>{formatLKR(toInt(b.amount))}</span>
+                      <span style={{color:'#64748B'}}>{b.label}</span>
+                      <span style={{fontWeight:700,color:'#334155'}}>{formatLKR(toInt(b.amount))}</span>
                     </div>
                   ))}
                 </div>
               )}
-              {q.paymentTerms&&<div style={{fontSize:12,color:'#94A3B8',background:'rgba(255,255,255,0.05)',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.paymentTerms}</div>}
-              {q.notes&&<div style={{fontSize:12,color:'#94A3B8',background:'rgba(255,255,255,0.05)',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.notes}</div>}
-              {q.validUntil&&<div style={{fontSize:12,color:'#94A3B8',display:'flex',alignItems:'center',gap:4}}><Clock size={11}/> Valid until {q.validUntil}</div>}
+              {q.paymentTerms&&<div style={{fontSize:12,color:'#64748B',background:'#F8FAFC',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.paymentTerms}</div>}
+              {q.notes&&<div style={{fontSize:12,color:'#64748B',background:'#F8FAFC',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {q.notes}</div>}
+              {q.validUntil&&<div style={{fontSize:12,color:'#64748B',display:'flex',alignItems:'center',gap:4}}><Clock size={11}/> Valid until {q.validUntil}</div>}
 
               {/* Bank details — visible as soon as the quotation reaches the client */}
               {['Sent','Accepted'].includes(q.status)&&bankDetails&&(
                 <div style={{padding:'14px 16px',borderRadius:14,background:'rgba(0,102,255,0.07)',border:'1px solid rgba(0,102,255,0.22)'}}>
                   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8,flexWrap:'wrap'}}>
-                    <div style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.8px',color:'#93C5FD'}}>🏦 Bank Transfer — Advance Payment</div>
+                    <div style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.8px',color:'#1D4ED8'}}>🏦 Bank Transfer — Advance Payment</div>
                     {bankDetails.accountNumber&&(
                       <button type="button" onClick={()=>{
                         navigator.clipboard?.writeText(String(bankDetails.accountNumber)).catch(()=>{});
@@ -1679,20 +1678,20 @@ export default function ClientDashboardPage() {
                       }} style={{
                         display:'inline-flex',alignItems:'center',gap:4,padding:'4px 9px',borderRadius:8,
                         border:'1px solid rgba(56,189,248,0.35)',background:'rgba(56,189,248,0.12)',
-                        color:'#7DD3FC',fontSize:10.5,fontWeight:700,cursor:'pointer',
+                        color:'#0369A1',fontSize:10.5,fontWeight:700,cursor:'pointer',
                       }}>
                         {copiedBank ? <><Check size={11}/> Copied</> : <><Copy size={11}/> Copy Acc No</>}
                       </button>
                     )}
                   </div>
                   <div style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'5px 16px',fontSize:12.5}}>
-                    <span style={{color:'#94A3B8'}}>Bank</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.bankName||'—'}</span>
-                    <span style={{color:'#94A3B8'}}>Account Name</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.accountName||'—'}</span>
-                    <span style={{color:'#94A3B8'}}>Account No.</span><span style={{fontWeight:700,color:'#F1F5F9',fontFamily:'monospace'}}>{bankDetails.accountNumber||'—'}</span>
-                    {bankDetails.branch&&<><span style={{color:'#94A3B8'}}>Branch</span><span style={{fontWeight:700,color:'#F1F5F9'}}>{bankDetails.branch}</span></>}
-                    {bankDetails.swiftCode&&<><span style={{color:'#94A3B8'}}>SWIFT</span><span style={{fontWeight:700,color:'#F1F5F9',fontFamily:'monospace'}}>{bankDetails.swiftCode}</span></>}
+                    <span style={{color:'#64748B'}}>Bank</span><span style={{fontWeight:700,color:'#0F172A'}}>{bankDetails.bankName||'—'}</span>
+                    <span style={{color:'#64748B'}}>Account Name</span><span style={{fontWeight:700,color:'#0F172A'}}>{bankDetails.accountName||'—'}</span>
+                    <span style={{color:'#64748B'}}>Account No.</span><span style={{fontWeight:700,color:'#0F172A',fontFamily:'monospace'}}>{bankDetails.accountNumber||'—'}</span>
+                    {bankDetails.branch&&<><span style={{color:'#64748B'}}>Branch</span><span style={{fontWeight:700,color:'#0F172A'}}>{bankDetails.branch}</span></>}
+                    {bankDetails.swiftCode&&<><span style={{color:'#64748B'}}>SWIFT</span><span style={{fontWeight:700,color:'#0F172A',fontFamily:'monospace'}}>{bankDetails.swiftCode}</span></>}
                   </div>
-                  {bankDetails.instructions&&<div style={{fontSize:11.5,color:'#94A3B8',marginTop:8,lineHeight:1.6,whiteSpace:'pre-line'}}>{bankDetails.instructions}</div>}
+                  {bankDetails.instructions&&<div style={{fontSize:11.5,color:'#64748B',marginTop:8,lineHeight:1.6,whiteSpace:'pre-line'}}>{bankDetails.instructions}</div>}
                 </div>
               )}
 
@@ -1704,7 +1703,7 @@ export default function ClientDashboardPage() {
                 }}>
                   <div>
                     <div style={{fontSize:11,fontWeight:800,color:'#34D399'}}>✍️ Digitally Signed & Accepted</div>
-                    <div style={{fontSize:11.5,color:'#E2E8F0',marginTop:2}}>
+                    <div style={{fontSize:11.5,color:'#1E293B',marginTop:2}}>
                       {q.clientSignedBy||client?.name||'Client'}{q.clientSignedTitle?` · ${q.clientSignedTitle}`:''}
                     </div>
                   </div>
@@ -1735,7 +1734,7 @@ export default function ClientDashboardPage() {
                       border:`1px solid ${p.status==='Verified'?'rgba(16,185,129,0.25)':p.status==='Rejected'?'rgba(239,68,68,0.25)':'rgba(245,158,11,0.25)'}`,
                     }}>
                       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
-                        <div style={{fontSize:13,fontWeight:800,color:'#F1F5F9'}}>
+                        <div style={{fontSize:13,fontWeight:800,color:'#0F172A'}}>
                           📸 {formatLKR(toInt(p.amount))}
                           {p.status==='Verified'&&<span style={{fontSize:11,fontWeight:700,color:'#059669'}}> — Verified ✓</span>}
                           {p.status==='Rejected'&&<span style={{fontSize:11,fontWeight:700,color:'#EF4444'}}> — Rejected</span>}
@@ -1743,7 +1742,7 @@ export default function ClientDashboardPage() {
                         </div>
                         <PrivateFileLink file={{name:'View',path:p.filePath,url:p.fileUrl}} label="View" style={{color:'#818CF8'}}/>
                       </div>
-                      {p.note&&<div style={{fontSize:11.5,color:'#94A3B8',marginTop:4}}>{p.note}</div>}
+                      {p.note&&<div style={{fontSize:11.5,color:'#64748B',marginTop:4}}>{p.note}</div>}
                       {p.reviewNote&&p.status==='Rejected'&&<div style={{fontSize:11.5,color:'#EF4444',marginTop:4}}>Admin note: {p.reviewNote}</div>}
                     </div>
                   ))}
@@ -1782,10 +1781,10 @@ export default function ClientDashboardPage() {
         {/* Legacy fallback — projects with embedded quotation */}
         {projQuoted.map(proj=>(
           <div key={proj.id} style={cardSt}>
-            <div style={{padding:'16px 20px',borderBottom:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
+            <div style={{padding:'16px 20px',borderBottom:'1px solid #E2E8F0',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
               <div>
-                <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>{proj.title}</div>
-                <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{proj.serviceType}</div>
+                <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>{proj.title}</div>
+                <div style={{fontSize:12,color:'#64748B',marginTop:2}}>{proj.serviceType}</div>
               </div>
               <Chip status={proj.status}/>
             </div>
@@ -1797,27 +1796,27 @@ export default function ClientDashboardPage() {
                   background:'linear-gradient(135deg,rgba(99,102,241,0.14),rgba(124,58,237,0.08))',border:'1px solid rgba(99,102,241,0.25)',
                 }}>
                   <div>
-                    <div style={{fontSize:12,color:'#94A3B8',marginBottom:2}}>Total Amount</div>
-                    <div style={{fontSize:26,fontWeight:900,color:'#F1F5F9'}}>{proj.quotation.totalAmount}</div>
+                    <div style={{fontSize:12,color:'#64748B',marginBottom:2}}>Total Amount</div>
+                    <div style={{fontSize:26,fontWeight:900,color:'#0F172A'}}>{proj.quotation.totalAmount}</div>
                   </div>
                   {proj.quotation.advanceAmount&&<div style={{textAlign:'right'}}>
-                    <div style={{fontSize:12,color:'#94A3B8',marginBottom:2}}>Advance</div>
+                    <div style={{fontSize:12,color:'#64748B',marginBottom:2}}>Advance</div>
                     <div style={{fontSize:16,fontWeight:800,color:'#059669'}}>{proj.quotation.advanceAmount}</div>
                   </div>}
                 </div>
                 {proj.quotation.breakdown?.length>0&&(
                   <div>
-                    <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#94A3B8',marginBottom:8}}>Breakdown</div>
+                    <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.8px',color:'#64748B',marginBottom:8}}>Breakdown</div>
                     {proj.quotation.breakdown.map((b,i)=>(
                       <div key={i} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'7px 0',borderBottom:i<proj.quotation.breakdown.length-1?'1px solid #F1F5F9':'none'}}>
-                        <span style={{color:'#94A3B8'}}>{b.label}</span>
-                        <span style={{fontWeight:700,color:'#CBD5E1'}}>{b.amount}</span>
+                        <span style={{color:'#64748B'}}>{b.label}</span>
+                        <span style={{fontWeight:700,color:'#334155'}}>{b.amount}</span>
                       </div>
                     ))}
                   </div>
                 )}
-                {proj.quotation.notes&&<div style={{fontSize:12,color:'#94A3B8',background:'rgba(255,255,255,0.05)',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {proj.quotation.notes}</div>}
-                {proj.quotation.validUntil&&<div style={{fontSize:12,color:'#94A3B8',display:'flex',alignItems:'center',gap:4}}><Clock size={11}/> Valid until {proj.quotation.validUntil}</div>}
+                {proj.quotation.notes&&<div style={{fontSize:12,color:'#64748B',background:'#F8FAFC',padding:'10px 14px',borderRadius:12,lineHeight:1.6}}>📋 {proj.quotation.notes}</div>}
+                {proj.quotation.validUntil&&<div style={{fontSize:12,color:'#64748B',display:'flex',alignItems:'center',gap:4}}><Clock size={11}/> Valid until {proj.quotation.validUntil}</div>}
                 {proj.status==='quotation_sent'&&(
                   <button onClick={()=>acceptQuote(proj.id)} style={{
                     width:'100%',padding:'13px',borderRadius:14,border:'none',cursor:'pointer',
@@ -1855,33 +1854,33 @@ export default function ClientDashboardPage() {
         {/* E-Signature & Accept Quotation Modal */}
         {signQuote&&(
           <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.78)',backdropFilter:'blur(6px)',zIndex:110,display:'flex',alignItems:'center',justifyContent:'center',padding:14}}>
-            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:460,maxHeight:'92vh',overflowY:'auto',background:'#0B1836',border:'1px solid rgba(99,102,241,0.35)',borderRadius:20,padding:'20px',boxShadow:'0 24px 60px rgba(0,0,0,0.6)',display:'flex',flexDirection:'column',gap:12}}>
+            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:460,maxHeight:'92vh',overflowY:'auto',background:'#FFFFFF',border:'1px solid rgba(99,102,241,0.35)',borderRadius:20,padding:'20px',boxShadow:'0 24px 60px rgba(0,0,0,0.6)',display:'flex',flexDirection:'column',gap:12}}>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
                 <div>
-                  <div style={{fontSize:16,fontWeight:900,color:'#F1F5F9'}}>✍️ Sign & Accept Quotation</div>
-                  <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>
+                  <div style={{fontSize:16,fontWeight:900,color:'#0F172A'}}>✍️ Sign & Accept Quotation</div>
+                  <div style={{fontSize:12,color:'#64748B',marginTop:2}}>
                     {signQuote.quotationNo||'Quotation'} · Total {formatLKR(toInt(signQuote.totalAmount))}
                     {toInt(signQuote.advanceAmount)>0?` · Advance ${formatLKR(toInt(signQuote.advanceAmount))}`:''}
                   </div>
                 </div>
-                <button type="button" onClick={()=>setSignQuote(null)} style={{background:'rgba(255,255,255,0.08)',border:'none',borderRadius:8,color:'#94A3B8',padding:'5px 8px',cursor:'pointer'}}><X size={14}/></button>
+                <button type="button" onClick={()=>setSignQuote(null)} style={{background:'#F1F5F9',border:'none',borderRadius:8,color:'#64748B',padding:'5px 8px',cursor:'pointer'}}><X size={14}/></button>
               </div>
 
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
                 <div>
-                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:5}}>Full Name *</label>
+                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Full Name *</label>
                   <input type="text" value={signName} onChange={e=>setSignName(e.target.value)} placeholder="Your full name"
-                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:12.5,outline:'none'}}/>
+                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
                 </div>
                 <div>
-                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:5}}>Title / Designation</label>
+                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Title / Designation</label>
                   <input type="text" value={signTitle} onChange={e=>setSignTitle(e.target.value)} placeholder="e.g. Director / Owner"
-                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:12.5,outline:'none'}}/>
+                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
                 </div>
               </div>
 
               <div>
-                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Your E-Signature *</label>
+                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:6}}>Your E-Signature *</label>
                 <SignaturePad value={signDataUrl} onChange={setSignDataUrl} height={140}/>
               </div>
 
@@ -1889,7 +1888,7 @@ export default function ClientDashboardPage() {
 
               <div style={{display:'flex',gap:10,marginTop:2}}>
                 <button type="button" onClick={()=>setSignQuote(null)} disabled={signBusy}
-                  style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid rgba(255,255,255,0.16)',background:'transparent',color:'#94A3B8',fontSize:13,fontWeight:700,cursor:'pointer'}}>
+                  style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid #CBD5E1',background:'transparent',color:'#64748B',fontSize:13,fontWeight:700,cursor:'pointer'}}>
                   Cancel
                 </button>
                 <button type="button" onClick={submitSignAndAccept} disabled={signBusy}
@@ -1907,31 +1906,31 @@ export default function ClientDashboardPage() {
         {/* Advance payment receipt upload modal */}
         {proofModal&&(
           <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.72)',backdropFilter:'blur(4px)',zIndex:100,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
-            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:'#0B1836',border:'1px solid rgba(255,255,255,0.12)',borderRadius:20,padding:'22px',boxShadow:'0 24px 60px rgba(0,0,0,0.5)'}}>
-              <div style={{fontSize:16,fontWeight:900,color:'#F1F5F9',marginBottom:4}}>Upload Advance Payment Receipt</div>
-              <div style={{fontSize:12,color:'#94A3B8',marginBottom:16}}>
+            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:'#FFFFFF',border:'1px solid #E2E8F0',borderRadius:20,padding:'22px',boxShadow:'0 24px 60px rgba(0,0,0,0.5)'}}>
+              <div style={{fontSize:16,fontWeight:900,color:'#0F172A',marginBottom:4}}>Upload Advance Payment Receipt</div>
+              <div style={{fontSize:12,color:'#64748B',marginBottom:16}}>
                 {proofModal.quotationNo||'Quotation'} · Advance due: {formatLKR(toInt(proofModal.advanceAmount))}
               </div>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Amount Paid (LKR) *</label>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Amount Paid (LKR) *</label>
               <input type="number" min="1" value={proofForm.amount} onChange={e=>setProofForm(p=>({...p,amount:e.target.value}))}
                 placeholder={String(toInt(proofModal.advanceAmount)||'')}
-                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:13,outline:'none',marginBottom:12}}/>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Reference / Note</label>
+                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Reference / Note</label>
               <input type="text" value={proofForm.note} onChange={e=>setProofForm(p=>({...p,note:e.target.value}))}
                 placeholder="e.g. bank reference no, transfer date"
-                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.14)',color:'#F1F5F9',fontSize:13,outline:'none',marginBottom:12}}/>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Receipt Photo *</label>
+                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Receipt Photo *</label>
               <input type="file" accept="image/*" onChange={e=>setProofForm(p=>({...p,file:e.target.files[0]||null}))}
-                style={{width:'100%',fontSize:12,color:'#94A3B8',marginBottom:8}}/>
+                style={{width:'100%',fontSize:12,color:'#64748B',marginBottom:8}}/>
               {proofForm.file&&<div style={{fontSize:11.5,color:'#059669',marginBottom:8}}>📎 {proofForm.file.name}</div>}
               {proofError&&<div style={{padding:'10px 12px',borderRadius:10,background:'rgba(239,68,68,0.1)',border:'1px solid rgba(239,68,68,0.3)',color:'#EF4444',fontSize:12,marginBottom:10,display:'flex',gap:8,alignItems:'flex-start'}}><AlertCircle size={14} style={{flexShrink:0,marginTop:1}}/> {proofError}</div>}
               <div style={{display:'flex',gap:10,marginTop:6}}>
-                <button onClick={()=>setProofModal(null)} disabled={proofBusy} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid rgba(255,255,255,0.16)',background:'transparent',cursor:'pointer',fontSize:13,fontWeight:700,color:'#94A3B8'}}>Cancel</button>
+                <button onClick={()=>setProofModal(null)} disabled={proofBusy} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid #CBD5E1',background:'transparent',cursor:'pointer',fontSize:13,fontWeight:700,color:'#64748B'}}>Cancel</button>
                 <button onClick={handleUploadProof} disabled={proofBusy} style={{flex:1.4,padding:'12px',borderRadius:12,border:'none',cursor:proofBusy?'wait':'pointer',fontSize:13,fontWeight:800,color:'#fff',background:'linear-gradient(135deg,#4F46E5,#7C3AED)',opacity:proofBusy?0.7:1}}>
                   {proofBusy?'Uploading…':'📤 Send Receipt to Admin'}
                 </button>
               </div>
-              <div style={{fontSize:11,color:'#64748B',marginTop:12,lineHeight:1.5}}>Admin verifies your receipt, then your project moves to <strong style={{color:'#94A3B8'}}>Advance Paid</strong> and work begins with an assigned staff.</div>
+              <div style={{fontSize:11,color:'#64748B',marginTop:12,lineHeight:1.5}}>Admin verifies your receipt, then your project moves to <strong style={{color:'#64748B'}}>Advance Paid</strong> and work begins with an assigned staff.</div>
             </div>
           </div>
         )}
@@ -1943,24 +1942,24 @@ export default function ClientDashboardPage() {
   const PaymentsTab = () => (
     <div style={{display:'flex',flexDirection:'column',gap:16}}>
       <div>
-        <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Payments & Balance</div>
-        <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Overview of project billing, advance receipts, and settlement balance</div>
+        <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Payments & Balance</div>
+        <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Overview of project billing, advance receipts, and settlement balance</div>
       </div>
 
       {/* 3 Financial Metric Cards */}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))',gap:12}}>
         <div style={{...cardSt,padding:'18px'}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
-            <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Total Quoted Amount</span>
+            <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Quoted Amount</span>
             <Receipt size={16} style={{color:'#818CF8'}}/>
           </div>
-          <div style={{fontSize:22,fontWeight:900,color:'#F1F5F9'}}>{formatLKR(totalQuoted)}</div>
-          <div style={{fontSize:11,color:'#94A3B8',marginTop:4}}>Approved scope for all projects</div>
+          <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{formatLKR(totalQuoted)}</div>
+          <div style={{fontSize:11,color:'#64748B',marginTop:4}}>Approved scope for all projects</div>
         </div>
 
         <div style={{...cardSt,padding:'18px'}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
-            <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Total Paid / Advance</span>
+            <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Paid / Advance</span>
             <CheckCircle2 size={16} style={{color:'#10B981'}}/>
           </div>
           <div style={{fontSize:22,fontWeight:900,color:'#34D399'}}>{formatLKR(totalPaid)}</div>
@@ -1969,7 +1968,7 @@ export default function ClientDashboardPage() {
 
         <div style={{...cardSt,padding:'18px'}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
-            <span style={{fontSize:12,fontWeight:600,color:'#94A3B8'}}>Outstanding Balance</span>
+            <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Outstanding Balance</span>
             <CreditCard size={16} style={{color:balanceDue>0?'#F87171':'#34D399'}}/>
           </div>
           <div style={{fontSize:22,fontWeight:900,color:balanceDue>0?'#F87171':'#34D399'}}>{formatLKR(balanceDue)}</div>
@@ -1981,10 +1980,10 @@ export default function ClientDashboardPage() {
 
       {/* Payment History Table */}
       <div style={cardSt}>
-        <div style={{padding:'16px 20px',borderBottom:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div style={{padding:'16px 20px',borderBottom:'1px solid #E2E8F0',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
           <div>
-            <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>Payment History</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>All recorded payments with verifiable receipts</div>
+            <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>Payment History</div>
+            <div style={{fontSize:12,color:'#64748B',marginTop:2}}>All recorded payments with verifiable receipts</div>
           </div>
           {payments.length>0&&(
             <button onClick={()=>setTab('receipts')} style={{fontSize:12,fontWeight:700,color:'#818CF8',background:'none',border:'none',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}>
@@ -1995,8 +1994,8 @@ export default function ClientDashboardPage() {
 
         {payments.length === 0 ? (
           <div style={{padding:'40px 20px',textAlign:'center'}}>
-            <CreditCard size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/>
-            <div style={{fontSize:14,color:'#94A3B8'}}>No payments recorded yet.</div>
+            <CreditCard size={36} style={{color:'#334155',margin:'0 auto 12px'}}/>
+            <div style={{fontSize:14,color:'#64748B'}}>No payments recorded yet.</div>
             <div style={{fontSize:12,color:'#64748B',marginTop:4}}>Once payment is received and verified by finance, receipts will appear here.</div>
           </div>
         ) : (
@@ -2004,24 +2003,24 @@ export default function ClientDashboardPage() {
             <table style={{width:'100%',borderCollapse:'collapse',fontSize:13,textAlign:'left'}}>
               <thead>
                 <tr style={{borderBottom:'1px solid rgba(255,255,255,0.06)',background:'rgba(255,255,255,0.02)'}}>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Receipt #</th>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Date</th>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Method & Ref</th>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'right'}}>Amount</th>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'center'}}>Status</th>
-                  <th style={{padding:'12px 18px',color:'#94A3B8',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'right'}}>Action</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Receipt #</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Date</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase'}}>Method & Ref</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'right'}}>Amount</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'center'}}>Status</th>
+                  <th style={{padding:'12px 18px',color:'#64748B',fontWeight:700,fontSize:11,textTransform:'uppercase',textAlign:'right'}}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {payments.map(p => (
                   <tr key={p.id} style={{borderBottom:'1px solid rgba(255,255,255,0.04)'}}>
-                    <td style={{padding:'14px 18px',fontWeight:700,color:'#A5B4FC',fontFamily:'monospace'}}>
+                    <td style={{padding:'14px 18px',fontWeight:700,color:'#4338CA',fontFamily:'monospace'}}>
                       {p.receiptNo || 'RCT-000'}
                     </td>
-                    <td style={{padding:'14px 18px',color:'#CBD5E1'}}>{p.date || '—'}</td>
-                    <td style={{padding:'14px 18px',color:'#CBD5E1'}}>
+                    <td style={{padding:'14px 18px',color:'#334155'}}>{p.date || '—'}</td>
+                    <td style={{padding:'14px 18px',color:'#334155'}}>
                       <div style={{fontWeight:600}}>{p.method || 'Transfer'}</div>
-                      {p.reference && <div style={{fontSize:11,color:'#94A3B8',fontFamily:'monospace'}}>Ref: {p.reference}</div>}
+                      {p.reference && <div style={{fontSize:11,color:'#64748B',fontFamily:'monospace'}}>Ref: {p.reference}</div>}
                     </td>
                     <td style={{padding:'14px 18px',fontWeight:900,color:'#34D399',textAlign:'right'}}>
                       {formatLKR(toInt(p.amount))}
@@ -2034,7 +2033,7 @@ export default function ClientDashboardPage() {
                     <td style={{padding:'14px 18px',textAlign:'right'}}>
                       <button onClick={()=>setReceiptModal(p)} style={{
                         padding:'6px 12px',borderRadius:8,border:'1px solid rgba(129,140,248,0.3)',background:'rgba(79,70,229,0.15)',
-                        color:'#A5B4FC',fontSize:12,fontWeight:700,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:4
+                        color:'#4338CA',fontSize:12,fontWeight:700,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:4
                       }}>
                         <FileText size={12}/> View Receipt
                       </button>
@@ -2053,15 +2052,15 @@ export default function ClientDashboardPage() {
   const ReceiptsTab = () => (
     <div style={{display:'flex',flexDirection:'column',gap:16}}>
       <div>
-        <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Official Payment Receipts</div>
-        <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>View and download official PDF receipts for your accounting and tax records</div>
+        <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Official Payment Receipts</div>
+        <div style={{fontSize:12,color:'#64748B',marginTop:2}}>View and download official PDF receipts for your accounting and tax records</div>
       </div>
 
       {payments.length === 0 ? (
         <div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}>
-          <FileText size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/>
-          <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>No receipts available</div>
-          <div style={{fontSize:13,color:'#94A3B8',marginTop:4}}>Receipts are generated immediately whenever a payment is confirmed.</div>
+          <FileText size={36} style={{color:'#334155',margin:'0 auto 12px'}}/>
+          <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>No receipts available</div>
+          <div style={{fontSize:13,color:'#64748B',marginTop:4}}>Receipts are generated immediately whenever a payment is confirmed.</div>
         </div>
       ) : (
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))',gap:14}}>
@@ -2069,21 +2068,21 @@ export default function ClientDashboardPage() {
             <div key={p.id} style={{...cardSt,padding:'20px',display:'flex',flexDirection:'column',justifyContent:'space-between',gap:14}}>
               <div>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:10}}>
-                  <div style={{fontSize:12,fontWeight:800,color:'#A5B4FC',fontFamily:'monospace',background:'rgba(79,70,229,0.15)',padding:'3px 8px',borderRadius:6,border:'1px solid rgba(129,140,248,0.3)'}}>
+                  <div style={{fontSize:12,fontWeight:800,color:'#4338CA',fontFamily:'monospace',background:'rgba(79,70,229,0.15)',padding:'3px 8px',borderRadius:6,border:'1px solid rgba(129,140,248,0.3)'}}>
                     {p.receiptNo || 'RCT-000'}
                   </div>
                   <span style={{fontSize:11,fontWeight:700,color:'#10B981',background:'rgba(16,185,129,0.12)',border:'1px solid rgba(16,185,129,0.25)',padding:'3px 8px',borderRadius:6}}>
                     Official Verified
                   </span>
                 </div>
-                <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>{p.projectTitle || 'Project Payment'}</div>
-                <div style={{fontSize:12,color:'#94A3B8',marginTop:4}}>Date: {p.date || '—'} · {p.method || 'Payment'}</div>
-                {p.notes && <div style={{fontSize:12,color:'#CBD5E1',marginTop:6,background:'rgba(255,255,255,0.03)',padding:'6px 10px',borderRadius:8}}>📝 {p.notes}</div>}
+                <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>{p.projectTitle || 'Project Payment'}</div>
+                <div style={{fontSize:12,color:'#64748B',marginTop:4}}>Date: {p.date || '—'} · {p.method || 'Payment'}</div>
+                {p.notes && <div style={{fontSize:12,color:'#334155',marginTop:6,background:'rgba(255,255,255,0.03)',padding:'6px 10px',borderRadius:8}}>📝 {p.notes}</div>}
               </div>
 
               <div style={{paddingTop:12,borderTop:'1px solid rgba(255,255,255,0.06)',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                 <div>
-                  <div style={{fontSize:11,color:'#94A3B8'}}>Amount Paid</div>
+                  <div style={{fontSize:11,color:'#64748B'}}>Amount Paid</div>
                   <div style={{fontSize:18,fontWeight:900,color:'#34D399'}}>{formatLKR(toInt(p.amount))}</div>
                 </div>
                 <button onClick={()=>setReceiptModal(p)} style={{
@@ -2107,15 +2106,15 @@ export default function ClientDashboardPage() {
     return (
       <div style={{display:'flex',flexDirection:'column',gap:16}}>
         <div>
-          <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Project Completion & Delivery</div>
-          <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Delivered solutions, warranty coverage, and completion sign-offs</div>
+          <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Project Completion & Delivery</div>
+          <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Delivered solutions, warranty coverage, and completion sign-offs</div>
         </div>
 
         {completedProjs.length === 0 ? (
           <div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}>
-            <Award size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/>
-            <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>No completed projects yet</div>
-            <div style={{fontSize:13,color:'#94A3B8',marginTop:4}}>
+            <Award size={36} style={{color:'#334155',margin:'0 auto 12px'}}/>
+            <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>No completed projects yet</div>
+            <div style={{fontSize:13,color:'#64748B',marginTop:4}}>
               When a project reaches 100% completion and final sign-off, its completion certificate and warranty details will appear here.
             </div>
           </div>
@@ -2127,31 +2126,31 @@ export default function ClientDashboardPage() {
                   <div style={{display:'inline-flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:8,background:'rgba(16,185,129,0.15)',border:'1px solid rgba(16,185,129,0.3)',color:'#34D399',fontSize:12,fontWeight:800,marginBottom:8}}>
                     <CheckCircle2 size={14}/> Successfully Delivered & Live
                   </div>
-                  <div style={{fontSize:20,fontWeight:900,color:'#F1F5F9'}}>{proj.title}</div>
-                  <div style={{fontSize:13,color:'#94A3B8',marginTop:2}}>{proj.serviceType}</div>
+                  <div style={{fontSize:20,fontWeight:900,color:'#0F172A'}}>{proj.title}</div>
+                  <div style={{fontSize:13,color:'#64748B',marginTop:2}}>{proj.serviceType}</div>
                 </div>
                 <div style={{textAlign:'right'}}>
                   <div style={{fontSize:22,fontWeight:900,color:'#10B981'}}>100%</div>
-                  <div style={{fontSize:11,color:'#94A3B8'}}>All Milestones Completed</div>
+                  <div style={{fontSize:11,color:'#64748B'}}>All Milestones Completed</div>
                 </div>
               </div>
 
               {/* Warranty & SLA details */}
               <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))',gap:12,background:'rgba(255,255,255,0.03)',padding:'16px',borderRadius:16,border:'1px solid rgba(255,255,255,0.06)'}}>
                 <div>
-                  <div style={{fontSize:11,fontWeight:700,color:'#94A3B8',textTransform:'uppercase'}}>Warranty Period</div>
-                  <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9',marginTop:3}}>90 Days Complimentary Support</div>
+                  <div style={{fontSize:11,fontWeight:700,color:'#64748B',textTransform:'uppercase'}}>Warranty Period</div>
+                  <div style={{fontSize:14,fontWeight:800,color:'#0F172A',marginTop:3}}>90 Days Complimentary Support</div>
                   <div style={{fontSize:11,color:'#10B981',marginTop:2}}>Bug fixes & maintenance included</div>
                 </div>
                 <div>
-                  <div style={{fontSize:11,fontWeight:700,color:'#94A3B8',textTransform:'uppercase'}}>Handover Status</div>
-                  <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9',marginTop:3}}>Credentials & Source Live</div>
-                  <div style={{fontSize:11,color:'#94A3B8',marginTop:2}}>Documentation transferred</div>
+                  <div style={{fontSize:11,fontWeight:700,color:'#64748B',textTransform:'uppercase'}}>Handover Status</div>
+                  <div style={{fontSize:14,fontWeight:800,color:'#0F172A',marginTop:3}}>Credentials & Source Live</div>
+                  <div style={{fontSize:11,color:'#64748B',marginTop:2}}>Documentation transferred</div>
                 </div>
                 <div>
-                  <div style={{fontSize:11,fontWeight:700,color:'#94A3B8',textTransform:'uppercase'}}>Ongoing Maintenance</div>
-                  <div style={{fontSize:14,fontWeight:800,color:'#A5B4FC',marginTop:3}}>Optional SLA Plan</div>
-                  <div style={{fontSize:11,color:'#94A3B8',marginTop:2}}>Monthly support available</div>
+                  <div style={{fontSize:11,fontWeight:700,color:'#64748B',textTransform:'uppercase'}}>Ongoing Maintenance</div>
+                  <div style={{fontSize:14,fontWeight:800,color:'#4338CA',marginTop:3}}>Optional SLA Plan</div>
+                  <div style={{fontSize:11,color:'#64748B',marginTop:2}}>Monthly support available</div>
                 </div>
               </div>
 
@@ -2177,15 +2176,15 @@ export default function ClientDashboardPage() {
       <div style={{display:'flex',flexDirection:'column',gap:12}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
           <div>
-            <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Messages</div>
-            <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Direct 1-on-1 communication channel with SMART Administration</div>
+            <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Messages</div>
+            <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Direct 1-on-1 communication channel with SMART Administration</div>
           </div>
         </div>
 
         <div style={{...cardSt,display:'flex',flexDirection:'column',height:520}}>
           {/* Chat Header */}
           <div style={{
-            padding:'14px 18px',borderBottom:'1px solid rgba(255,255,255,0.08)',
+            padding:'14px 18px',borderBottom:'1px solid #E2E8F0',
             display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,
             background:'linear-gradient(135deg,rgba(79,70,229,0.15),rgba(124,58,237,0.08))'
           }}>
@@ -2197,15 +2196,15 @@ export default function ClientDashboardPage() {
                 S
               </div>
               <div>
-                <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9'}}>SMART Administration</div>
+                <div style={{fontSize:14,fontWeight:800,color:'#0F172A'}}>SMART Administration</div>
                 <div style={{display:'flex',alignItems:'center',gap:5,marginTop:2}}>
                   <span style={{width:6,height:6,borderRadius:'50%',background:'#10B981',animation:'pulse 2s infinite'}}/>
-                  <span style={{fontSize:11,color:'#94A3B8'}}>Direct Administrative Support · Mon–Sat 9AM–6PM</span>
+                  <span style={{fontSize:11,color:'#64748B'}}>Direct Administrative Support · Mon–Sat 9AM–6PM</span>
                 </div>
               </div>
             </div>
             <div style={{
-              fontSize:11,fontWeight:700,color:'#A5B4FC',background:'rgba(79,70,229,0.15)',
+              fontSize:11,fontWeight:700,color:'#4338CA',background:'rgba(79,70,229,0.15)',
               border:'1px solid rgba(129,140,248,0.25)',padding:'4px 10px',borderRadius:20
             }}>
               Direct Admin Line
@@ -2216,9 +2215,9 @@ export default function ClientDashboardPage() {
           <div style={{flex:1,overflowY:'auto',padding:'16px',display:'flex',flexDirection:'column',gap:12}}>
             {chatMessages.length === 0 ? (
               <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:8,padding:'40px 0'}}>
-                <MessageSquare size={36} style={{color:'#CBD5E1'}}/>
-                <span style={{fontSize:14,fontWeight:700,color:'#F1F5F9'}}>Start a conversation with Admin</span>
-                <span style={{fontSize:12,color:'#94A3B8',maxWidth:320,textAlign:'center'}}>
+                <MessageSquare size={36} style={{color:'#334155'}}/>
+                <span style={{fontSize:14,fontWeight:700,color:'#0F172A'}}>Start a conversation with Admin</span>
+                <span style={{fontSize:12,color:'#64748B',maxWidth:320,textAlign:'center'}}>
                   Ask any questions about your quotations, project progress, payments, or invoices. Our team replies promptly.
                 </span>
               </div>
@@ -2239,16 +2238,16 @@ export default function ClientDashboardPage() {
                       </div>
                     )}
                     <div style={{maxWidth:'75%',display:'flex',flexDirection:'column',gap:3,alignItems:isMe?'flex-end':'flex-start'}}>
-                      <div style={{fontSize:11,fontWeight:600,color:'#94A3B8',paddingLeft:isMe?0:2,paddingRight:isMe?2:0}}>
+                      <div style={{fontSize:11,fontWeight:600,color:'#64748B',paddingLeft:isMe?0:2,paddingRight:isMe?2:0}}>
                         {isMe ? 'You' : (msg.senderName || 'SMART Administration')}
                       </div>
                       <div style={{
                         padding:'10px 14px',borderRadius:isMe?'16px 16px 4px 16px':'16px 16px 16px 4px',
                         fontSize:14,lineHeight:1.5,
-                        background:isMe?'linear-gradient(135deg,#4F46E5,#6D28D9)':'#243349',
-                        color:'#fff',
-                        boxShadow:isMe?'0 4px 14px rgba(79,70,229,0.3)':'0 1px 4px rgba(0,0,0,0.3)',
-                        border:isMe?'none':'1px solid rgba(255,255,255,0.08)',
+                        background:isMe?'linear-gradient(135deg,#2563EB,#4F46E5)':'#F1F5F9',
+                        color:isMe?'#fff':'#0F172A',
+                        boxShadow:isMe?'0 4px 14px rgba(37,99,235,0.22)':'0 1px 3px rgba(15,23,42,0.06)',
+                        border:isMe?'none':'1px solid #E2E8F0',
                         wordBreak:'break-word'
                       }}>
                         {msg.text}
@@ -2286,7 +2285,7 @@ export default function ClientDashboardPage() {
 
           {/* Input form */}
           <form onSubmit={handleSendPhase4Chat} style={{
-            padding:'12px 14px',borderTop:'1px solid rgba(255,255,255,0.08)',display:'flex',gap:10,alignItems:'center',background:'#141C2E'
+            padding:'12px 14px',borderTop:'1px solid #E2E8F0',display:'flex',gap:10,alignItems:'center',background:'#F8FAFC'
           }}>
             <input
               ref={chatInputRef}
@@ -2302,11 +2301,11 @@ export default function ClientDashboardPage() {
                 }
               }}
               style={{
-                flex:1,padding:'11px 18px',borderRadius:20,border:'1px solid rgba(255,255,255,0.12)',background:'#1E293B',
-                fontSize:14,color:'#F1F5F9',outline:'none',transition:'all 0.15s'
+                flex:1,padding:'11px 18px',borderRadius:20,border:'1px solid #CBD5E1',background:'#FFFFFF',
+                fontSize:14,color:'#0F172A',outline:'none',transition:'all 0.15s'
               }}
-              onFocus={e=>{e.target.style.borderColor='#818CF8';e.target.style.boxShadow='0 0 0 3px rgba(79,70,229,0.15)';}}
-              onBlur={e=>{e.target.style.borderColor='rgba(255,255,255,0.12)';e.target.style.boxShadow='none';}}
+              onFocus={e=>{e.target.style.borderColor='#2563EB';e.target.style.boxShadow='0 0 0 3px rgba(37,99,235,0.12)';}}
+              onBlur={e=>{e.target.style.borderColor='#CBD5E1';e.target.style.boxShadow='none';}}
             />
             <button
               type="submit"
@@ -2341,22 +2340,22 @@ export default function ClientDashboardPage() {
     };
     return (
       <div style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Invoices</div>
-        {!list.length?<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><FileText size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No invoices yet.</div></div>
+        <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Invoices</div>
+        {!list.length?<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><FileText size={36} style={{color:'#334155',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#64748B'}}>No invoices yet.</div></div>
         :<div style={{display:'flex',flexDirection:'column',gap:8}}>{list.map(inv=>(
           <div key={inv.id} style={{...cardSt,padding:'14px 18px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
             <div>
-              <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontSize:11,fontWeight:800,color:'#A5B4FC',fontFamily:'monospace'}}>{inv.invoiceNo||inv.id}</span><Chip status={inv.status}/></div>
-              <div style={{fontSize:14,fontWeight:700,color:'#F1F5F9'}}>{inv.description}</div>
-              <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>
+              <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontSize:11,fontWeight:800,color:'#4338CA',fontFamily:'monospace'}}>{inv.invoiceNo||inv.id}</span><Chip status={inv.status}/></div>
+              <div style={{fontSize:14,fontWeight:700,color:'#0F172A'}}>{inv.description}</div>
+              <div style={{fontSize:12,color:'#64748B',marginTop:2}}>
                 {inv.milestone?`${inv.milestone} · `:''}Issued {fmtDay(inv.issuedAt)||inv.date||'—'}
                 {inv.paidAt?` · Paid ${fmtDay(inv.paidAt)}`:''}
               </div>
             </div>
-            <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9',flexShrink:0}}>{fmtAmt(inv)}</div>
+            <div style={{fontSize:17,fontWeight:900,color:'#0F172A',flexShrink:0}}>{fmtAmt(inv)}</div>
           </div>
         ))}</div>}
-        <div style={{textAlign:'center',fontSize:12,color:'#94A3B8'}}>Invoice queries? <a href="mailto:accounts@smartpvtltd.com" style={{color:'#A5B4FC',fontWeight:600,textDecoration:'none'}}>accounts@smartpvtltd.com</a></div>
+        <div style={{textAlign:'center',fontSize:12,color:'#64748B'}}>Invoice queries? <a href="mailto:accounts@smartpvtltd.com" style={{color:'#4338CA',fontWeight:600,textDecoration:'none'}}>accounts@smartpvtltd.com</a></div>
       </div>
     );
   };
@@ -2364,9 +2363,9 @@ export default function ClientDashboardPage() {
   // ── SUPPORT ───────────────────────────────────────────────────
   const SupportTab=()=>(
     <div style={{display:'flex',flexDirection:'column',gap:12}}>
-      <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Support</div>
+      <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Support</div>
       <div style={cardSt}>
-        <div style={{padding:'14px 18px 8px',fontSize:13,fontWeight:700,color:'#94A3B8'}}>Need help? Contact us directly</div>
+        <div style={{padding:'14px 18px 8px',fontSize:13,fontWeight:700,color:'#64748B'}}>Need help? Contact us directly</div>
         <div style={{padding:'4px 12px 14px',display:'flex',flexDirection:'column',gap:8}}>
           <a href={`https://wa.me/${company.contact.whatsapp.replace(/\D/g,'')}?text=${encodeURIComponent('Hi SMART Support, I need help.')}`}
             target="_blank" rel="noopener noreferrer" style={{
@@ -2394,14 +2393,14 @@ export default function ClientDashboardPage() {
               <Phone size={17} style={{color:'#fff'}}/>
             </div>
             <div>
-              <div style={{fontSize:14,fontWeight:700,color:'#F1F5F9'}}>Call Us</div>
-              <div style={{fontSize:12,color:'#94A3B8',marginTop:1}}>{company.contact.phoneDisplay}</div>
+              <div style={{fontSize:14,fontWeight:700,color:'#0F172A'}}>Call Us</div>
+              <div style={{fontSize:12,color:'#64748B',marginTop:1}}>{company.contact.phoneDisplay}</div>
             </div>
           </a>
         </div>
       </div>
-      <div style={{textAlign:'center',fontSize:12,color:'#94A3B8'}}>
-        Response: <strong style={{color:'#CBD5E1'}}>2–4 hrs</strong> · Hours: <strong style={{color:'#CBD5E1'}}>{company.contact.businessHours}</strong>
+      <div style={{textAlign:'center',fontSize:12,color:'#64748B'}}>
+        Response: <strong style={{color:'#334155'}}>2–4 hrs</strong> · Hours: <strong style={{color:'#334155'}}>{company.contact.businessHours}</strong>
       </div>
     </div>
   );
@@ -2436,50 +2435,38 @@ export default function ClientDashboardPage() {
   };
   const currentPage = PAGE_META[tab] || PAGE_META.overview;
 
-  // ── LAYOUT ────────────────────────────────────────────────────
+  // ── LAYOUT (White Mode) ───────────────────────────────────────
   return(
-    <div style={{minHeight:'100vh',display:'flex',background:'#0F172A'}}>
+    <div className="cp-light-root" style={{minHeight:'100vh',display:'flex',background:'#F8FAFC',color:'#0F172A'}}>
       <SEO title="My Dashboard" description="SMART Pvt Ltd client portal." noIndex/>
       <style>{`
         @keyframes spin{to{transform:rotate(360deg)}}
         @keyframes pulse2{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(0.95)}}
-        ::-webkit-scrollbar{width:4px;height:4px}
+        ::-webkit-scrollbar{width:5px;height:5px}
         ::-webkit-scrollbar-track{background:transparent}
-        ::-webkit-scrollbar-thumb{background:rgba(99,102,241,0.3);border-radius:4px}
-        ::-webkit-scrollbar-thumb:hover{background:rgba(99,102,241,0.5)}
+        ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px}
+        ::-webkit-scrollbar-thumb:hover{background:#94A3B8}
         @media(min-width:1024px){.lg-sidebar{display:flex!important;flex-direction:column}}
-        /* Press feedback — touch + mouse: every button visibly responds */
         button{transition:transform .12s ease,box-shadow .15s ease,background .15s ease,border-color .15s ease,opacity .15s ease,filter .15s ease}
-        button:active:not(:disabled){transform:scale(.95);filter:brightness(1.2)}
-        button:focus-visible{outline:2px solid rgba(129,140,248,0.7);outline-offset:2px}
-        /* Hover brightening — pointer devices only (no sticky hover on touch) */
-        @media(hover:hover){button:hover:not(:disabled){filter:brightness(1.15)}}
+        button:active:not(:disabled){transform:scale(.97)}
+        button:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
         button:not(:disabled){cursor:pointer}
-        /* Cards — subtle 3D hover lift */
-        [class*="card"]{will-change:transform}
         @media print {
           body * { visibility: hidden !important; }
           #printable-receipt, #printable-receipt * { visibility: visible !important; }
           #printable-receipt {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            padding: 36px !important;
-            margin: 0 !important;
-            background: #ffffff !important;
-            color: #0f172a !important;
-            box-shadow: none !important;
+            position: fixed !important; left: 0 !important; top: 0 !important;
+            width: 100% !important; padding: 36px !important; margin: 0 !important;
+            background: #ffffff !important; color: #0f172a !important; box-shadow: none !important;
           }
         }
       `}</style>
 
       {/* ── Sidebar (desktop) ── */}
       <aside style={{
-        width:220,flexShrink:0,position:'sticky',top:0,height:'100vh',
-        background:'linear-gradient(175deg,#0D0A2E 0%,#1A1050 50%,#0D0A2E 100%)',
-        borderRight:'1px solid rgba(255,255,255,0.05)',
-        boxShadow:'4px 0 32px rgba(0,0,0,0.4)',
+        width:232,flexShrink:0,position:'sticky',top:0,height:'100vh',
+        background:'#FFFFFF',
+        borderRight:'1px solid #E2E8F0',
         display:'none',
       }} className="lg-sidebar">
         <SidebarContent/>
@@ -2489,78 +2476,64 @@ export default function ClientDashboardPage() {
       <div style={{flex:1,display:'flex',flexDirection:'column',minWidth:0}}>
 
         {/* ── TOPBAR ── */}
-        <header style={{
+        <header className="cp-header-pad" style={{
           position:'sticky',top:0,zIndex:40,
-          background:'rgba(15,23,42,0.92)',
-          backdropFilter:'blur(20px)',
-          WebkitBackdropFilter:'blur(20px)',
-          borderBottom:'1px solid rgba(255,255,255,0.08)',
-          boxShadow:'0 4px 20px rgba(0,0,0,0.35),inset 0 -1px 0 rgba(255,255,255,0.04)',
+          background:'rgba(255,255,255,0.94)',
+          backdropFilter:'blur(16px)',
+          WebkitBackdropFilter:'blur(16px)',
+          borderBottom:'1px solid #E2E8F0',
           padding:'0 24px',
           height:60,
           display:'flex',
           alignItems:'center',
-          gap:16,
+          gap:14,
         }}>
-          {/* Logo — mobile only (sidebar owns the brand on desktop) */}
-          <div className="tb-brand" style={{display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
+          {/* Logo — mobile only (no "SMART CLIENT PORTAL" text) */}
+          <div className="tb-brand" style={{display:'flex',alignItems:'center',flexShrink:0}}>
             <img
-              src="/logos/SMART_LOGO_DM_WTHOT_BG_1.png"
+              src={company.logos?.lightMode || '/logos/SMART_LOGO_LGHT_MDE.png'}
               alt="SMART Pvt Ltd"
-              style={{height:34,width:'auto',maxWidth:150,objectFit:'contain',objectPosition:'left center',display:'block',flexShrink:0,filter:'drop-shadow(0 2px 6px rgba(79,70,229,0.35))'}}
-              onError={e=>{e.target.style.display='none';e.target.parentNode.innerHTML='<div style=&quot;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#4F46E5,#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;&quot;>S</div>';}}
+              style={{height:32,width:'auto',maxWidth:136,objectFit:'contain',objectPosition:'left center',display:'block',flexShrink:0}}
+              onError={e=>{e.target.style.display='none';}}
             />
-            {/* Brand text — hidden on mobile */}
-            <div style={{display:'flex',flexDirection:'column'}} className="brand-text">
-              <span style={{fontSize:14,fontWeight:900,color:'#fff',letterSpacing:'0.3px',lineHeight:1}}>SMART</span>
-              <span style={{fontSize:10,fontWeight:700,color:'rgba(167,139,250,0.8)',letterSpacing:'1.2px',textTransform:'uppercase',lineHeight:1.4}}>Client Portal</span>
-            </div>
           </div>
 
-          {/* Divider — hidden with the topbar brand on desktop */}
-          <div className="tb-brand" style={{width:1,height:28,background:'rgba(255,255,255,0.08)',flexShrink:0}}/>
+          {/* Divider — mobile only */}
+          <div className="tb-brand" style={{width:1,height:24,background:'#E2E8F0',flexShrink:0}}/>
 
           {/* Page title — reflects current tab */}
           <div style={{flex:1,minWidth:0}}>
-            <div style={{fontSize:16,fontWeight:800,color:'#F1F5F9',letterSpacing:'-0.2px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+            <div style={{fontSize:15.5,fontWeight:800,color:'#0F172A',letterSpacing:'-0.2px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {currentPage.title}
             </div>
-            <div style={{fontSize:12,color:'rgba(148,163,184,0.7)',marginTop:1,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+            <div style={{fontSize:11.5,color:'#64748B',marginTop:1,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {currentPage.sub}
             </div>
           </div>
 
           {/* Right actions */}
           <div style={{display:'flex',alignItems:'center',gap:8,flexShrink:0}}>
-            {/* Notification bell */}
             {quoteSentCount>0&&(
               <button onClick={()=>setTab('quotation')} style={{
                 position:'relative',width:36,height:36,borderRadius:10,
-                background:'rgba(79,70,229,0.15)',border:'1px solid rgba(79,70,229,0.3)',
+                background:'#EFF6FF',border:'1px solid #BFDBFE',
                 display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',
-                transition:'all 0.15s',
-              }}
-                onMouseEnter={e=>{e.currentTarget.style.background='rgba(79,70,229,0.25)';}}
-                onMouseLeave={e=>{e.currentTarget.style.background='rgba(79,70,229,0.15)';}}>
-                <Bell size={15} style={{color:'#A78BFA'}}/>
+              }}>
+                <Bell size={15} style={{color:'#2563EB'}}/>
                 <span style={{
                   position:'absolute',top:-4,right:-4,
                   width:16,height:16,borderRadius:'50%',
-                  background:'linear-gradient(135deg,#EF4444,#F97316)',
-                  color:'#fff',fontSize:10,fontWeight:900,
+                  background:'#EF4444',color:'#fff',fontSize:10,fontWeight:900,
                   display:'flex',alignItems:'center',justifyContent:'center',
-                  border:'2px solid #0F172A',
+                  border:'2px solid #FFFFFF',
                 }}>{quoteSentCount}</span>
               </button>
             )}
-            {/* Client avatar */}
             <div style={{
               width:34,height:34,borderRadius:10,
-              background:'linear-gradient(135deg,#4F46E5,#7C3AED)',
+              background:'linear-gradient(135deg,#2563EB,#4F46E5)',
               display:'flex',alignItems:'center',justifyContent:'center',
               color:'#fff',fontSize:14,fontWeight:900,flexShrink:0,
-              boxShadow:'0 4px 12px rgba(79,70,229,0.35),inset 0 1px 0 rgba(255,255,255,0.2)',
-              cursor:'default',
             }} title={client.name}>
               {client.name?.[0]?.toUpperCase()||'C'}
             </div>
@@ -2570,8 +2543,8 @@ export default function ClientDashboardPage() {
         {/* ── Mobile Bottom Nav (dedicated phone layout) ── */}
         <nav className="cp-mobile-nav" style={{
           position:'fixed',bottom:0,left:0,right:0,zIndex:70,height:64,
-          background:'rgba(11,20,42,0.97)',backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)',
-          borderTop:'1px solid rgba(99,102,241,0.25)',boxShadow:'0 -6px 26px rgba(0,0,0,0.45)',
+          background:'rgba(255,255,255,0.98)',backdropFilter:'blur(18px)',WebkitBackdropFilter:'blur(18px)',
+          borderTop:'1px solid #E2E8F0',boxShadow:'0 -4px 20px rgba(15,23,42,0.07)',
           display:'flex',alignItems:'stretch',padding:'0 4px',
         }}>
           {[
@@ -2585,10 +2558,10 @@ export default function ClientDashboardPage() {
               <button key={id} onClick={()=>{setTab(id);setMobileMoreOpen(false);}} style={{
                 flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,
                 border:'none',background:'transparent',cursor:'pointer',position:'relative',
-                color:active?'#A78BFA':'rgba(148,163,184,0.75)',
+                color:active?'#2563EB':'#64748B',
               }}>
-                {active&&<span style={{position:'absolute',top:0,left:'22%',right:'22%',height:2.5,borderRadius:'0 0 3px 3px',background:'linear-gradient(90deg,#6366F1,#A78BFA)'}}/>}
-                <div style={{position:'relative',padding:'4px 10px',borderRadius:10,background:active?'rgba(99,102,241,0.18)':'transparent'}}>
+                {active&&<span style={{position:'absolute',top:0,left:'22%',right:'22%',height:2.5,borderRadius:'0 0 3px 3px',background:'#2563EB'}}/>}
+                <div style={{position:'relative',padding:'4px 10px',borderRadius:10,background:active?'#EFF6FF':'transparent'}}>
                   <Icon size={18}/>
                   {badge>0&&<span style={{position:'absolute',top:-2,right:2,minWidth:15,height:15,borderRadius:'50%',background:'#EF4444',color:'#fff',fontSize:9,fontWeight:900,display:'flex',alignItems:'center',justifyContent:'center',padding:'0 3px'}}>{badge}</span>}
                 </div>
@@ -2599,9 +2572,9 @@ export default function ClientDashboardPage() {
           <button onClick={()=>setMobileMoreOpen(v=>!v)} style={{
             flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,
             border:'none',background:'transparent',cursor:'pointer',
-            color:mobileMoreOpen?'#A78BFA':'rgba(148,163,184,0.75)',
+            color:mobileMoreOpen?'#2563EB':'#64748B',
           }}>
-            <div style={{padding:'4px 10px',borderRadius:10,background:mobileMoreOpen?'rgba(99,102,241,0.18)':'transparent'}}>
+            <div style={{padding:'4px 10px',borderRadius:10,background:mobileMoreOpen?'#EFF6FF':'transparent'}}>
               <Menu size={18}/>
             </div>
             <span style={{fontSize:10,fontWeight:mobileMoreOpen?800:600}}>More</span>
@@ -2611,12 +2584,12 @@ export default function ClientDashboardPage() {
         {/* Mobile More Drawer */}
         {mobileMoreOpen&&(
           <div onClick={()=>setMobileMoreOpen(false)} className="cp-mobile-nav" style={{
-            position:'fixed',inset:0,zIndex:65,background:'rgba(2,6,23,0.7)',backdropFilter:'blur(6px)',
+            position:'fixed',inset:0,zIndex:65,background:'rgba(15,23,42,0.45)',backdropFilter:'blur(4px)',
             display:'flex',alignItems:'flex-end',justifyContent:'center',padding:'12px 12px 74px',
           }}>
             <div onClick={e=>e.stopPropagation()} style={{
               width:'100%',maxWidth:420,borderRadius:20,padding:14,
-              background:'#0B1836',border:'1px solid rgba(99,102,241,0.3)',boxShadow:'0 20px 50px rgba(0,0,0,0.6)',
+              background:'#FFFFFF',border:'1px solid #E2E8F0',boxShadow:'0 20px 50px rgba(15,23,42,0.18)',
               display:'flex',flexDirection:'column',gap:6,
             }}>
               {[
@@ -2628,8 +2601,8 @@ export default function ClientDashboardPage() {
               ].map(({id,label,icon:Icon,badge})=>(
                 <button key={id} onClick={()=>{setTab(id);setMobileMoreOpen(false);}} style={{
                   display:'flex',alignItems:'center',gap:10,padding:'11px 13px',borderRadius:12,border:'none',cursor:'pointer',
-                  background:tab===id?'rgba(99,102,241,0.22)':'rgba(255,255,255,0.03)',
-                  color:tab===id?'#C4B5FD':'#E2E8F0',fontSize:13,fontWeight:700,textAlign:'left',
+                  background:tab===id?'#EFF6FF':'#F8FAFC',
+                  color:tab===id?'#1D4ED8':'#334155',fontSize:13,fontWeight:700,textAlign:'left',
                 }}>
                   <Icon size={16}/>
                   <span style={{flex:1}}>{label}</span>
@@ -2637,8 +2610,8 @@ export default function ClientDashboardPage() {
                 </button>
               ))}
               <button onClick={handleLogout} style={{
-                display:'flex',alignItems:'center',gap:10,padding:'11px 13px',borderRadius:12,border:'1px solid rgba(239,68,68,0.3)',cursor:'pointer',
-                background:'rgba(239,68,68,0.1)',color:'#F87171',fontSize:13,fontWeight:800,marginTop:4,
+                display:'flex',alignItems:'center',gap:10,padding:'11px 13px',borderRadius:12,border:'1px solid #FECACA',cursor:'pointer',
+                background:'#FEF2F2',color:'#DC2626',fontSize:13,fontWeight:800,marginTop:4,
               }}>
                 <LogOut size={16}/> Sign Out
               </button>
@@ -2649,7 +2622,6 @@ export default function ClientDashboardPage() {
         <style>{`
           @media(min-width:1024px){.cp-mobile-nav{display:none!important}.tb-brand{display:none!important}}
           @media(max-width:1023px){.cp-main-pad{padding:14px 12px 92px!important}.cp-header-pad{padding:0 14px!important}}
-          .brand-text{display:none}
         `}</style>
 
         {/* ── Page content ── */}
@@ -2663,20 +2635,20 @@ export default function ClientDashboardPage() {
           {TABS[tab]}
           {tab==='forms'&&(
             <div style={{display:'flex',flexDirection:'column',gap:12}}>
-              <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>My Forms</div>
+              <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>My Forms</div>
               {activeForm?(
                 <div style={{...cardSt,padding:'20px',display:'flex',flexDirection:'column',gap:14}}>
                   <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:10}}>
                     <div>
-                      <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>{activeForm.formType||'Requirement Form'}</div>
-                      <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {formatWhen(activeForm.sentAt)||'—'} · {activeForm.isCustom?'Custom form':'Standard checklist'}</div>
+                      <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>{activeForm.formType||'Requirement Form'}</div>
+                      <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Sent {formatWhen(activeForm.sentAt)||'—'} · {activeForm.isCustom?'Custom form':'Standard checklist'}</div>
                     </div>
                     <Chip status={activeForm.status}/>
                   </div>
                   {(activeForm.fields||[]).map(fld=>renderFormField(fld))}
                   {formError&&<div style={{display:'flex',alignItems:'center',gap:8,padding:'10px 14px',borderRadius:10,background:'#FEF2F2',border:'1px solid #FECACA',fontSize:13,color:'#DC2626'}}><AlertCircle size={14}/>{formError}</div>}
                   <div style={{display:'flex',gap:10}}>
-                    <button onClick={()=>{setActiveForm(null);setFormAnswers({});setFormError('');}} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid rgba(255,255,255,0.12)',background:'rgba(255,255,255,0.05)',cursor:'pointer',fontSize:14,fontWeight:600,color:'#94A3B8'}}>← Back</button>
+                    <button onClick={()=>{setActiveForm(null);setFormAnswers({});setFormError('');}} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid #E2E8F0',background:'#F8FAFC',cursor:'pointer',fontSize:14,fontWeight:600,color:'#64748B'}}>← Back</button>
                     <button disabled={formSubmitting} onClick={handleFormSubmit} style={{
                       flex:1,padding:'12px',borderRadius:12,border:'none',cursor:'pointer',fontSize:14,fontWeight:800,color:'#fff',
                       background:'linear-gradient(135deg,#4F46E5,#7C3AED)',boxShadow:'0 6px 18px rgba(79,70,229,0.45),inset 0 1px 0 rgba(255,255,255,0.25)',
@@ -2688,13 +2660,13 @@ export default function ClientDashboardPage() {
                 </div>
               ):(
                 <>
-                  {forms.length===0&&<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><ClipboardList size={36} style={{color:'#CBD5E1',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#94A3B8'}}>No forms sent yet.</div></div>}
+                  {forms.length===0&&<div style={{...cardSt,padding:'48px 24px',textAlign:'center'}}><ClipboardList size={36} style={{color:'#334155',margin:'0 auto 12px'}}/><div style={{fontSize:14,color:'#64748B'}}>No forms sent yet.</div></div>}
                   {forms.map(f=>(
                     <div key={f.id} style={{...cardSt,padding:'16px 20px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
                       <div style={{minWidth:0}}>
                         <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><Chip status={f.status}/></div>
-                        <div style={{fontSize:14,fontWeight:800,color:'#F1F5F9',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{f.formType||'Requirement Form'}</div>
-                        <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>Sent {formatWhen(f.sentAt)||'—'}{f.filledAt?` · Filled ${formatWhen(f.filledAt)}`:''}</div>
+                        <div style={{fontSize:14,fontWeight:800,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{f.formType||'Requirement Form'}</div>
+                        <div style={{fontSize:12,color:'#64748B',marginTop:2}}>Sent {formatWhen(f.sentAt)||'—'}{f.filledAt?` · Filled ${formatWhen(f.filledAt)}`:''}</div>
                       </div>
                       {f.status==='sent'?(
                         <button onClick={()=>{setActiveForm(f);setFormAnswers(f.answers||{});setFormError('');}} style={{
@@ -2710,7 +2682,7 @@ export default function ClientDashboardPage() {
                       ):(
                         <button onClick={()=>{setActiveForm(f);setFormAnswers(f.answers||{});setFormError('');}} style={{
                           padding:'10px 18px',borderRadius:12,cursor:'pointer',flexShrink:0,
-                          fontSize:13,fontWeight:700,color:'#A5B4FC',
+                          fontSize:13,fontWeight:700,color:'#4338CA',
                           background:'rgba(99,102,241,0.1)',border:'1px solid rgba(99,102,241,0.28)',transition:'all 0.15s',
                         }}
                           onMouseEnter={e=>e.currentTarget.style.background='rgba(99,102,241,0.22)'}
@@ -2720,7 +2692,7 @@ export default function ClientDashboardPage() {
                       )}
                     </div>
                   ))}
-                  <div style={{textAlign:'center',fontSize:12,color:'#94A3B8'}}>Submitted forms go straight to our team — we'll send your quotation next.</div>
+                  <div style={{textAlign:'center',fontSize:12,color:'#64748B'}}>Submitted forms go straight to our team — we'll send your quotation next.</div>
                 </>
               )}
             </div>
@@ -2732,36 +2704,36 @@ export default function ClientDashboardPage() {
                   <div style={{width:60,height:60,borderRadius:18,background:'linear-gradient(135deg,rgba(16,185,129,0.12),rgba(5,150,105,0.06))',border:'1px solid rgba(16,185,129,0.2)',display:'flex',alignItems:'center',justifyContent:'center'}}>
                     <CheckCircle2 size={28} style={{color:'#10B981'}}/>
                   </div>
-                  <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>Request Submitted!</div>
-                  <div style={{fontSize:13,color:'#94A3B8',maxWidth:280}}>Our team will review and send a quotation within 24 hours.</div>
+                  <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>Request Submitted!</div>
+                  <div style={{fontSize:13,color:'#64748B',maxWidth:280}}>Our team will review and send a quotation within 24 hours.</div>
                   <div style={{display:'flex',flexDirection:'column',gap:8,width:'100%',maxWidth:280,marginTop:4}}>
                     <button onClick={()=>{setReqDone(false);setTab('projects');}} style={{padding:'12px',borderRadius:12,border:'none',cursor:'pointer',fontSize:14,fontWeight:800,color:'#fff',background:'linear-gradient(135deg,#4F46E5,#7C3AED)',boxShadow:'0 6px 18px rgba(79,70,229,0.45),inset 0 1px 0 rgba(255,255,255,0.25)'}}>View My Projects</button>
-                    <button onClick={()=>setReqDone(false)} style={{padding:'10px',borderRadius:12,border:'none',cursor:'pointer',fontSize:13,fontWeight:600,color:'#94A3B8',background:'transparent'}}>Submit Another</button>
+                    <button onClick={()=>setReqDone(false)} style={{padding:'10px',borderRadius:12,border:'none',cursor:'pointer',fontSize:13,fontWeight:600,color:'#64748B',background:'transparent'}}>Submit Another</button>
                   </div>
                 </div>
               ):(
                 <>
-                  <div style={{fontSize:17,fontWeight:900,color:'#F1F5F9'}}>New Project Request</div>
+                  <div style={{fontSize:17,fontWeight:900,color:'#0F172A'}}>New Project Request</div>
                   <div style={{display:'flex',gap:6}}>
                     {[1,2].map(s=><div key={s} style={{height:5,borderRadius:3,flex:1,background:s<=step?'linear-gradient(90deg,#4F46E5,#7C3AED)':'rgba(255,255,255,0.12)',transition:'all 0.3s'}}/>)}
                   </div>
-                  <div style={{fontSize:12,color:'#94A3B8'}}>Step {step} of 2</div>
+                  <div style={{fontSize:12,color:'#64748B'}}>Step {step} of 2</div>
                   {step===1&&(
                     <div style={{...cardSt,padding:'20px'}}>
                       <div style={{display:'flex',flexDirection:'column',gap:14}}>
                         <div>
-                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Project Name <span style={{color:'#EF4444'}}>*</span></label>
+                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Project Name <span style={{color:'#EF4444'}}>*</span></label>
                           <input type="text" value={reqForm.projectTitle} onChange={e=>setReqForm(p=>({...p,projectTitle:e.target.value}))} placeholder="e.g. Restaurant POS System" autoFocus className={iCls}/>
                         </div>
                         <div>
-                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Type of Service <span style={{color:'#EF4444'}}>*</span></label>
+                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Type of Service <span style={{color:'#EF4444'}}>*</span></label>
                           <select value={reqForm.serviceType} onChange={e=>setReqForm(p=>({...p,serviceType:e.target.value}))} className={iCls} style={{appearance:'none',backgroundImage:selChevron,backgroundRepeat:'no-repeat',backgroundPosition:'right 14px center',paddingRight:40}}>
                             <option value="">Select a service...</option>
                             {REQ_SERVICES.map(s=><option key={s} value={s}>{s}</option>)}
                           </select>
                         </div>
                         <div>
-                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>What do you need? <span style={{color:'#EF4444'}}>*</span></label>
+                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>What do you need? <span style={{color:'#EF4444'}}>*</span></label>
                           <textarea rows={4} value={reqForm.description} onChange={e=>setReqForm(p=>({...p,description:e.target.value}))} placeholder="Describe your business and what you're trying to achieve..." className={iCls} style={{resize:'none'}}/>
                         </div>
                         <button type="button" disabled={!reqForm.projectTitle.trim()||!reqForm.serviceType||!reqForm.description.trim()} onClick={()=>setStep(2)} style={{
@@ -2778,14 +2750,14 @@ export default function ClientDashboardPage() {
                       <div style={{display:'flex',flexDirection:'column',gap:14}}>
                         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
                           <div>
-                            <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Timeline</label>
+                            <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Timeline</label>
                             <select value={reqForm.timeline} onChange={e=>setReqForm(p=>({...p,timeline:e.target.value}))} className={iCls} style={{appearance:'none',backgroundImage:selChevron,backgroundRepeat:'no-repeat',backgroundPosition:'right 14px center',paddingRight:40}}>
                               <option value="">Not sure</option>
                               {REQ_TIMELINES.map(t=><option key={t} value={t}>{t}</option>)}
                             </select>
                           </div>
                           <div>
-                            <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Budget</label>
+                            <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Budget</label>
                             <select value={reqForm.budget} onChange={e=>setReqForm(p=>({...p,budget:e.target.value}))} className={iCls} style={{appearance:'none',backgroundImage:selChevron,backgroundRepeat:'no-repeat',backgroundPosition:'right 14px center',paddingRight:40}}>
                               <option value="">Not sure</option>
                               {REQ_BUDGETS.map(b=><option key={b} value={b}>{b}</option>)}
@@ -2793,16 +2765,16 @@ export default function ClientDashboardPage() {
                           </div>
                         </div>
                         <div>
-                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Reference links <span style={{color:'#94A3B8',fontWeight:500}}>(optional)</span></label>
+                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Reference links <span style={{color:'#64748B',fontWeight:500}}>(optional)</span></label>
                           <input type="text" value={reqForm.references} onChange={e=>setReqForm(p=>({...p,references:e.target.value}))} placeholder="e.g. https://example.com" className={iCls}/>
                         </div>
                         <div>
-                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#CBD5E1',marginBottom:6}}>Any other notes <span style={{color:'#94A3B8',fontWeight:500}}>(optional)</span></label>
+                          <label style={{display:'block',fontSize:13,fontWeight:700,color:'#334155',marginBottom:6}}>Any other notes <span style={{color:'#64748B',fontWeight:500}}>(optional)</span></label>
                           <textarea rows={2} value={reqForm.extraNotes} onChange={e=>setReqForm(p=>({...p,extraNotes:e.target.value}))} placeholder="Anything else we should know..." className={iCls} style={{resize:'none'}}/>
                         </div>
                         {reqError&&<div style={{display:'flex',alignItems:'center',gap:8,padding:'10px 14px',borderRadius:10,background:'#FEF2F2',border:'1px solid #FECACA',fontSize:13,color:'#DC2626'}}><AlertCircle size={14}/>{reqError}</div>}
                         <div style={{display:'flex',gap:10}}>
-                          <button onClick={()=>setStep(1)} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid rgba(255,255,255,0.12)',background:'rgba(255,255,255,0.05)',cursor:'pointer',fontSize:14,fontWeight:600,color:'#94A3B8'}}>← Back</button>
+                          <button onClick={()=>setStep(1)} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid #E2E8F0',background:'#F8FAFC',cursor:'pointer',fontSize:14,fontWeight:600,color:'#64748B'}}>← Back</button>
                           <button disabled={reqSubmitting} onClick={submitReq} style={{
                             flex:1,padding:'12px',borderRadius:12,border:'none',cursor:'pointer',fontSize:14,fontWeight:800,color:'#fff',
                             background:'linear-gradient(135deg,#4F46E5,#7C3AED)',boxShadow:'0 6px 18px rgba(79,70,229,0.45),inset 0 1px 0 rgba(255,255,255,0.25)',
@@ -2824,13 +2796,13 @@ export default function ClientDashboardPage() {
       {/* Session Report Modal */}
       {showReport&&reportSid&&reportProj&&(
         <div style={{position:'fixed',inset:0,zIndex:50,display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:'rgba(15,23,42,0.6)',backdropFilter:'blur(8px)'}}>
-          <div style={{width:'100%',maxWidth:540,background:'#1E293B',borderRadius:24,boxShadow:'0 25px 80px rgba(0,0,0,0.5)',overflow:'hidden',maxHeight:'85vh',display:'flex',flexDirection:'column',border:'1px solid rgba(255,255,255,0.1)'}}>
-            <div style={{padding:'18px 20px',borderBottom:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'space-between',alignItems:'center',background:'linear-gradient(135deg,rgba(99,102,241,0.16),rgba(124,58,237,0.09))'}}>
+          <div style={{width:'100%',maxWidth:540,background:'#FFFFFF',borderRadius:24,boxShadow:'0 25px 80px rgba(15,23,42,0.22)',overflow:'hidden',maxHeight:'85vh',display:'flex',flexDirection:'column',border:'1px solid #E2E8F0'}}>
+            <div style={{padding:'18px 20px',borderBottom:'1px solid #E2E8F0',display:'flex',justifyContent:'space-between',alignItems:'center',background:'linear-gradient(135deg,rgba(99,102,241,0.16),rgba(124,58,237,0.09))'}}>
               <div>
-                <div style={{fontSize:15,fontWeight:800,color:'#F1F5F9'}}>📋 Session Report — {reportSid}</div>
-                <div style={{fontSize:12,color:'#94A3B8',marginTop:2}}>{reportProj.title} · {messages.filter(m=>m.sessionId===reportSid).length} messages</div>
+                <div style={{fontSize:15,fontWeight:800,color:'#0F172A'}}>📋 Session Report — {reportSid}</div>
+                <div style={{fontSize:12,color:'#64748B',marginTop:2}}>{reportProj.title} · {messages.filter(m=>m.sessionId===reportSid).length} messages</div>
               </div>
-              <button onClick={()=>setShowReport(false)} style={{width:28,height:28,borderRadius:8,background:'rgba(255,255,255,0.07)',border:'none',cursor:'pointer',fontSize:15,color:'#94A3B8',display:'flex',alignItems:'center',justifyContent:'center'}}>✕</button>
+              <button onClick={()=>setShowReport(false)} style={{width:28,height:28,borderRadius:8,background:'rgba(255,255,255,0.07)',border:'none',cursor:'pointer',fontSize:15,color:'#64748B',display:'flex',alignItems:'center',justifyContent:'center'}}>✕</button>
             </div>
             <div style={{flex:1,overflowY:'auto',padding:'16px 20px',display:'flex',flexDirection:'column',gap:12}}>
               {messages.filter(m=>m.sessionId===reportSid).map((msg,i)=>{
@@ -2843,10 +2815,10 @@ export default function ClientDashboardPage() {
                     </div>
                     <div style={{flex:1,textAlign:isMe?'right':'left'}}>
                       <div style={{display:'flex',gap:6,justifyContent:isMe?'flex-end':'flex-start',marginBottom:3}}>
-                        <span style={{fontSize:11,fontWeight:600,color:'#94A3B8'}}>{isMe?'You':msg.senderName}</span>
-                        <span style={{fontSize:11,color:'#CBD5E1'}}>{time}</span>
+                        <span style={{fontSize:11,fontWeight:600,color:'#64748B'}}>{isMe?'You':msg.senderName}</span>
+                        <span style={{fontSize:11,color:'#334155'}}>{time}</span>
                       </div>
-                      <div style={{display:'inline-block',padding:'8px 14px',borderRadius:12,fontSize:13,lineHeight:1.5,background:isMe?'rgba(99,102,241,0.22)':'rgba(255,255,255,0.06)',color:isMe?'#C7D2FE':'#CBD5E1',border:`1px solid ${isMe?'rgba(99,102,241,0.35)':'rgba(255,255,255,0.08)'}`}}>
+                      <div style={{display:'inline-block',padding:'8px 14px',borderRadius:12,fontSize:13,lineHeight:1.5,background:isMe?'#EFF6FF':'#F8FAFC',color:isMe?'#1E40AF':'#0F172A',border:`1px solid ${isMe?'#BFDBFE':'#E2E8F0'}`}}>
                         {msg.text}
                       </div>
                     </div>
@@ -2854,9 +2826,9 @@ export default function ClientDashboardPage() {
                 );
               })}
             </div>
-            <div style={{padding:'14px 20px',borderTop:'1px solid rgba(255,255,255,0.08)',display:'flex',gap:10}}>
+            <div style={{padding:'14px 20px',borderTop:'1px solid #E2E8F0',display:'flex',gap:10}}>
               <button onClick={()=>navigator.clipboard.writeText(messages.filter(m=>m.sessionId===reportSid).map(m=>`[${m.timestamp?.toDate?.()?.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})||''}] ${m.senderRole==='client'?'You':m.senderName}: ${m.text}`).join('\n'))}
-                style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid rgba(255,255,255,0.12)',background:'rgba(255,255,255,0.05)',cursor:'pointer',fontSize:13,fontWeight:700,color:'#A5B4FC',display:'flex',alignItems:'center',justifyContent:'center',gap:6,transition:'all 0.15s'}}
+                style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid #E2E8F0',background:'#F8FAFC',cursor:'pointer',fontSize:13,fontWeight:700,color:'#4338CA',display:'flex',alignItems:'center',justifyContent:'center',gap:6,transition:'all 0.15s'}}
                 onMouseEnter={e=>e.currentTarget.style.background='rgba(99,102,241,0.22)'}
                 onMouseLeave={e=>e.currentTarget.style.background='#F8FAFC'}>
                 <FileText size={13}/> Copy
@@ -2880,8 +2852,8 @@ export default function ClientDashboardPage() {
           padding:16,background:'rgba(15,23,42,0.8)',backdropFilter:'blur(10px)'
         }}>
           <div style={{
-            width:'100%',maxWidth:640,background:'#1E293B',borderRadius:24,border:'1px solid rgba(255,255,255,0.12)',
-            boxShadow:'0 25px 80px rgba(0,0,0,0.6)',overflow:'hidden',display:'flex',flexDirection:'column'
+            width:'100%',maxWidth:640,background:'#FFFFFF',borderRadius:24,border:'1px solid #E2E8F0',
+            boxShadow:'0 25px 80px rgba(15,23,42,0.22)',overflow:'hidden',display:'flex',flexDirection:'column'
           }}>
             {/* Printable Receipt Body */}
             <div id="printable-receipt" style={{padding:'36px',background:'#FFFFFF',color:'#0F172A',fontFamily:'system-ui, -apple-system, sans-serif'}}>
@@ -2957,10 +2929,10 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Modal Actions */}
-            <div style={{padding:'16px 24px',background:'#182238',borderTop:'1px solid rgba(255,255,255,0.08)',display:'flex',justifyContent:'flex-end',gap:12}}>
+            <div style={{padding:'16px 24px',background:'#182238',borderTop:'1px solid #E2E8F0',display:'flex',justifyContent:'flex-end',gap:12}}>
               <button onClick={()=>setReceiptModal(null)} style={{
-                padding:'10px 18px',borderRadius:12,border:'1px solid rgba(255,255,255,0.12)',background:'rgba(255,255,255,0.05)',
-                color:'#94A3B8',fontWeight:700,fontSize:13,cursor:'pointer'
+                padding:'10px 18px',borderRadius:12,border:'1px solid #E2E8F0',background:'#F8FAFC',
+                color:'#64748B',fontWeight:700,fontSize:13,cursor:'pointer'
               }}>
                 Close
               </button>

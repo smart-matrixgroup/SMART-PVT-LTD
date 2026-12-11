@@ -145,7 +145,7 @@ export default function SignaturePad({ value = '', onChange, height = 140 }) {
         }} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 10.5, color: '#94A3B8' }}>
+        <span style={{ fontSize: 10.5, color: '#64748B' }}>
           Digital signature will be attached to your accepted quotation
         </span>
         <button
@@ -157,9 +157,9 @@ export default function SignaturePad({ value = '', onChange, height = 140 }) {
             gap: 4,
             padding: '4px 10px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.14)',
-            background: 'rgba(255,255,255,0.06)',
-            color: '#CBD5E1',
+            border: '1px solid #CBD5E1',
+            background: '#F1F5F9',
+            color: '#334155',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
