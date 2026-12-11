@@ -15,7 +15,7 @@ import HomePage from './pages/HomePage';
 const AboutPage           = lazy(() => import('./pages/AboutPage'));
 const ServicesPage        = lazy(() => import('./pages/ServicesPage'));
 const ServiceDetailPage   = lazy(() => import('./pages/ServiceDetailPage'));
-const QrServicePage       = lazy(() => import('./pages/QrServicePage'));
+const QrServicePage       = lazy(() => import('./pages/QRServicePage'));
 const SolutionsPage       = lazy(() => import('./pages/SolutionsPage'));
 const ProjectsPage        = lazy(() => import('./pages/ProjectsPage'));
 const ProjectDetailPage   = lazy(() => import('./pages/ProjectDetailPage'));
