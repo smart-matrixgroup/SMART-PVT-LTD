@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Bell, Search, Menu, X, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Search, Menu, X, ChevronRight, LogOut } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { DEFAULT_ACCENT } from '../config/moduleAccents';
 
 const hexA = (hex, a) => {
@@ -9,11 +11,18 @@ const hexA = (hex, a) => {
 };
 
 export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCollapsed, notifications = [], onMarkAllRead, onNotifClick, actions, accent = DEFAULT_ACCENT }) {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [showNotifs, setShowNotifs] = useState(false);
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const unreadCount = notifications.filter(n => !n.read).length;
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+
+  const handleMobileLogout = async () => {
+    await logout();
+    navigate('/admin');
+  };
 
   return (
     <header style={{
@@ -196,6 +205,28 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
           </div>
         )}
       </div>
+
+      {/* Mobile Sign Out button */}
+      {isMobile && (
+        <button
+          onClick={handleMobileLogout}
+          title="Sign out"
+          aria-label="Sign out"
+          style={{
+            background: 'rgba(240,90,103,0.14)',
+            border: '1px solid rgba(240,90,103,0.35)',
+            borderRadius: 8,
+            padding: '6px 8px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            color: '#F05A67',
+          }}
+        >
+          <LogOut size={15} />
+        </button>
+      )}
 
       {/* Custom action buttons */}
       {actions && <div style={{ display: 'flex', gap: 8 }}>{actions}</div>}

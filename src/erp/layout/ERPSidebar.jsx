@@ -210,8 +210,11 @@ export default function ERPSidebar({ badges = {}, collapsed, onToggle }) {
       </nav>
 
       {/* Admin badge */}
-      <div className={`flex items-center gap-3 px-3 py-3 ${collapsed ? 'justify-center' : ''}`}
-        style={{ borderTop: '1px solid rgba(32,52,93,0.5)' }}>
+      <div className={`flex items-center gap-3 px-3 py-3 erp-sidebar-footer ${collapsed ? 'justify-center' : ''}`}
+        style={{
+          borderTop: '1px solid rgba(32,52,93,0.5)',
+          paddingBottom: typeof window !== 'undefined' && window.innerWidth < 768 ? 74 : 12,
+        }}>
         <div style={{
           width: 32, height: 32, borderRadius: 8, flexShrink: 0,
           background: 'linear-gradient(135deg, #0066FF, #00D9FF)',
