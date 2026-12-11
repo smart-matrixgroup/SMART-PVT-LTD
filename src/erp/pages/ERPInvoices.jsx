@@ -1030,6 +1030,24 @@ export default function ERPInvoices() {
     }
   };
 
+  const handleDeleteProof = async (proof) => {
+    if (!proof?.id) return;
+    if (!live) {
+      setProofs(p => p.filter(x => x.id !== proof.id));
+      return;
+    }
+    setBusy(true);
+    try {
+      await deleteDoc(doc(db, 'paymentProofs', proof.id));
+      setNotice({ kind: 'ok', msg: `Deleted client receipt "${proof.fileName || proof.clientName || 'entry'}".` });
+    } catch (e) {
+      console.error(e);
+      setNotice({ kind: 'error', msg: e.message || 'Could not delete client receipt.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pendingInvoice = invoices.find(i => i.id === markPaidId);
   // Balance + quotation shown on the open receipt.
   const receiptBalance = receipt ? (receipt.balance ?? balanceOf(receipt)) : null;
@@ -1432,6 +1450,9 @@ export default function ERPInvoices() {
                       <XCircle size={11} /> Reject
                     </ERPBtn>
                   )}
+                  <ERPBtn size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteProof(p)} title="Delete this client payment receipt entry">
+                    <Trash2 size={11} /> Delete
+                  </ERPBtn>
                 </div>
               );
             })}
