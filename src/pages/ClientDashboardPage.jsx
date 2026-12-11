@@ -963,12 +963,12 @@ export default function ClientDashboardPage() {
     </div>
   );
 
-  // shared card style — crisp white card with subtle elevation
+  // shared card style — soft elevated white card on cool slate canvas
   const cardSt={
     background:'#FFFFFF',
     borderRadius:18,
-    border:'1px solid #E2E8F0',
-    boxShadow:'0 1px 3px rgba(15,23,42,0.05), 0 8px 24px rgba(15,23,42,0.04)',
+    border:'1px solid #DCE4EF',
+    boxShadow:'0 2px 6px rgba(15,23,42,0.04), 0 10px 24px rgba(15,23,42,0.04)',
     overflow:'hidden',
     transition:'all 0.2s',
   };
@@ -1003,34 +1003,34 @@ export default function ClientDashboardPage() {
 
         {/* Welcome card */}
         <div style={{
-          borderRadius:24,padding:'22px 24px',position:'relative',overflow:'hidden',
-          background:'linear-gradient(135deg,#4F46E5 0%,#6D28D9 40%,#7C3AED 100%)',
-          boxShadow:'0 8px 32px rgba(79,70,229,0.35)',
+          borderRadius:22,padding:'22px 24px',position:'relative',overflow:'hidden',
+          background:'linear-gradient(135deg,#0F172A 0%,#1E3A8A 55%,#3730A3 100%)',
+          boxShadow:'0 10px 30px rgba(15,23,42,0.18)',
         }}>
-          <div style={{position:'absolute',top:-30,right:-20,width:160,height:160,borderRadius:'50%',background:'#F8FAFC'}}/>
-          <div style={{position:'absolute',bottom:-40,right:40,width:100,height:100,borderRadius:'50%',background:'rgba(255,255,255,0.04)'}}/>
-          <div style={{position:'absolute',top:0,left:0,right:0,height:1,background:'rgba(255,255,255,0.15)'}}/>
+          <div style={{position:'absolute',top:-36,right:-24,width:160,height:160,borderRadius:'50%',background:'rgba(255,255,255,0.07)',pointerEvents:'none'}}/>
+          <div style={{position:'absolute',bottom:-44,right:44,width:110,height:110,borderRadius:'50%',background:'rgba(255,255,255,0.05)',pointerEvents:'none'}}/>
+          <div style={{position:'absolute',top:0,left:0,right:0,height:1,background:'rgba(255,255,255,0.16)'}}/>
           <div style={{position:'relative',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:12}}>
             <div>
-              <div style={{color:'rgba(199,210,254,0.8)',fontSize:12,fontWeight:600,marginBottom:4}}>Welcome back 👋</div>
-              <div style={{color:'#fff',fontSize:26,fontWeight:900,lineHeight:1.2}}>{client.name}</div>
-              <div style={{color:'rgba(199,210,254,0.7)',fontSize:13,marginTop:3}}>{client.company}</div>
+              <div style={{color:'#CBD5E1',fontSize:12,fontWeight:600,marginBottom:4}}>Welcome back 👋</div>
+              <div style={{color:'#FFFFFF',fontSize:24,fontWeight:900,lineHeight:1.2}}>{client.name}</div>
+              <div style={{color:'#94A3B8',fontSize:12.5,marginTop:3}}>{client.company}</div>
             </div>
             <div style={{textAlign:'right',flexShrink:0}}>
-              <div style={{fontSize:10,fontWeight:700,letterSpacing:'1px',color:'rgba(199,210,254,0.6)',textTransform:'uppercase',marginBottom:4}}>Client ID</div>
+              <div style={{fontSize:10,fontWeight:700,letterSpacing:'1px',color:'#CBD5E1',textTransform:'uppercase',marginBottom:4}}>Client ID</div>
               <div style={{
-                fontSize:12,fontWeight:800,color:'#C7D2FE',
-                background:'rgba(255,255,255,0.12)',padding:'4px 10px',borderRadius:8,
-                border:'1px solid rgba(255,255,255,0.15)',fontFamily:'monospace',letterSpacing:'0.5px',
+                fontSize:12,fontWeight:800,color:'#E0E7FF',
+                background:'rgba(255,255,255,0.14)',padding:'4px 10px',borderRadius:8,
+                border:'1px solid rgba(255,255,255,0.22)',fontFamily:'monospace',letterSpacing:'0.5px',
               }}>{uid?.slice(0,8).toUpperCase()}</div>
             </div>
           </div>
           {/* Mini stats row */}
-          <div style={{display:'flex',gap:24,marginTop:20,paddingTop:16,borderTop:'1px solid rgba(255,255,255,0.1)'}}>
-            {[{l:'Active',v:active.length,c:'#A5F3FC'},{l:'Completed',v:completed.length,c:'#BBF7D0'},{l:'Total',v:projects.length,c:'#DDD6FE'}].map(s=>(
+          <div style={{display:'flex',gap:24,marginTop:18,paddingTop:14,borderTop:'1px solid rgba(255,255,255,0.12)'}}>
+            {[{l:'Active',v:active.length,c:'#7DD3FC'},{l:'Completed',v:completed.length,c:'#6EE7B7'},{l:'Total',v:projects.length,c:'#C7D2FE'}].map(s=>(
               <div key={s.l}>
                 <div style={{fontSize:22,fontWeight:900,color:s.c,lineHeight:1}}>{s.v}</div>
-                <div style={{fontSize:11,color:'rgba(199,210,254,0.65)',marginTop:2}}>{s.l}</div>
+                <div style={{fontSize:11,color:'#CBD5E1',marginTop:2}}>{s.l}</div>
               </div>
             ))}
           </div>
@@ -1041,32 +1041,32 @@ export default function ClientDashboardPage() {
         {/* 6-Card Summary Grid (Projects, Quotations, Total Quoted, Paid, Balance Due, Messages) */}
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))',gap:12}}>
           {/* Projects */}
-          <button onClick={()=>setTab('projects')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
+          <button onClick={()=>setTab('projects')} style={{...cardSt,padding:'15px 16px',textAlign:'left',cursor:'pointer',borderTop:'3px solid #2563EB'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Projects</span>
-              <FolderKanban size={16} style={{color:'#818CF8'}}/>
+              <span style={{fontSize:12,fontWeight:700,color:'#475569'}}>Projects</span>
+              <span style={{width:28,height:28,borderRadius:8,background:'#EFF6FF',display:'inline-flex',alignItems:'center',justifyContent:'center'}}><FolderKanban size={15} style={{color:'#2563EB'}}/></span>
             </div>
             <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{projects.length}</div>
-            <div style={{fontSize:11,color:'#818CF8',marginTop:4,fontWeight:600}}>{activeCount} active · {completedCount} completed</div>
+            <div style={{fontSize:11,color:'#2563EB',marginTop:4,fontWeight:600}}>{activeCount} active · {completedCount} completed</div>
           </button>
 
           {/* Quotations */}
-          <button onClick={()=>setTab('quotation')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
+          <button onClick={()=>setTab('quotation')} style={{...cardSt,padding:'15px 16px',textAlign:'left',cursor:'pointer',borderTop:'3px solid #6366F1'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Quotations</span>
-              <Receipt size={16} style={{color:'#A78BFA'}}/>
+              <span style={{fontSize:12,fontWeight:700,color:'#475569'}}>Quotations</span>
+              <span style={{width:28,height:28,borderRadius:8,background:'#EEF2FF',display:'inline-flex',alignItems:'center',justifyContent:'center'}}><Receipt size={15} style={{color:'#4F46E5'}}/></span>
             </div>
             <div style={{fontSize:22,fontWeight:900,color:'#0F172A'}}>{quotes.length || projects.filter(p=>p.quotation).length}</div>
-            <div style={{fontSize:11,color:quoteSentCount>0?'#F59E0B':'#94A3B8',marginTop:4,fontWeight:600}}>
+            <div style={{fontSize:11,color:quoteSentCount>0?'#D97706':'#64748B',marginTop:4,fontWeight:600}}>
               {quoteSentCount>0 ? `${quoteSentCount} pending review` : 'All reviewed'}
             </div>
           </button>
 
           {/* Total Quoted */}
-          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
+          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'15px 16px',textAlign:'left',cursor:'pointer',borderTop:'3px solid #0284C7'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Quoted</span>
-              <TrendingUp size={16} style={{color:'#60A5FA'}}/>
+              <span style={{fontSize:12,fontWeight:700,color:'#475569'}}>Total Quoted</span>
+              <span style={{width:28,height:28,borderRadius:8,background:'#E0F2FE',display:'inline-flex',alignItems:'center',justifyContent:'center'}}><TrendingUp size={15} style={{color:'#0284C7'}}/></span>
             </div>
             <div style={{fontSize:18,fontWeight:900,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {formatLKR(totalQuoted)}
@@ -1075,29 +1075,29 @@ export default function ClientDashboardPage() {
           </button>
 
           {/* Total Paid */}
-          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
+          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'15px 16px',textAlign:'left',cursor:'pointer',borderTop:'3px solid #059669'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Total Paid</span>
-              <DollarSign size={16} style={{color:'#34D399'}}/>
+              <span style={{fontSize:12,fontWeight:700,color:'#475569'}}>Total Paid</span>
+              <span style={{width:28,height:28,borderRadius:8,background:'#ECFDF5',display:'inline-flex',alignItems:'center',justifyContent:'center'}}><DollarSign size={15} style={{color:'#059669'}}/></span>
             </div>
-            <div style={{fontSize:18,fontWeight:900,color:'#34D399',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+            <div style={{fontSize:18,fontWeight:900,color:'#059669',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {formatLKR(totalPaid)}
             </div>
-            <div style={{fontSize:11,color:'#10B981',marginTop:4,fontWeight:600}}>
+            <div style={{fontSize:11,color:'#059669',marginTop:4,fontWeight:600}}>
               {payments.length} receipt{payments.length!==1?'s':''}
             </div>
           </button>
 
           {/* Balance Due */}
-          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'16px',textAlign:'left',cursor:'pointer'}}>
+          <button onClick={()=>setTab('payments')} style={{...cardSt,padding:'15px 16px',textAlign:'left',cursor:'pointer',borderTop:`3px solid ${balanceDue>0?'#DC2626':'#059669'}`}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-              <span style={{fontSize:12,fontWeight:600,color:'#64748B'}}>Balance Due</span>
-              <CreditCard size={16} style={{color:balanceDue>0?'#F87171':'#34D399'}}/>
+              <span style={{fontSize:12,fontWeight:700,color:'#475569'}}>Balance Due</span>
+              <span style={{width:28,height:28,borderRadius:8,background:balanceDue>0?'#FEF2F2':'#ECFDF5',display:'inline-flex',alignItems:'center',justifyContent:'center'}}><CreditCard size={15} style={{color:balanceDue>0?'#DC2626':'#059669'}}/></span>
             </div>
-            <div style={{fontSize:18,fontWeight:900,color:balanceDue>0?'#F87171':'#34D399',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+            <div style={{fontSize:18,fontWeight:900,color:balanceDue>0?'#DC2626':'#059669',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {formatLKR(balanceDue)}
             </div>
-            <div style={{fontSize:11,color:balanceDue>0?'#FCA5A5':'#34D399',marginTop:4,fontWeight:600}}>
+            <div style={{fontSize:11,color:balanceDue>0?'#DC2626':'#059669',marginTop:4,fontWeight:600}}>
               {balanceDue>0?'Payment pending':'Settled in full'}
             </div>
           </button>
@@ -2437,7 +2437,7 @@ export default function ClientDashboardPage() {
 
   // ── LAYOUT (White Mode) ───────────────────────────────────────
   return(
-    <div className="cp-light-root" style={{minHeight:'100vh',display:'flex',background:'#F8FAFC',color:'#0F172A'}}>
+    <div className="cp-light-root" style={{minHeight:'100vh',display:'flex',background:'#EEF2F7',color:'#0F172A'}}>
       <SEO title="My Dashboard" description="SMART Pvt Ltd client portal." noIndex/>
       <style>{`
         @keyframes spin{to{transform:rotate(360deg)}}
@@ -2478,10 +2478,10 @@ export default function ClientDashboardPage() {
         {/* ── TOPBAR ── */}
         <header className="cp-header-pad" style={{
           position:'sticky',top:0,zIndex:40,
-          background:'rgba(255,255,255,0.94)',
+          background:'rgba(248,250,252,0.94)',
           backdropFilter:'blur(16px)',
           WebkitBackdropFilter:'blur(16px)',
-          borderBottom:'1px solid #E2E8F0',
+          borderBottom:'1px solid #DCE4EF',
           padding:'0 24px',
           height:60,
           display:'flex',
