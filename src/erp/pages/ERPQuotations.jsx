@@ -75,7 +75,7 @@ async function nextNumber(counterName, prefix) {
 }
 
 const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Card', 'Online'];
-const FILTERS = ['All', 'Draft', 'Sent', 'Accepted', 'Advance Paid', 'In Progress', 'Completed'];
+const FILTERS = ['All', 'Draft', 'Sent', 'Signed', 'Accepted', 'Advance Paid', 'In Progress', 'Completed'];
 // Longer display wording for lifecycle statuses (per spec)
 const STATUS_LABEL = { 'In Progress': 'In Progress / Balance Due', 'Completed': 'Fully Paid / Completed' };
 
@@ -370,6 +370,7 @@ export default function ERPQuotations() {
   const [payments,   setPayments]   = useState([]);
   const [devPayments,setDevPayments]= useState(live ? [] : DEV_PAYMENTS);
   const [proofs,     setProofs]     = useState([]);     // advance-payment receipt photos from client
+  const [pendingProofs, setPendingProofs] = useState([]); // all unreviewed bank slips across quotations
 
   const [filter,     setFilter]     = useState('All');
   const [view,       setView]       = useState('list');   // 'list' | 'form'
@@ -521,10 +522,25 @@ export default function ERPQuotations() {
     }, e => { console.error('paymentProofs listener error', e); });
   }, [selected, live]);
 
+  // ── All pending bank slips awaiting Admin approval ──────────────
+  useEffect(() => {
+    if (!live) { setPendingProofs([]); return; }
+    const q = query(collection(db, 'paymentProofs'), where('status', '==', 'New'));
+    return onSnapshot(q, snap => {
+      setPendingProofs(snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt)));
+    }, e => { console.error('pendingProofs listener error', e); });
+  }, [live]);
+
   // ── Derived ──────────────────────────────────────────────────────
-  const filtered = filter === 'All' ? quotes : quotes.filter(q => q.status === filter);
+  const filtered = filter === 'All'
+    ? quotes
+    : filter === 'Signed'
+      ? quotes.filter(q => !!q.clientSignatureDataUrl)
+      : quotes.filter(q => q.status === filter);
   const counts   = Object.fromEntries(FILTERS.map(f =>
-    [f, f === 'All' ? quotes.length : quotes.filter(q => q.status === f).length]));
+    [f, f === 'All' ? quotes.length : f === 'Signed' ? quotes.filter(q => !!q.clientSignatureDataUrl).length : quotes.filter(q => q.status === f).length]));
+  const signedQuotes = quotes.filter(q => !!q.clientSignatureDataUrl && q.status === 'Accepted');
 
   const sel        = quotes.find(q => q.id === selected) || null;
   // Latest copy of the open quotation for timers that fire after this render.
@@ -1123,7 +1139,7 @@ We've received your payment — thank you! 🙏
   // ── Client-uploaded advance payment receipts ─────────────────────
   // Verify marks the photo approved (then use Record Payment to stamp
   // Advance Paid); Reject sends the client a reason so they re-upload.
-  const reviewProof = async (p, status) => {
+  const reviewProof = async (p, status, { openPaymentAfter = false } = {}) => {
     let reviewNote = '';
     if (status === 'Rejected') {
       const reason = window.prompt('Reason for rejection (shown to the client):', 'Receipt not readable — please upload a clearer photo.');
@@ -1131,7 +1147,27 @@ We've received your payment — thank you! 🙏
       reviewNote = reason || 'The receipt could not be verified.';
     }
     try {
-      await updateDoc(doc(db, 'paymentProofs', p.id), { status, reviewNote, reviewedAt: serverTimestamp() });
+      await updateDoc(doc(db, 'paymentProofs', p.id), {
+        status,
+        reviewNote,
+        reviewedBy: adminName,
+        reviewedAt: serverTimestamp(),
+      });
+      if (status === 'Verified' && openPaymentAfter && p.quotationId) {
+        const targetQ = quotes.find(x => x.id === p.quotationId);
+        if (targetQ) {
+          setSelected(targetQ.id);
+          setPayForm({
+            amount: String(toInt(p.amount) || ''),
+            date: todayISO(),
+            method: 'Bank Transfer',
+            reference: p.note || p.quotationNo || '',
+            notes: `Advance slip verified by ${adminName}`,
+          });
+          setPayError('');
+          setPayOpen(true);
+        }
+      }
     } catch (e) { console.error('Failed to review payment receipt', e); }
   };
 
@@ -1985,6 +2021,87 @@ We've received your payment — thank you! 🙏
               )}
             </div>
           </ERPPanel>
+
+          {/* ── Dedicated Client Signatures & Pending Admin Approvals Inbox ── */}
+          {(pendingProofs.length > 0 || signedQuotes.length > 0) && (
+            <ERPPanel style={{ borderColor: 'rgba(24,199,122,0.35)', background: 'linear-gradient(135deg, rgba(6,17,43,0.95), rgba(10,32,68,0.9))' }}>
+              <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 900, color: C.text }}>
+                      ✍️ Client E-Signatures & Pending Admin Approvals
+                    </span>
+                    {pendingProofs.length > 0 && (
+                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'rgba(245,185,66,0.16)', color: C.amber, border: '1px solid rgba(245,185,66,0.4)' }}>
+                        {pendingProofs.length} slip{pendingProofs.length > 1 ? 's' : ''} awaiting your approval
+                      </span>
+                    )}
+                    {signedQuotes.length > 0 && (
+                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'rgba(24,199,122,0.14)', color: C.green, border: '1px solid rgba(24,199,122,0.35)' }}>
+                        {signedQuotes.length} signed
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize: 10.5, color: C.muted }}>
+                    Nothing is recorded automatically — advance & invoices move only after Admin approval.
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 10 }}>
+                  {pendingProofs.map(p => (
+                    <div key={p.id} style={{
+                      padding: '10px 12px', borderRadius: 12,
+                      background: 'rgba(245,185,66,0.07)', border: '1px solid rgba(245,185,66,0.32)',
+                      display: 'flex', flexDirection: 'column', gap: 8,
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 800, color: C.text }}>
+                            💳 {p.clientName || 'Client'} · <span style={{ color: C.amber }}>{formatLKR(p.amount)}</span>
+                          </div>
+                          <div style={{ fontSize: 10, color: C.cyan, fontFamily: 'monospace' }}>
+                            {p.quotationNo || 'Quotation'} · Bank Transfer Slip
+                          </div>
+                        </div>
+                        <PrivateFileLink file={{ name: p.fileName || 'Slip', path: p.filePath, url: p.fileUrl }} label="View Slip" style={{ color: C.cyan, fontSize: 10.5 }} />
+                      </div>
+                      {p.note && <div style={{ fontSize: 10.5, color: C.subtle }}>Ref: {p.note}</div>}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <ERPBtn size="sm" variant="success" onClick={() => reviewProof(p, 'Verified', { openPaymentAfter: true })} style={{ flex: 1, justifyContent: 'center' }}>
+                          <CheckCircle2 size={11} /> Approve & Record Advance
+                        </ERPBtn>
+                        <ERPBtn size="sm" variant="danger" onClick={() => reviewProof(p, 'Rejected')}>
+                          <XCircle size={11} /> Reject
+                        </ERPBtn>
+                      </div>
+                    </div>
+                  ))}
+
+                  {signedQuotes.map(sq => (
+                    <div key={`sig-${sq.id}`} onClick={() => setSelected(sq.id)} style={{
+                      padding: '10px 12px', borderRadius: 12, cursor: 'pointer',
+                      background: 'rgba(24,199,122,0.07)', border: '1px solid rgba(24,199,122,0.3)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                    }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 800, color: C.green }}>
+                          ✍️ Signed · {sq.quotationNo || sq.id}
+                        </div>
+                        <div style={{ fontSize: 11, color: C.text, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {sq.clientSignedBy || sq.clientName}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.muted }}>
+                          {sq.clientSignedAt ? fmtDate(sq.clientSignedAt) : 'Accepted'} · {formatLKR(sq.totalAmount)}
+                        </div>
+                      </div>
+                      <img src={sq.clientSignatureDataUrl} alt="Signature"
+                        style={{ height: 34, width: 'auto', maxWidth: 96, background: '#fff', borderRadius: 6, padding: '2px 6px', objectFit: 'contain', flexShrink: 0 }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </ERPPanel>
+          )}
         </div>
         </>
       )}
@@ -2018,6 +2135,87 @@ We've received your payment — thank you! 🙏
             </div>
           </ERPPanel>
 
+          {/* ── Dedicated Client Signatures & Pending Admin Approvals Inbox ── */}
+          {(pendingProofs.length > 0 || signedQuotes.length > 0) && (
+            <ERPPanel style={{ borderColor: 'rgba(24,199,122,0.35)', background: 'linear-gradient(135deg, rgba(6,17,43,0.95), rgba(10,32,68,0.9))' }}>
+              <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 900, color: C.text }}>
+                      ✍️ Client E-Signatures & Pending Admin Approvals
+                    </span>
+                    {pendingProofs.length > 0 && (
+                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'rgba(245,185,66,0.16)', color: C.amber, border: '1px solid rgba(245,185,66,0.4)' }}>
+                        {pendingProofs.length} slip{pendingProofs.length > 1 ? 's' : ''} awaiting your approval
+                      </span>
+                    )}
+                    {signedQuotes.length > 0 && (
+                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'rgba(24,199,122,0.14)', color: C.green, border: '1px solid rgba(24,199,122,0.35)' }}>
+                        {signedQuotes.length} signed
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize: 10.5, color: C.muted }}>
+                    Nothing is recorded automatically — advance & invoices move only after Admin approval.
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 10 }}>
+                  {pendingProofs.map(p => (
+                    <div key={p.id} style={{
+                      padding: '10px 12px', borderRadius: 12,
+                      background: 'rgba(245,185,66,0.07)', border: '1px solid rgba(245,185,66,0.32)',
+                      display: 'flex', flexDirection: 'column', gap: 8,
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 800, color: C.text }}>
+                            💳 {p.clientName || 'Client'} · <span style={{ color: C.amber }}>{formatLKR(p.amount)}</span>
+                          </div>
+                          <div style={{ fontSize: 10, color: C.cyan, fontFamily: 'monospace' }}>
+                            {p.quotationNo || 'Quotation'} · Bank Transfer Slip
+                          </div>
+                        </div>
+                        <PrivateFileLink file={{ name: p.fileName || 'Slip', path: p.filePath, url: p.fileUrl }} label="View Slip" style={{ color: C.cyan, fontSize: 10.5 }} />
+                      </div>
+                      {p.note && <div style={{ fontSize: 10.5, color: C.subtle }}>Ref: {p.note}</div>}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <ERPBtn size="sm" variant="success" onClick={() => reviewProof(p, 'Verified', { openPaymentAfter: true })} style={{ flex: 1, justifyContent: 'center' }}>
+                          <CheckCircle2 size={11} /> Approve & Record Advance
+                        </ERPBtn>
+                        <ERPBtn size="sm" variant="danger" onClick={() => reviewProof(p, 'Rejected')}>
+                          <XCircle size={11} /> Reject
+                        </ERPBtn>
+                      </div>
+                    </div>
+                  ))}
+
+                  {signedQuotes.map(sq => (
+                    <div key={`sig-${sq.id}`} onClick={() => setSelected(sq.id)} style={{
+                      padding: '10px 12px', borderRadius: 12, cursor: 'pointer',
+                      background: 'rgba(24,199,122,0.07)', border: '1px solid rgba(24,199,122,0.3)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                    }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 800, color: C.green }}>
+                          ✍️ Signed · {sq.quotationNo || sq.id}
+                        </div>
+                        <div style={{ fontSize: 11, color: C.text, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {sq.clientSignedBy || sq.clientName}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.muted }}>
+                          {sq.clientSignedAt ? fmtDate(sq.clientSignedAt) : 'Accepted'} · {formatLKR(sq.totalAmount)}
+                        </div>
+                      </div>
+                      <img src={sq.clientSignatureDataUrl} alt="Signature"
+                        style={{ height: 34, width: 'auto', maxWidth: 96, background: '#fff', borderRadius: 6, padding: '2px 6px', objectFit: 'contain', flexShrink: 0 }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </ERPPanel>
+          )}
+
           {!loaded ? (
             <div style={{ padding:'60px 0', display:'flex', justifyContent:'center' }}>
               <div style={{ width:32, height:32, borderRadius:'50%', border:`3px solid ${C.border}`, borderTopColor:C.blue,
@@ -2049,7 +2247,14 @@ We've received your payment — thank you! 🙏
                       <div style={{ padding:14, display:'flex', flexDirection:'column', gap:10 }}>
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                           <span style={{ fontSize:11, fontWeight:800, color:C.cyan }}>{q.quotationNo || q.id}</span>
-                          <ERPBadge status={q.status} label={STATUS_LABEL[q.status]}/>
+                          <div style={{ display:'flex', alignItems:'center', gap:5 }}>
+                            {q.clientSignatureDataUrl && (
+                              <span style={{ fontSize:9, fontWeight:800, padding:'2px 7px', borderRadius:20, background:'rgba(24,199,122,0.14)', color:C.green, border:'1px solid rgba(24,199,122,0.35)' }}>
+                                ✍️ Signed
+                              </span>
+                            )}
+                            <ERPBadge status={q.status} label={STATUS_LABEL[q.status]}/>
+                          </div>
                         </div>
                         <div style={{ display:'flex', gap:10, alignItems:'center', minWidth:0 }}>
                           <ERPAvatar name={q.clientName || '?'} color={C.blue} size={34}/>

@@ -447,7 +447,7 @@ export default function ClientDashboardPage() {
     },err=>console.error('Client chat listener error',err));
     const unConv=onSnapshot(doc(db,'conversations',convId),snap=>{
       if(snap.exists()) setUnreadMsgCount(snap.data().unreadForParticipant||0);
-    },err=>console.error('Client conv listener error',err));
+    },err=>{ if(err?.code!=='permission-denied') console.error('Client conv listener error',err); });
     return ()=>{ unMsg(); unConv(); };
   },[uid,convId,isDevSession]);
 
@@ -1852,90 +1852,6 @@ export default function ClientDashboardPage() {
             )}
           </div>
         ))}
-
-        {/* E-Signature & Accept Quotation Modal */}
-        {signQuote&&(
-          <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.78)',backdropFilter:'blur(6px)',zIndex:110,display:'flex',alignItems:'center',justifyContent:'center',padding:14}}>
-            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:460,maxHeight:'92vh',overflowY:'auto',background:'#FFFFFF',border:'1px solid rgba(99,102,241,0.35)',borderRadius:20,padding:'20px',boxShadow:'0 24px 60px rgba(0,0,0,0.6)',display:'flex',flexDirection:'column',gap:12}}>
-              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
-                <div>
-                  <div style={{fontSize:16,fontWeight:900,color:'#0F172A'}}>✍️ Sign & Accept Quotation</div>
-                  <div style={{fontSize:12,color:'#64748B',marginTop:2}}>
-                    {signQuote.quotationNo||'Quotation'} · Total {formatLKR(toInt(signQuote.totalAmount))}
-                    {toInt(signQuote.advanceAmount)>0?` · Advance ${formatLKR(toInt(signQuote.advanceAmount))}`:''}
-                  </div>
-                </div>
-                <button type="button" onClick={()=>setSignQuote(null)} style={{background:'#F1F5F9',border:'none',borderRadius:8,color:'#64748B',padding:'5px 8px',cursor:'pointer'}}><X size={14}/></button>
-              </div>
-
-              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
-                <div>
-                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Full Name *</label>
-                  <input type="text" value={signName} onChange={e=>setSignName(e.target.value)} placeholder="Your full name"
-                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
-                </div>
-                <div>
-                  <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Title / Designation</label>
-                  <input type="text" value={signTitle} onChange={e=>setSignTitle(e.target.value)} placeholder="e.g. Director / Owner"
-                    style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
-                </div>
-              </div>
-
-              <div>
-                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:6}}>Your E-Signature *</label>
-                <SignaturePad value={signDataUrl} onChange={setSignDataUrl} height={140}/>
-              </div>
-
-              {signError&&<div style={{padding:'9px 12px',borderRadius:10,background:'rgba(239,68,68,0.12)',border:'1px solid rgba(239,68,68,0.35)',color:'#F87171',fontSize:12}}>{signError}</div>}
-
-              <div style={{display:'flex',gap:10,marginTop:2}}>
-                <button type="button" onClick={()=>setSignQuote(null)} disabled={signBusy}
-                  style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid #CBD5E1',background:'transparent',color:'#64748B',fontSize:13,fontWeight:700,cursor:'pointer'}}>
-                  Cancel
-                </button>
-                <button type="button" onClick={submitSignAndAccept} disabled={signBusy}
-                  style={{flex:1.6,padding:'11px',borderRadius:12,border:'none',background:'linear-gradient(135deg,#10B981,#059669)',color:'#fff',fontSize:13,fontWeight:800,cursor:signBusy?'wait':'pointer',opacity:signBusy?0.7:1}}>
-                  {signBusy?'Saving…':'✅ Sign & Proceed to Bank Transfer'}
-                </button>
-              </div>
-              <div style={{fontSize:10.5,color:'#64748B',lineHeight:1.45}}>
-                Next step: transfer the advance via Bank Transfer and upload your bank slip so our team can verify and start work.
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Advance payment receipt upload modal */}
-        {proofModal&&(
-          <div style={{position:'fixed',inset:0,background:'rgba(2,6,23,0.72)',backdropFilter:'blur(4px)',zIndex:100,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
-            <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:'#FFFFFF',border:'1px solid #E2E8F0',borderRadius:20,padding:'22px',boxShadow:'0 24px 60px rgba(0,0,0,0.5)'}}>
-              <div style={{fontSize:16,fontWeight:900,color:'#0F172A',marginBottom:4}}>Upload Advance Payment Receipt</div>
-              <div style={{fontSize:12,color:'#64748B',marginBottom:16}}>
-                {proofModal.quotationNo||'Quotation'} · Advance due: {formatLKR(toInt(proofModal.advanceAmount))}
-              </div>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Amount Paid (LKR) *</label>
-              <input type="number" min="1" value={proofForm.amount} onChange={e=>setProofForm(p=>({...p,amount:e.target.value}))}
-                placeholder={String(toInt(proofModal.advanceAmount)||'')}
-                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Reference / Note</label>
-              <input type="text" value={proofForm.note} onChange={e=>setProofForm(p=>({...p,note:e.target.value}))}
-                placeholder="e.g. bank reference no, transfer date"
-                style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
-              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Receipt Photo *</label>
-              <input type="file" accept="image/*" onChange={e=>setProofForm(p=>({...p,file:e.target.files[0]||null}))}
-                style={{width:'100%',fontSize:12,color:'#64748B',marginBottom:8}}/>
-              {proofForm.file&&<div style={{fontSize:11.5,color:'#059669',marginBottom:8}}>📎 {proofForm.file.name}</div>}
-              {proofError&&<div style={{padding:'10px 12px',borderRadius:10,background:'rgba(239,68,68,0.1)',border:'1px solid rgba(239,68,68,0.3)',color:'#EF4444',fontSize:12,marginBottom:10,display:'flex',gap:8,alignItems:'flex-start'}}><AlertCircle size={14} style={{flexShrink:0,marginTop:1}}/> {proofError}</div>}
-              <div style={{display:'flex',gap:10,marginTop:6}}>
-                <button onClick={()=>setProofModal(null)} disabled={proofBusy} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid #CBD5E1',background:'transparent',cursor:'pointer',fontSize:13,fontWeight:700,color:'#64748B'}}>Cancel</button>
-                <button onClick={handleUploadProof} disabled={proofBusy} style={{flex:1.4,padding:'12px',borderRadius:12,border:'none',cursor:proofBusy?'wait':'pointer',fontSize:13,fontWeight:800,color:'#fff',background:'linear-gradient(135deg,#4F46E5,#7C3AED)',opacity:proofBusy?0.7:1}}>
-                  {proofBusy?'Uploading…':'📤 Send Receipt to Admin'}
-                </button>
-              </div>
-              <div style={{fontSize:11,color:'#64748B',marginTop:12,lineHeight:1.5}}>Admin verifies your receipt, then your project moves to <strong style={{color:'#64748B'}}>Advance Paid</strong> and work begins with an assigned staff.</div>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
@@ -2931,7 +2847,7 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Modal Actions */}
-            <div style={{padding:'16px 24px',background:'#182238',borderTop:'1px solid #E2E8F0',display:'flex',justifyContent:'flex-end',gap:12}}>
+            <div style={{padding:'16px 24px',background:'#F8FAFC',borderTop:'1px solid #E2E8F0',display:'flex',justifyContent:'flex-end',gap:12}}>
               <button onClick={()=>setReceiptModal(null)} style={{
                 padding:'10px 18px',borderRadius:12,border:'1px solid #E2E8F0',background:'#F8FAFC',
                 color:'#64748B',fontWeight:700,fontSize:13,cursor:'pointer'
@@ -2946,6 +2862,90 @@ export default function ClientDashboardPage() {
                 <Printer size={15}/> Print / Save PDF
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* E-Signature & Accept Quotation Modal (root-mounted so inputs never lose focus) */}
+      {signQuote&&(
+        <div style={{position:'fixed',inset:0,background:'rgba(15,23,42,0.55)',backdropFilter:'blur(6px)',zIndex:110,display:'flex',alignItems:'center',justifyContent:'center',padding:14}}>
+          <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:460,maxHeight:'92vh',overflowY:'auto',background:'#FFFFFF',border:'1px solid #E2E8F0',borderRadius:20,padding:'20px',boxShadow:'0 24px 60px rgba(15,23,42,0.25)',display:'flex',flexDirection:'column',gap:12}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
+              <div>
+                <div style={{fontSize:16,fontWeight:900,color:'#0F172A'}}>✍️ Sign & Accept Quotation</div>
+                <div style={{fontSize:12,color:'#64748B',marginTop:2}}>
+                  {signQuote.quotationNo||'Quotation'} · Total {formatLKR(toInt(signQuote.totalAmount))}
+                  {toInt(signQuote.advanceAmount)>0?` · Advance ${formatLKR(toInt(signQuote.advanceAmount))}`:''}
+                </div>
+              </div>
+              <button type="button" onClick={()=>setSignQuote(null)} style={{background:'#F1F5F9',border:'none',borderRadius:8,color:'#64748B',padding:'5px 8px',cursor:'pointer'}}><X size={14}/></button>
+            </div>
+
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+              <div>
+                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Full Name *</label>
+                <input type="text" value={signName} onChange={e=>setSignName(e.target.value)} placeholder="Your full name"
+                  style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
+              </div>
+              <div>
+                <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:5}}>Title / Designation</label>
+                <input type="text" value={signTitle} onChange={e=>setSignTitle(e.target.value)} placeholder="e.g. Director / Owner"
+                  style={{width:'100%',boxSizing:'border-box',padding:'10px 12px',borderRadius:10,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:12.5,outline:'none'}}/>
+              </div>
+            </div>
+
+            <div>
+              <label style={{display:'block',fontSize:11.5,fontWeight:700,color:'#334155',marginBottom:6}}>Your E-Signature *</label>
+              <SignaturePad value={signDataUrl} onChange={setSignDataUrl} height={140}/>
+            </div>
+
+            {signError&&<div style={{padding:'9px 12px',borderRadius:10,background:'#FEF2F2',border:'1px solid #FECACA',color:'#DC2626',fontSize:12}}>{signError}</div>}
+
+            <div style={{display:'flex',gap:10,marginTop:2}}>
+              <button type="button" onClick={()=>setSignQuote(null)} disabled={signBusy}
+                style={{flex:1,padding:'11px',borderRadius:12,border:'1px solid #CBD5E1',background:'#F8FAFC',color:'#475569',fontSize:13,fontWeight:700,cursor:'pointer'}}>
+                Cancel
+              </button>
+              <button type="button" onClick={submitSignAndAccept} disabled={signBusy}
+                style={{flex:1.6,padding:'11px',borderRadius:12,border:'none',background:'linear-gradient(135deg,#059669,#10B981)',color:'#fff',fontSize:13,fontWeight:800,cursor:signBusy?'wait':'pointer',opacity:signBusy?0.7:1}}>
+                {signBusy?'Saving…':'✅ Sign & Proceed to Bank Transfer'}
+              </button>
+            </div>
+            <div style={{fontSize:10.5,color:'#64748B',lineHeight:1.45}}>
+              Next step: transfer the advance via Bank Transfer and upload your bank slip so our team can verify and start work.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Advance payment receipt upload modal (root-mounted so inputs never lose focus) */}
+      {proofModal&&(
+        <div style={{position:'fixed',inset:0,background:'rgba(15,23,42,0.55)',backdropFilter:'blur(4px)',zIndex:100,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+          <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:'#FFFFFF',border:'1px solid #E2E8F0',borderRadius:20,padding:'22px',boxShadow:'0 24px 60px rgba(15,23,42,0.22)'}}>
+            <div style={{fontSize:16,fontWeight:900,color:'#0F172A',marginBottom:4}}>Upload Advance Payment Receipt</div>
+            <div style={{fontSize:12,color:'#64748B',marginBottom:16}}>
+              {proofModal.quotationNo||'Quotation'} · Advance due: {formatLKR(toInt(proofModal.advanceAmount))}
+            </div>
+            <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Amount Paid (LKR) *</label>
+            <input type="number" min="1" value={proofForm.amount} onChange={e=>setProofForm(p=>({...p,amount:e.target.value}))}
+              placeholder={String(toInt(proofModal.advanceAmount)||'')}
+              style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
+            <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Reference / Note</label>
+            <input type="text" value={proofForm.note} onChange={e=>setProofForm(p=>({...p,note:e.target.value}))}
+              placeholder="e.g. bank reference no, transfer date"
+              style={{width:'100%',boxSizing:'border-box',padding:'11px 14px',borderRadius:12,background:'#F8FAFC',border:'1px solid #CBD5E1',color:'#0F172A',fontSize:13,outline:'none',marginBottom:12}}/>
+            <label style={{display:'block',fontSize:12,fontWeight:700,color:'#334155',marginBottom:6}}>Receipt Photo *</label>
+            <input type="file" accept="image/*" onChange={e=>setProofForm(p=>({...p,file:e.target.files[0]||null}))}
+              style={{width:'100%',fontSize:12,color:'#64748B',marginBottom:8}}/>
+            {proofForm.file&&<div style={{fontSize:11.5,color:'#059669',marginBottom:8}}>📎 {proofForm.file.name}</div>}
+            {proofError&&<div style={{padding:'10px 12px',borderRadius:10,background:'#FEF2F2',border:'1px solid #FECACA',color:'#DC2626',fontSize:12,marginBottom:10,display:'flex',gap:8,alignItems:'flex-start'}}><AlertCircle size={14} style={{flexShrink:0,marginTop:1}}/> {proofError}</div>}
+            <div style={{display:'flex',gap:10,marginTop:6}}>
+              <button onClick={()=>setProofModal(null)} disabled={proofBusy} style={{flex:1,padding:'12px',borderRadius:12,border:'1px solid #CBD5E1',background:'#F8FAFC',cursor:'pointer',fontSize:13,fontWeight:700,color:'#475569'}}>Cancel</button>
+              <button onClick={handleUploadProof} disabled={proofBusy} style={{flex:1.4,padding:'12px',borderRadius:12,border:'none',cursor:proofBusy?'wait':'pointer',fontSize:13,fontWeight:800,color:'#fff',background:'linear-gradient(135deg,#2563EB,#4F46E5)',opacity:proofBusy?0.7:1}}>
+                {proofBusy?'Uploading…':'📤 Send Receipt to Admin'}
+              </button>
+            </div>
+            <div style={{fontSize:11,color:'#64748B',marginTop:12,lineHeight:1.5}}>Admin verifies your receipt, then your project moves to <strong style={{color:'#334155'}}>Advance Paid</strong> and work begins with an assigned staff.</div>
           </div>
         </div>
       )}
