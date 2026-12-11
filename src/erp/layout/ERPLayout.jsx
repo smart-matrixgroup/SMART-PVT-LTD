@@ -5,6 +5,7 @@ import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import ERPSidebar from './ERPSidebar';
 import ERPTopbar from './ERPTopbar';
+import MobileFinanceTracker from '../components/MobileFinanceTracker';
 import { accentForPath } from '../config/moduleAccents';
 import {
   LayoutDashboard, Bell, Users, FolderKanban,
@@ -433,6 +434,7 @@ export default function ERPLayout() {
           </button>
         </nav>
       )}
+      {isMobile && <MobileFinanceTracker />}
     </div>
   );
 }

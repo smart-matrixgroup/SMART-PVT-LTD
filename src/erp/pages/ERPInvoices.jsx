@@ -28,7 +28,13 @@ const DEV_INVOICES = [
 const COLORS = ['#0066FF', '#8B5CF6', '#18C77A', '#F5B942', '#F05A67'];
 const MILESTONES = ['Advance Payment', 'Discovery & Blueprint', 'Design Complete', 'Development Milestone', 'QA & Testing', 'Final Delivery', 'Monthly Retainer', 'Other'];
 
-const KIND_LABEL = { Advance: 'Advance payment', Part: 'Part payment', Final: 'Final / balance payment', Invoice: 'Invoice payment', Client: 'Client receipt payment' };
+const KIND_LABEL = { Advance: 'Advance Paid', Part: 'Part Payment', Final: 'Full Paid', Invoice: 'Invoice payment', Client: 'Client receipt payment' };
+const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Card', 'Cheque', 'Online / PayHere', 'Other'];
+const PAYMENT_TYPES = [
+  { value: 'Advance', label: 'Advance Paid' },
+  { value: 'Final',   label: 'Full Paid' },
+  { value: 'Part',    label: 'Part Payment' },
+];
 
 const DEV_PAYMENTS = [
   { id: 'devpay1', receiptNo: 'R-2026-0001', clientId: 'C001', clientName: 'John Perera', clientCompany: 'Perera Holdings',
@@ -46,7 +52,7 @@ const money = n => `LKR ${Number(n || 0).toLocaleString()}`;
 
 const EMPTY_FORM = {
   clientId: '', description: '', milestone: '', amount: '', issuedAt: '',
-  quotationId: '', paymentDetails: '',
+  quotationId: '', paymentDetails: '', paymentMethod: 'Bank Transfer', paymentType: 'Advance',
 };
 
 // Settings → Bank details as plain "Label: value" lines, so the same text
@@ -274,6 +280,9 @@ export default function ERPInvoices() {
   const [filter, setFilter] = useState('All');
   const [showCreate, setShowCreate] = useState(false);
   const [markPaidId, setMarkPaidId] = useState(null);
+  const [markPaidMethod, setMarkPaidMethod] = useState('Bank Transfer');
+  const [markPaidType, setMarkPaidType] = useState('Final');
+  const [markPaidRef, setMarkPaidRef] = useState('');
   const [delInv, setDelInv] = useState(null);          // invoice being deleted
   const [delWithReceipt, setDelWithReceipt] = useState(false);
   const [delReceipt, setDelReceipt] = useState(null);  // saved receipt being deleted
@@ -418,6 +427,7 @@ export default function ERPInvoices() {
         ? p.description
         : `${first ? 'Advance payment' : 'Payment'} — ${q.title || q.service || q.quotationNo || 'Quotation'}`,
       milestone: p.milestone || (first ? 'Advance Payment' : 'Development Milestone'),
+      paymentType: first ? 'Advance' : (amount >= bal ? 'Final' : 'Part'),
       amount: amount ? String(amount) : p.amount,
     }));
   };
@@ -584,6 +594,8 @@ export default function ERPInvoices() {
       paidAt: null,
       quotationId: form.quotationId || '',
       quotationNo: selectedQuote?.quotationNo || '',
+      paymentMethod: form.paymentMethod || 'Bank Transfer',
+      paymentType: form.paymentType || 'Advance',
       paymentDetails: form.paymentDetails || bankLines || '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -651,13 +663,16 @@ export default function ERPInvoices() {
               ? Math.max(0, toInt(q.balanceOverride))
               : Math.max(0, toInt(q.totalAmount) - toInt(q.paidTotal)))
           : null;
+        const payMethod = markPaidMethod || inv.paymentMethod || 'Bank Transfer';
+        const payKind = markPaidType || inv.paymentType || 'Final';
+        const payRefText = markPaidRef.trim() || inv.invoiceNo || '';
         const pay = {
           quotationId: inv.quotationId || '', quotationNo: inv.quotationNo || '',
           clientId: inv.clientId || '', clientName: inv.clientName || 'Client',
           clientCompany: inv.clientCompany || '',
-          amount: amt, date, method: 'Invoice payment',
-          reference: inv.invoiceNo || '', notes: inv.description || '',
-          receiptNo, kind: 'Invoice',
+          amount: amt, date, method: payMethod,
+          reference: payRefText, notes: inv.description || '',
+          receiptNo, kind: payKind,
           invoiceId: inv.id, invoiceNo: inv.invoiceNo || '',
           recordedBy: adminName, recordedByEmail: currentUser?.email || '',
           source: 'invoice',
@@ -678,13 +693,16 @@ export default function ERPInvoices() {
           paidAt: date,
           receiptNo,
           paymentId: payRef.id,
+          paymentMethod: payMethod,
+          paymentType: payKind,
           recordedBy: adminName,
           updatedAt: serverTimestamp(),
         });
         setReceipt({
           receiptNo, clientName: inv.clientName || 'Client', clientCompany: inv.clientCompany || '',
-          amount: amountOf(inv), date, method: 'Invoice payment', kind: 'Invoice',
+          amount: amountOf(inv), date, method: payMethod, kind: payKind,
           quotationNo: inv.quotationNo || '', invoiceNo: inv.invoiceNo || '',
+          reference: payRefText,
           balance: qBalanceBefore != null ? Math.max(0, qBalanceBefore - amt) : null,
           recordedBy: adminName, createdAt: new Date(),
         });
@@ -698,12 +716,15 @@ export default function ERPInvoices() {
     } else {
       const date = todayISO();
       const receiptNo = `R-${Date.now().toString().slice(-6)}`;
-      setInvoices(p => p.map(i => i.id === inv.id ? { ...i, status: 'paid', paidAt: date, receiptNo } : i));
+      const payMethod = markPaidMethod || inv.paymentMethod || 'Bank Transfer';
+      const payKind = markPaidType || inv.paymentType || 'Final';
+      const payRefText = markPaidRef.trim() || inv.invoiceNo || '';
+      setInvoices(p => p.map(i => i.id === inv.id ? { ...i, status: 'paid', paidAt: date, receiptNo, paymentMethod: payMethod, paymentType: payKind } : i));
       const receiptRow = {
         id: `devpay-${Date.now()}`, receiptNo, clientName: inv.clientName || 'Client',
-        clientCompany: inv.clientCompany || '', amount: amountOf(inv), date, method: 'Invoice payment',
-        kind: 'Invoice', quotationNo: inv.quotationNo || '', invoiceNo: inv.invoiceNo || '',
-        reference: inv.invoiceNo || '', notes: inv.description || '',
+        clientCompany: inv.clientCompany || '', amount: amountOf(inv), date, method: payMethod,
+        kind: payKind, quotationNo: inv.quotationNo || '', invoiceNo: inv.invoiceNo || '',
+        reference: payRefText, notes: inv.description || '',
         recordedBy: adminName, createdAt: null,
       };
       setPayments(p => [receiptRow, ...p]);
@@ -1084,7 +1105,12 @@ export default function ERPInvoices() {
                     <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         {inv.status === 'pending' && (
-                          <ERPBtn size="sm" variant="success" onClick={() => setMarkPaidId(inv.id)}>
+                          <ERPBtn size="sm" variant="success" onClick={() => {
+                            setMarkPaidMethod(inv.paymentMethod || 'Bank Transfer');
+                            setMarkPaidType(inv.paymentType || (/advance/i.test(inv.milestone || inv.description || '') ? 'Advance' : 'Final'));
+                            setMarkPaidRef(inv.invoiceNo || '');
+                            setMarkPaidId(inv.id);
+                          }}>
                             <CheckCircle2 size={11} /> Mark Paid
                           </ERPBtn>
                         )}
@@ -1333,6 +1359,14 @@ export default function ERPInvoices() {
           </div>
           <ERPInput label="Issue Date" value={form.issuedAt} type="date"
             onChange={e => setForm(p => ({ ...p, issuedAt: e.target.value }))} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <ERPSelect label="Payment Method" value={form.paymentMethod}
+              onChange={e => setForm(p => ({ ...p, paymentMethod: e.target.value }))}
+              options={PAYMENT_METHODS} />
+            <ERPSelect label="Payment Type" value={form.paymentType}
+              onChange={e => setForm(p => ({ ...p, paymentType: e.target.value }))}
+              options={PAYMENT_TYPES} />
+          </div>
 
           {/* Payment details — starts from Settings → Bank details, editable here */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -1448,13 +1482,24 @@ export default function ERPInvoices() {
       </ERPModal>
 
       {/* Confirm mark paid */}
-      <ERPModal isOpen={!!markPaidId} onClose={() => setMarkPaidId(null)} title="Confirm Payment" width={380}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', textAlign: 'center' }}>
-          <div style={{ fontSize: 36 }}>💰</div>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>Mark {pendingInvoice?.invoiceNo || 'invoice'} as Paid?</div>
-            <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>This will mark the invoice Paid and save a numbered receipt automatically in Saved Receipts.</div>
+      <ERPModal isOpen={!!markPaidId} onClose={() => setMarkPaidId(null)} title="Confirm Payment" width={420}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 34 }}>💰</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginTop: 4 }}>Mark {pendingInvoice?.invoiceNo || 'invoice'} as Paid?</div>
+            <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>This will mark the invoice Paid and save a numbered receipt automatically in Saved Receipts.</div>
           </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <ERPSelect label="Payment Method" value={markPaidMethod}
+              onChange={e => setMarkPaidMethod(e.target.value)}
+              options={PAYMENT_METHODS} />
+            <ERPSelect label="Payment Type" value={markPaidType}
+              onChange={e => setMarkPaidType(e.target.value)}
+              options={PAYMENT_TYPES} />
+          </div>
+          <ERPInput label="Reference / Note (optional)" value={markPaidRef}
+            onChange={e => setMarkPaidRef(e.target.value)}
+            placeholder={pendingInvoice?.invoiceNo || 'e.g. Bank slip #1234'} />
           <div style={{ display: 'flex', gap: 10, width: '100%' }}>
             <ERPBtn variant="secondary" onClick={() => setMarkPaidId(null)} style={{ flex: 1, justifyContent: 'center' }}>Cancel</ERPBtn>
             <ERPBtn variant="success" disabled={busy} onClick={() => handleMarkPaid(pendingInvoice)} style={{ flex: 1, justifyContent: 'center' }}>

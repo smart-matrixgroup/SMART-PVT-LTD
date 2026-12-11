@@ -17,19 +17,21 @@ import {
   ERPSelect, ERPEmpty, C
 } from '../components/ERPui';
 import {
-  Wallet, TrendingUp, DollarSign, Plus, Trash2,
-  AlertTriangle, ShoppingBag, RefreshCw,
-  BarChart3, PieChart, ArrowUpRight, ArrowDownRight
+  Wallet, TrendingUp, DollarSign, Plus, Trash2, Pencil,
+  AlertTriangle, ShoppingBag, RefreshCw, Download, Search, Activity,
+  BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Calendar
 } from 'lucide-react';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
 import { formatAdminName } from '../utils/adminDisplay';
+import { saveTablePdf } from '../utils/reportPdf';
 import {
   DEV_FINANCE_INCOME, DEV_FINANCE_EXPENSES, defaultExpenseCategories,
   financeErrorText, expenseTotal
 } from '../finance/financeSync';
 import { RULES_PAGE } from '../rulesNotice';
 
-const INCOME_CATEGORIES = ['Investment', 'Trust', 'Refund', 'Other'];
+const INCOME_CATEGORIES = ['Investment', 'Trust', 'Refund', 'Client Payment', 'Other'];
+const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Card', 'Cheque', 'Online / PayHere', 'Other'];
 const SETTINGS_DOC_ID = 'financeSettings';
 
 const monthLabel = (key) => {
@@ -96,8 +98,12 @@ export default function ERPFinance() {
   const adminName = formatAdminName(currentUser);
   const adminEmail = currentUser?.email || '';
 
-  const [tab, setTab] = useState('income');
+  const [tab, setTab] = useState('all');
+  const [periodMode, setPeriodMode] = useState('month'); // 'month' | 'year' | 'all'
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
+  const [year, setYear] = useState(() => todayISO().slice(0, 4));
+  const [searchQ, setSearchQ] = useState('');
+  const [catFilter, setCatFilter] = useState('All');
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState(defaultExpenseCategories());
@@ -105,12 +111,14 @@ export default function ERPFinance() {
   const [loadError, setLoadError] = useState(null);
 
   const [openIncome, setOpenIncome] = useState(false);
+  const [editingIncomeId, setEditingIncomeId] = useState(null);
   const [incomeForm, setIncomeForm] = useState({
-    date: todayISO(), source: '', category: '', amount: '', remark: ''
+    date: todayISO(), source: '', category: '', method: 'Bank Transfer', receivedBy: 'Admin', amount: '', remark: ''
   });
   const [openExpense, setOpenExpense] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState(null);
   const [expenseForm, setExpenseForm] = useState({
-    date: todayISO(), category: '', item: '', quantity: '', unitPrice: '', amount: '', remark: ''
+    date: todayISO(), category: '', item: '', paidBy: 'Admin', paidTo: '', quantity: '', unitPrice: '', amount: '', remark: ''
   });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -169,16 +177,6 @@ export default function ERPFinance() {
   }, [live]);
 
   // ── Derived values ───────────────────────────────────────────────
-  const byMonth = (list) => {
-    const rows = month
-      ? list.filter(x => (x.date || '').slice(0, 7) === month)
-      : [...list];
-    return rows.sort((a, b) =>
-      String(b.date || '').localeCompare(String(a.date || '')) ||
-      toMs(b.createdAt) - toMs(a.createdAt)
-    );
-  };
-
   const toMs = (t) => {
     if (!t) return 0;
     if (typeof t === 'object') {
@@ -188,13 +186,70 @@ export default function ERPFinance() {
     return new Date(t).getTime() || 0;
   };
 
-  const filteredIncome = useMemo(() => byMonth(incomes), [incomes, month]);
-  const filteredExpenses = useMemo(() => byMonth(expenses), [expenses, month]);
+  const availableYears = useMemo(() => {
+    const set = new Set([todayISO().slice(0, 4)]);
+    incomes.forEach(x => { const y = String(x.date || '').slice(0, 4); if (y) set.add(y); });
+    expenses.forEach(x => { const y = String(x.date || '').slice(0, 4); if (y) set.add(y); });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [incomes, expenses]);
 
-  const totalIncome = filteredIncome.reduce((s, i) => s + toInt(i.amount), 0);
-  const autoIncome = filteredIncome.filter(i => i.type === 'auto').reduce((s, i) => s + toInt(i.amount), 0);
-  const manualIncome = filteredIncome.filter(i => i.type === 'manual').reduce((s, i) => s + toInt(i.amount), 0);
-  const totalExpense = filteredExpenses.reduce((s, e) => s + toInt(e.amount), 0);
+  const periodLabel = periodMode === 'month'
+    ? monthLabel(month)
+    : periodMode === 'year'
+      ? `Year ${year}`
+      : 'All Time';
+
+  const byPeriod = (list) => {
+    let rows = [...list];
+    if (periodMode === 'month' && month) {
+      rows = rows.filter(x => (x.date || '').slice(0, 7) === month);
+    } else if (periodMode === 'year' && year) {
+      rows = rows.filter(x => (x.date || '').slice(0, 4) === year);
+    }
+    return rows.sort((a, b) =>
+      String(b.date || '').localeCompare(String(a.date || '')) ||
+      toMs(b.createdAt) - toMs(a.createdAt)
+    );
+  };
+
+  const periodIncome = useMemo(() => byPeriod(incomes), [incomes, periodMode, month, year]);
+  const periodExpenses = useMemo(() => byPeriod(expenses), [expenses, periodMode, month, year]);
+
+  const qLower = searchQ.trim().toLowerCase();
+  const filteredIncome = useMemo(() => periodIncome.filter(i => {
+    if (tab === 'income' && catFilter === 'auto' && i.type !== 'auto') return false;
+    if (tab === 'income' && catFilter === 'manual' && i.type !== 'manual') return false;
+    if (!qLower) return true;
+    return [i.source, i.clientName, i.clientCompany, i.category, i.method, i.status, i.remark, i.recordedBy]
+      .join(' ').toLowerCase().includes(qLower);
+  }), [periodIncome, qLower, tab, catFilter]);
+
+  const filteredExpenses = useMemo(() => periodExpenses.filter(x => {
+    if (tab === 'expenses' && catFilter !== 'All' && (x.category || 'Other') !== catFilter) return false;
+    if (!qLower) return true;
+    return [x.category, x.item, x.paidBy, x.paidTo, x.remark, x.recordedBy]
+      .join(' ').toLowerCase().includes(qLower);
+  }), [periodExpenses, qLower, tab, catFilter]);
+
+  const combinedFeed = useMemo(() => {
+    const inc = periodIncome.map(i => ({ ...i, _kind: 'income' }));
+    const exp = periodExpenses.map(x => ({ ...x, _kind: 'expense' }));
+    return [...inc, ...exp]
+      .filter(r => {
+        if (!qLower) return true;
+        return [r.source, r.clientName, r.item, r.category, r.paidBy, r.paidTo, r.method, r.remark, r.recordedBy]
+          .join(' ').toLowerCase().includes(qLower);
+      })
+      .sort((a, b) =>
+        String(b.date || '').localeCompare(String(a.date || '')) ||
+        toMs(b.createdAt) - toMs(a.createdAt)
+      );
+  }, [periodIncome, periodExpenses, qLower]);
+
+  const totalIncome = periodIncome.reduce((s, i) => s + toInt(i.amount), 0);
+  const autoIncome = periodIncome.filter(i => i.type === 'auto').reduce((s, i) => s + toInt(i.amount), 0);
+  const manualIncome = periodIncome.filter(i => i.type === 'manual').reduce((s, i) => s + toInt(i.amount), 0);
+  const totalExpense = periodExpenses.reduce((s, e) => s + toInt(e.amount), 0);
   const net = totalIncome - totalExpense;
   const marginPct = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : 0;
 
@@ -221,13 +276,13 @@ export default function ERPFinance() {
 
   const expenseByCategory = useMemo(() => {
     const map = {};
-    filteredExpenses.forEach(x => {
+    periodExpenses.forEach(x => {
       const k = x.category || 'Other';
       map[k] = (map[k] || 0) + toInt(x.amount);
     });
     const list = Object.entries(map).sort((a, b) => b[1] - a[1]);
     return { list, total: list.reduce((s, [, v]) => s + v, 0) };
-  }, [filteredExpenses]);
+  }, [periodExpenses]);
 
   const netColor = net >= 0 ? C.green : C.red;
   const inPct = totalIncome + totalExpense > 0
@@ -236,8 +291,206 @@ export default function ERPFinance() {
 
   // ── Helpers ──────────────────────────────────────────────────────
   const money = (n) => formatLKR(n);
-  const resetIncomeForm = () => setIncomeForm({ date: todayISO(), source: '', category: '', amount: '', remark: '' });
-  const resetExpenseForm = () => setExpenseForm({ date: todayISO(), category: '', item: '', quantity: '', unitPrice: '', amount: '', remark: '' });
+  const resetIncomeForm = () => {
+    setEditingIncomeId(null);
+    setIncomeForm({ date: todayISO(), source: '', category: '', method: 'Bank Transfer', receivedBy: 'Admin', amount: '', remark: '' });
+  };
+  const resetExpenseForm = () => {
+    setEditingExpenseId(null);
+    setExpenseForm({ date: todayISO(), category: '', item: '', paidBy: 'Admin', paidTo: '', quantity: '', unitPrice: '', amount: '', remark: '' });
+  };
+
+  const openEditIncome = (i) => {
+    setEditingIncomeId(i.id);
+    setIncomeForm({
+      date: i.date || todayISO(),
+      source: i.source || i.clientName || '',
+      category: i.category || '',
+      method: i.method || 'Bank Transfer',
+      receivedBy: formatAdminName(i.recordedBy) || 'Admin',
+      amount: String(toInt(i.amount) || ''),
+      remark: i.remark || '',
+    });
+    setFormError('');
+    setOpenIncome(true);
+  };
+
+  const openEditExpense = (x) => {
+    setEditingExpenseId(x.id);
+    setExpenseForm({
+      date: x.date || todayISO(),
+      category: x.category || '',
+      item: x.item || '',
+      paidBy: formatAdminName(x.paidBy || x.recordedBy) || 'Admin',
+      paidTo: x.paidTo || '',
+      quantity: x.quantity ? String(x.quantity) : '',
+      unitPrice: x.unitPrice ? String(x.unitPrice) : '',
+      amount: String(toInt(x.amount) || ''),
+      remark: x.remark || '',
+    });
+    setFormError('');
+    setOpenExpense(true);
+  };
+
+  // ── Monthly & Yearly PDF Reports ─────────────────────────────────
+  const exportMonthlyReport = () => {
+    const targetMonth = month || todayISO().slice(0, 7);
+    const mInc = incomes.filter(x => (x.date || '').slice(0, 7) === targetMonth)
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const mExp = expenses.filter(x => (x.date || '').slice(0, 7) === targetMonth)
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const incTot = mInc.reduce((s, r) => s + toInt(r.amount), 0);
+    const expTot = mExp.reduce((s, r) => s + toInt(r.amount), 0);
+    const netTot = incTot - expTot;
+    const margin = incTot > 0 ? Math.round((netTot / incTot) * 100) : 0;
+
+    saveTablePdf({
+      filename: `SMART-Finance-Monthly-${targetMonth}.pdf`,
+      title: `Monthly Finance Report — ${monthLabel(targetMonth)}`,
+      subtitle: 'Income, Expenses & Net Position Breakdown',
+      meta: [`Period: ${monthLabel(targetMonth)}`, `Income Entries: ${mInc.length}   |   Expense Entries: ${mExp.length}`],
+      generatedBy: adminName,
+      orientation: 'landscape',
+      summary: [
+        { label: 'Total Income', value: money(incTot) },
+        { label: 'Total Expenses', value: money(expTot) },
+        { label: netTot >= 0 ? 'Net Profit' : 'Net Loss', value: money(netTot) },
+        { label: 'Profit Margin', value: `${margin}%` },
+      ],
+      sections: [
+        {
+          heading: `Income (${mInc.length}) — ${money(incTot)}`,
+          columns: [
+            { header: 'Date', width: 70 },
+            { header: 'Client / Source', width: 140 },
+            { header: 'Category / Status', width: 95 },
+            { header: 'Method', width: 80 },
+            { header: 'Received By', width: 70 },
+            { header: 'Amount', width: 85, align: 'right' },
+            { header: 'Remark', width: 150 },
+          ],
+          rows: mInc.length ? mInc.map(r => [
+            fmtDate(r.date),
+            r.source || r.clientName || '—',
+            `${r.category || '—'} (${r.status || 'Received'})`,
+            r.method || (r.type === 'auto' ? 'Auto' : 'Manual'),
+            formatAdminName(r.recordedBy),
+            money(r.amount),
+            r.remark || '—',
+          ]) : [['—', 'No income recorded for this month', '—', '—', '—', 'LKR 0', '—']],
+        },
+        {
+          heading: `Expenses (${mExp.length}) — ${money(expTot)}`,
+          columns: [
+            { header: 'Date', width: 70 },
+            { header: 'Category', width: 90 },
+            { header: 'Item / Description', width: 130 },
+            { header: 'Paid By (Who)', width: 85 },
+            { header: 'Paid To (Where)', width: 95 },
+            { header: 'Amount', width: 85, align: 'right' },
+            { header: 'Remark', width: 135 },
+          ],
+          rows: mExp.length ? mExp.map(r => [
+            fmtDate(r.date),
+            r.category || 'Other',
+            r.item || '—',
+            formatAdminName(r.paidBy || r.recordedBy),
+            r.paidTo || '—',
+            money(r.amount),
+            r.remark || '—',
+          ]) : [['—', '—', 'No expenses recorded for this month', '—', '—', 'LKR 0', '—']],
+        },
+      ],
+    });
+  };
+
+  const exportYearlyReport = () => {
+    const targetYear = year || todayISO().slice(0, 4);
+    const yInc = incomes.filter(x => (x.date || '').slice(0, 4) === targetYear)
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const yExp = expenses.filter(x => (x.date || '').slice(0, 4) === targetYear)
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const incTot = yInc.reduce((s, r) => s + toInt(r.amount), 0);
+    const expTot = yExp.reduce((s, r) => s + toInt(r.amount), 0);
+    const netTot = incTot - expTot;
+    const margin = incTot > 0 ? Math.round((netTot / incTot) * 100) : 0;
+
+    const monthlyRows = Array.from({ length: 12 }, (_, idx) => {
+      const mKey = `${targetYear}-${String(idx + 1).padStart(2, '0')}`;
+      const mIn = yInc.filter(r => (r.date || '').slice(0, 7) === mKey).reduce((s, r) => s + toInt(r.amount), 0);
+      const mEx = yExp.filter(r => (r.date || '').slice(0, 7) === mKey).reduce((s, r) => s + toInt(r.amount), 0);
+      const mNet = mIn - mEx;
+      return [monthLabel(mKey), money(mIn), money(mEx), money(mNet), mIn > 0 ? `${Math.round((mNet / mIn) * 100)}%` : '—'];
+    });
+
+    saveTablePdf({
+      filename: `SMART-Finance-Yearly-${targetYear}.pdf`,
+      title: `Annual Finance Report — ${targetYear}`,
+      subtitle: '12-Month Cash Flow Summary + Full Income & Expense Ledger',
+      meta: [`Year: ${targetYear}`, `Income Entries: ${yInc.length}   |   Expense Entries: ${yExp.length}`],
+      generatedBy: adminName,
+      orientation: 'landscape',
+      summary: [
+        { label: `${targetYear} Income`, value: money(incTot) },
+        { label: `${targetYear} Expenses`, value: money(expTot) },
+        { label: netTot >= 0 ? 'Annual Net Profit' : 'Annual Net Loss', value: money(netTot) },
+        { label: 'Annual Margin', value: `${margin}%` },
+      ],
+      sections: [
+        {
+          heading: `Month-by-Month Summary (${targetYear})`,
+          columns: [
+            { header: 'Month', width: 160 },
+            { header: 'Income', width: 130, align: 'right' },
+            { header: 'Expenses', width: 130, align: 'right' },
+            { header: 'Net Profit / Loss', width: 140, align: 'right' },
+            { header: 'Margin', width: 90, align: 'right' },
+          ],
+          rows: monthlyRows,
+        },
+        {
+          heading: `All Income in ${targetYear} (${yInc.length})`,
+          columns: [
+            { header: 'Date', width: 70 },
+            { header: 'Client / Source', width: 150 },
+            { header: 'Method', width: 85 },
+            { header: 'Received By', width: 75 },
+            { header: 'Amount', width: 90, align: 'right' },
+            { header: 'Remark', width: 180 },
+          ],
+          rows: yInc.length ? yInc.map(r => [
+            fmtDate(r.date),
+            r.source || r.clientName || '—',
+            r.method || (r.type === 'auto' ? 'Auto' : 'Manual'),
+            formatAdminName(r.recordedBy),
+            money(r.amount),
+            r.remark || '—',
+          ]) : [['—', `No income recorded in ${targetYear}`, '—', '—', 'LKR 0', '—']],
+        },
+        {
+          heading: `All Expenses in ${targetYear} (${yExp.length})`,
+          columns: [
+            { header: 'Date', width: 70 },
+            { header: 'Category', width: 90 },
+            { header: 'Item', width: 130 },
+            { header: 'Paid By (Who)', width: 85 },
+            { header: 'Paid To (Where)', width: 95 },
+            { header: 'Amount', width: 85, align: 'right' },
+            { header: 'Remark', width: 135 },
+          ],
+          rows: yExp.length ? yExp.map(r => [
+            fmtDate(r.date),
+            r.category || 'Other',
+            r.item || '—',
+            formatAdminName(r.paidBy || r.recordedBy),
+            r.paidTo || '—',
+            money(r.amount),
+            r.remark || '—',
+          ]) : [['—', '—', `No expenses recorded in ${targetYear}`, '—', '—', 'LKR 0', '—']],
+        },
+      ],
+    });
+  };
 
   const ensureCategory = async (cat) => {
     const trimmed = String(cat || '').trim();
@@ -258,7 +511,7 @@ export default function ERPFinance() {
     return { ok: true };
   };
 
-  // ── Add manual income ────────────────────────────────────────────
+  // ── Add / Edit manual income ─────────────────────────────────────
   const handleAddIncome = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -272,24 +525,35 @@ export default function ERPFinance() {
       type: 'manual',
       source: incomeForm.source.trim(),
       category: incomeForm.category.trim() || 'Other',
+      method: incomeForm.method || 'Bank Transfer',
       status: 'Received',
       amount: amt,
       date: incomeForm.date,
       remark: incomeForm.remark.trim(),
       clientName: incomeForm.source.trim(),
-      recordedBy: adminName,
+      recordedBy: formatAdminName(incomeForm.receivedBy || adminName),
       recordedByEmail: adminEmail,
-      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
 
     try {
-      if (live) {
-        await addDoc(collection(db, 'financeIncome'), payload);
+      if (editingIncomeId) {
+        if (live) {
+          await updateDoc(doc(db, 'financeIncome', editingIncomeId), payload);
+        } else {
+          const idx = DEV_FINANCE_INCOME.findIndex(x => x.id === editingIncomeId);
+          if (idx >= 0) DEV_FINANCE_INCOME[idx] = { ...DEV_FINANCE_INCOME[idx], ...payload, updatedAt: new Date() };
+          setIncomes([...DEV_FINANCE_INCOME]);
+        }
       } else {
-        const id = `dev-inc-${Date.now()}`;
-        DEV_FINANCE_INCOME.unshift({ id, ...payload, createdAt: new Date(), updatedAt: new Date() });
-        setIncomes([...DEV_FINANCE_INCOME]);
+        const newDoc = { ...payload, createdAt: serverTimestamp() };
+        if (live) {
+          await addDoc(collection(db, 'financeIncome'), newDoc);
+        } else {
+          const id = `dev-inc-${Date.now()}`;
+          DEV_FINANCE_INCOME.unshift({ id, ...newDoc, createdAt: new Date(), updatedAt: new Date() });
+          setIncomes([...DEV_FINANCE_INCOME]);
+        }
       }
       setOpenIncome(false);
       resetIncomeForm();
@@ -301,7 +565,7 @@ export default function ERPFinance() {
     }
   };
 
-  // ── Add expense ──────────────────────────────────────────────────
+  // ── Add / Edit expense ───────────────────────────────────────────
   const expenseAmount = () => expenseTotal({
     quantity: toInt(expenseForm.quantity),
     unitPrice: toInt(expenseForm.unitPrice),
@@ -323,6 +587,8 @@ export default function ERPFinance() {
     const payload = {
       category: cat,
       item,
+      paidBy: formatAdminName(expenseForm.paidBy || adminName),
+      paidTo: expenseForm.paidTo.trim(),
       quantity: toInt(expenseForm.quantity) || null,
       unitPrice: toInt(expenseForm.unitPrice) || null,
       amount: amt,
@@ -330,20 +596,32 @@ export default function ERPFinance() {
       remark: expenseForm.remark.trim(),
       recordedBy: adminName,
       recordedByEmail: adminEmail,
-      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
 
     try {
       let catRes = { ok: true };
-      if (live) {
-        await addDoc(collection(db, 'financeExpenses'), payload);
-        catRes = await ensureCategory(cat);
+      if (editingExpenseId) {
+        if (live) {
+          await updateDoc(doc(db, 'financeExpenses', editingExpenseId), payload);
+          catRes = await ensureCategory(cat);
+        } else {
+          const idx = DEV_FINANCE_EXPENSES.findIndex(x => x.id === editingExpenseId);
+          if (idx >= 0) DEV_FINANCE_EXPENSES[idx] = { ...DEV_FINANCE_EXPENSES[idx], ...payload, updatedAt: new Date() };
+          setExpenses([...DEV_FINANCE_EXPENSES]);
+          catRes = await ensureCategory(cat);
+        }
       } else {
-        const id = `dev-exp-${Date.now()}`;
-        DEV_FINANCE_EXPENSES.unshift({ id, ...payload, createdAt: new Date(), updatedAt: new Date() });
-        setExpenses([...DEV_FINANCE_EXPENSES]);
-        catRes = await ensureCategory(cat);
+        const newDoc = { ...payload, createdAt: serverTimestamp() };
+        if (live) {
+          await addDoc(collection(db, 'financeExpenses'), newDoc);
+          catRes = await ensureCategory(cat);
+        } else {
+          const id = `dev-exp-${Date.now()}`;
+          DEV_FINANCE_EXPENSES.unshift({ id, ...newDoc, createdAt: new Date(), updatedAt: new Date() });
+          setExpenses([...DEV_FINANCE_EXPENSES]);
+          catRes = await ensureCategory(cat);
+        }
       }
       setSoftMsg(catRes.ok ? '' : `Expense saved. “${cat}” was not added to the shared category list — ${catRes.reason}`);
       setOpenExpense(false);
@@ -386,10 +664,10 @@ export default function ERPFinance() {
   // ── Render helpers ───────────────────────────────────────────────
   const TabButton = ({ id, label, icon: Icon, count }) => {
     const on = tab === id;
-    const accent = id === 'income' ? C.green : C.red;
+    const accent = id === 'income' ? C.green : id === 'expenses' ? C.red : C.cyan;
     return (
       <button
-        onClick={() => setTab(id)}
+        onClick={() => { setTab(id); setCatFilter('All'); }}
         style={{
           padding: '7px 14px', borderRadius: 9, fontSize: 11.5, fontWeight: 800, cursor: 'pointer',
           display: 'flex', alignItems: 'center', gap: 6, border: '1px solid transparent',
@@ -408,8 +686,7 @@ export default function ERPFinance() {
     );
   };
 
-  // Tabs + period filter + the Add button live in the records panel header,
-  // so Income and Expenses read as one module instead of stacked boxes.
+  // Tabs + search + category/type filter + Add buttons live in the records panel header.
   const RecordsHeader = () => (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
@@ -417,40 +694,73 @@ export default function ERPFinance() {
       background: 'linear-gradient(180deg, rgba(14,35,80,0.55), rgba(6,17,43,0.15))',
     }}>
       <div style={{
-        display: 'inline-flex', gap: 4, padding: 4, borderRadius: 12,
+        display: 'inline-flex', gap: 4, padding: 4, borderRadius: 12, flexWrap: 'wrap',
         background: 'rgba(4,13,31,0.72)', border: `1px solid ${C.border}`,
       }}>
+        <TabButton id="all" label="Live Feed" icon={Activity} count={combinedFeed.length} />
         <TabButton id="income" label="Income" icon={TrendingUp} count={filteredIncome.length} />
         <TabButton id="expenses" label="Expenses" icon={ShoppingBag} count={filteredExpenses.length} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 9, flexWrap: 'wrap' }}>
-        <div>
-          <label style={{ display: 'block', fontSize: 9.5, fontWeight: 800, color: C.subtle, letterSpacing: '0.12em', marginBottom: 4 }}>
-            MONTH
-          </label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
+        <div style={{ position: 'relative', minWidth: 190, flex: '1 1 200px', maxWidth: 270 }}>
+          <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.muted }} />
           <input
-            type="month"
-            value={month}
-            onChange={e => setMonth(e.target.value)}
+            value={searchQ}
+            onChange={e => setSearchQ(e.target.value)}
+            placeholder="Search who, where, item, remark…"
             style={{
+              width: '100%', boxSizing: 'border-box',
               background: 'rgba(10,24,56,0.85)', border: `1px solid ${C.border}`, borderRadius: 9,
-              padding: '7px 11px', color: C.text, fontSize: 12, fontWeight: 700, outline: 'none',
+              padding: '7px 11px 7px 30px', color: C.text, fontSize: 11.5, outline: 'none',
             }}
           />
         </div>
-        {month && (
-          <button onClick={() => setMonth('')} style={{
-            padding: '8px 12px', borderRadius: 9, fontSize: 11, fontWeight: 800, cursor: 'pointer',
-            background: 'rgba(0,217,255,0.08)', color: C.cyan, border: '1px solid rgba(0,217,255,0.3)',
-          }}>All time</button>
+
+        {tab === 'expenses' && (
+          <select
+            value={catFilter}
+            onChange={e => setCatFilter(e.target.value)}
+            style={{
+              background: 'rgba(10,24,56,0.85)', border: `1px solid ${C.border}`, borderRadius: 9,
+              padding: '7px 10px', color: C.text, fontSize: 11.5, fontWeight: 700, outline: 'none',
+            }}
+          >
+            <option value="All">All categories</option>
+            {categories.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
         )}
-        <ERPBtn
-          onClick={() => tab === 'income' ? setOpenIncome(true) : setOpenExpense(true)}
-          style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-        >
-          <Plus size={13} /> Add {tab === 'income' ? 'Income' : 'Expense'}
-        </ERPBtn>
+
+        {tab === 'income' && (
+          <select
+            value={catFilter}
+            onChange={e => setCatFilter(e.target.value)}
+            style={{
+              background: 'rgba(10,24,56,0.85)', border: `1px solid ${C.border}`, borderRadius: 9,
+              padding: '7px 10px', color: C.text, fontSize: 11.5, fontWeight: 700, outline: 'none',
+            }}
+          >
+            <option value="All">All income</option>
+            <option value="auto">Auto (Invoices)</option>
+            <option value="manual">Manual entries</option>
+          </select>
+        )}
+
+        <div style={{ display: 'flex', gap: 6 }}>
+          <ERPBtn
+            variant="success"
+            onClick={() => { resetIncomeForm(); setFormError(''); setOpenIncome(true); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+          >
+            <Plus size={13} /> Income
+          </ERPBtn>
+          <ERPBtn
+            onClick={() => { resetExpenseForm(); setFormError(''); setOpenExpense(true); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+          >
+            <Plus size={13} /> Expense
+          </ERPBtn>
+        </div>
       </div>
     </div>
   );
@@ -537,7 +847,83 @@ export default function ERPFinance() {
         .fin-month:hover .fin-bar { box-shadow: 0 0 18px rgba(0,217,255,0.35); filter: brightness(1.15); }
         .fin-row  { transition: background .18s ease; }
         .fin-row:hover { background: rgba(0,102,255,0.09) !important; }
+        @keyframes finLivePulse {
+          0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(24,199,122,0.55); }
+          50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(24,199,122,0); }
+        }
       `}</style>
+
+      {/* ── Live Tracker Toolbar & Period Switcher ─────────────────── */}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+        padding: '10px 14px', borderRadius: 14, background: 'rgba(6,17,43,0.78)', border: `1px solid ${C.border}`,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 20,
+            background: 'rgba(24,199,122,0.12)', border: '1px solid rgba(24,199,122,0.35)',
+            fontSize: 10, fontWeight: 900, color: C.green, letterSpacing: '0.08em',
+          }}>
+            <span style={{
+              width: 7, height: 7, borderRadius: '50%', background: C.green,
+              animation: 'finLivePulse 1.8s ease-in-out infinite',
+            }} />
+            LIVE TRACKER
+          </span>
+
+          <div style={{
+            display: 'inline-flex', padding: 3, borderRadius: 10, gap: 3,
+            background: 'rgba(4,13,31,0.75)', border: `1px solid ${C.border}`,
+          }}>
+            {[
+              { id: 'month', label: 'Month' },
+              { id: 'year',  label: 'Year' },
+              { id: 'all',   label: 'All Time' },
+            ].map(m => (
+              <button key={m.id} onClick={() => setPeriodMode(m.id)} style={{
+                padding: '5px 11px', borderRadius: 7, border: 'none', cursor: 'pointer',
+                fontSize: 11, fontWeight: 800,
+                background: periodMode === m.id ? 'rgba(0,102,255,0.28)' : 'transparent',
+                color: periodMode === m.id ? C.cyan : C.muted,
+              }}>{m.label}</button>
+            ))}
+          </div>
+
+          {periodMode === 'month' && (
+            <input
+              type="month"
+              value={month}
+              onChange={e => setMonth(e.target.value)}
+              style={{
+                background: 'rgba(10,24,56,0.9)', border: `1px solid ${C.border}`, borderRadius: 9,
+                padding: '6px 10px', color: C.text, fontSize: 11.5, fontWeight: 700, outline: 'none',
+              }}
+            />
+          )}
+
+          {periodMode === 'year' && (
+            <select
+              value={year}
+              onChange={e => setYear(e.target.value)}
+              style={{
+                background: 'rgba(10,24,56,0.9)', border: `1px solid ${C.border}`, borderRadius: 9,
+                padding: '6px 10px', color: C.text, fontSize: 11.5, fontWeight: 700, outline: 'none',
+              }}
+            >
+              {availableYears.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <ERPBtn size="sm" variant="secondary" onClick={exportMonthlyReport}>
+            <Download size={12} /> Monthly Report PDF
+          </ERPBtn>
+          <ERPBtn size="sm" variant="secondary" onClick={exportYearlyReport}>
+            <Calendar size={12} /> Yearly Report PDF
+          </ERPBtn>
+        </div>
+      </div>
 
       {/* ── Net position hero ───────────────────────────────────────── */}
       <div style={{
@@ -566,7 +952,7 @@ export default function ERPFinance() {
                 <Wallet size={14} style={{ color: C.cyan }} />
               </span>
               <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: C.cyan }}>
-                {monthLabel(month)}
+                {periodLabel}
               </span>
             </div>
 
@@ -633,7 +1019,14 @@ export default function ERPFinance() {
                 <button
                   key={r.key}
                   className="fin-month"
-                  onClick={() => setMonth(active ? '' : r.key)}
+                  onClick={() => {
+                    if (periodMode === 'month' && active) {
+                      setPeriodMode('all');
+                    } else {
+                      setMonth(r.key);
+                      setPeriodMode('month');
+                    }
+                  }}
                   title={`${monthLabel(r.key)} — in ${money(r.inc)} · out ${money(r.exp)}`}
                   style={{
                     flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7,
@@ -670,7 +1063,7 @@ export default function ERPFinance() {
           <ERPPanelHeader
             title="Expenses by category"
             icon={<PieChart size={15} style={{ color: C.red }} />}
-            action={<span style={{ fontSize: 10, color: C.muted }}>{monthLabel(month)}</span>}
+            action={<span style={{ fontSize: 10, color: C.muted }}>{periodLabel}</span>}
           />
           {expenseByCategory.list.length === 0 ? (
             <div style={{ padding: '20px 18px', fontSize: 11.5, color: C.muted }}>
@@ -699,6 +1092,112 @@ export default function ERPFinance() {
       </div>
 
       {/* ── Records ─────────────────────────────────────────────────── */}
+      {tab === 'all' && (
+        <ERPPanel>
+          <RecordsHeader />
+          {combinedFeed.length === 0 ? (
+            <ERPEmpty
+              icon={Activity}
+              title="No activity yet"
+              sub={`Nothing recorded for ${periodLabel}.`}
+              action={
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <ERPBtn variant="success" onClick={() => { resetIncomeForm(); setOpenIncome(true); }}><Plus size={13} /> Add Income</ERPBtn>
+                  <ERPBtn onClick={() => { resetExpenseForm(); setOpenExpense(true); }}><Plus size={13} /> Add Expense</ERPBtn>
+                </div>
+              }
+            />
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 11.5 }}>
+                <thead>
+                  <tr style={{
+                    background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
+                    color: C.muted, textTransform: 'uppercase',
+                    fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
+                  }}>
+                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Date</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'center' }}>Flow</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Who / Where</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Category / Method</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'right' }}>Amount</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Remark</th>
+                    <th style={{ padding: '9px 12px', textAlign: 'center' }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {combinedFeed.map((r, idx) => {
+                    const isInc = r._kind === 'income';
+                    return (
+                      <tr key={`${r._kind}-${r.id}`} className="fin-row"
+                        style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
+                      >
+                        <td style={{ padding: '9px 12px', color: C.text, whiteSpace: 'nowrap', fontWeight: 700 }}>{fmtDate(r.date)}</td>
+                        <td style={{ padding: '9px 12px', textAlign: 'center' }}>
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 9.5, fontWeight: 800,
+                            padding: '2px 9px', borderRadius: 20,
+                            background: isInc ? 'rgba(24,199,122,0.12)' : 'rgba(240,90,103,0.12)',
+                            color: isInc ? C.green : C.red,
+                            border: `1px solid ${isInc ? 'rgba(24,199,122,0.35)' : 'rgba(240,90,103,0.35)'}`,
+                          }}>
+                            {isInc ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+                            {isInc ? 'IN' : 'OUT'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '9px 12px', color: C.text }}>
+                          {isInc ? (
+                            <>
+                              <div style={{ fontWeight: 700 }}>{r.source || r.clientName || '—'}</div>
+                              <div style={{ fontSize: 10, color: C.muted }}>
+                                Received by: <strong style={{ color: C.subtle }}>{formatAdminName(r.recordedBy)}</strong>
+                                {r.clientCompany ? ` · ${r.clientCompany}` : ''}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ fontWeight: 700 }}>{r.item || '—'}</div>
+                              <div style={{ fontSize: 10, color: C.muted }}>
+                                By: <strong style={{ color: C.subtle }}>{formatAdminName(r.paidBy || r.recordedBy)}</strong>
+                                {r.paidTo ? ` → ${r.paidTo}` : ''}
+                              </div>
+                            </>
+                          )}
+                        </td>
+                        <td style={{ padding: '9px 12px', color: C.subtle }}>
+                          <div>{r.category || '—'}</div>
+                          {isInc && (r.method || r.status) && (
+                            <div style={{ fontSize: 10, color: C.muted }}>{[r.method, r.status].filter(Boolean).join(' · ')}</div>
+                          )}
+                        </td>
+                        <td style={{ padding: '9px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <HighlightMoney color={isInc ? C.green : C.red}>
+                            {isInc ? '+' : '-'}{money(r.amount)}
+                          </HighlightMoney>
+                        </td>
+                        <td style={{ padding: '9px 12px', color: C.amber, maxWidth: 230, wordBreak: 'break-word' }}>{r.remark || '—'}</td>
+                        <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          {(!isInc || r.type === 'manual') && (
+                            <button onClick={() => isInc ? openEditIncome(r) : openEditExpense(r)} title="Edit record"
+                              style={{ background: 'transparent', border: 'none', color: C.cyan, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          <button onClick={() => confirmDelete(r.id, isInc ? 'income' : 'expense')} title="Delete record"
+                            style={{ background: 'transparent', border: 'none', color: C.red, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ERPPanel>
+      )}
+
       {tab === 'income' && (
         <ERPPanel>
           <RecordsHeader />
@@ -706,14 +1205,14 @@ export default function ERPFinance() {
             <ERPEmpty
               icon={TrendingUp}
               title="No income yet"
-              sub={month ? `Nothing recorded for ${monthLabel(month)}.` : 'Payment income appears here automatically; Add Income is for investments, trust and refunds.'}
+              sub={`Nothing recorded for ${periodLabel}.`}
               action={
-                <ERPBtn onClick={() => setOpenIncome(true)}><Plus size={13} /> Add Manual Income</ERPBtn>
+                <ERPBtn onClick={() => { resetIncomeForm(); setOpenIncome(true); }}><Plus size={13} /> Add Manual Income</ERPBtn>
               }
             />
           ) : (
             <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', minWidth:780, borderCollapse:'collapse', fontSize:11.5 }}>
+              <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
                 <thead>
                   <tr style={{
                     background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
@@ -722,7 +1221,7 @@ export default function ERPFinance() {
                   }}>
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Source / Client</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Category</th>
+                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Method & Receiver</th>
                     <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
                     <th style={{ padding:'9px 12px', textAlign:'center' }}>Type</th>
                     <th style={{ padding:'9px 12px', textAlign:'center' }}>Status</th>
@@ -738,16 +1237,25 @@ export default function ERPFinance() {
                       <td style={{ padding:'9px 12px', color:C.text, whiteSpace:'nowrap', fontWeight:700 }}>{fmtDate(i.date)}</td>
                       <td style={{ padding:'9px 12px', color:C.text }}>
                         <div style={{ fontWeight:700 }}>{i.source || i.clientName || '—'}</div>
-                        {i.clientCompany && <div style={{ fontSize:10, color:C.muted }}>{i.clientCompany}</div>}
+                        <div style={{ fontSize:10, color:C.muted }}>{i.clientCompany || i.category || '—'}</div>
                       </td>
-                      <td style={{ padding:'9px 12px', color:C.subtle }}>{i.category || '—'}</td>
+                      <td style={{ padding:'9px 12px', color:C.subtle }}>
+                        <div>{i.method || (i.type === 'auto' ? 'Invoice / Receipt' : 'Manual')}</div>
+                        <div style={{ fontSize:10, color:C.muted }}>By: {formatAdminName(i.recordedBy)}</div>
+                      </td>
                       <td style={{ padding:'9px 12px', textAlign:'right' }}>
                         <HighlightMoney>{money(i.amount)}</HighlightMoney>
                       </td>
                       <td style={{ padding:'9px 12px', textAlign:'center' }}><TypeBadge type={i.type} /></td>
                       <td style={{ padding:'9px 12px', textAlign:'center' }}><StatusBadge status={i.status} /></td>
                       <td style={{ padding:'9px 12px', color:C.amber, maxWidth:220, wordBreak:'break-word' }}>{i.remark || '—'}</td>
-                      <td style={{ padding:'9px 12px', textAlign:'center' }}>
+                      <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
+                        {i.type === 'manual' && (
+                          <button onClick={() => openEditIncome(i)} title="Edit income record"
+                            style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
+                            <Pencil size={13} />
+                          </button>
+                        )}
                         <button onClick={() => confirmDelete(i.id, 'income')} title="Delete income record"
                           style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
                           <Trash2 size={13} />
@@ -769,14 +1277,14 @@ export default function ERPFinance() {
             <ERPEmpty
               icon={ShoppingBag}
               title="No expenses yet"
-              sub={month ? `Nothing recorded for ${monthLabel(month)}.` : 'Office and client spends go here — they move the net profit.'}
+              sub={`Nothing recorded for ${periodLabel}.`}
               action={
-                <ERPBtn onClick={() => setOpenExpense(true)}><Plus size={13} /> Add Expense</ERPBtn>
+                <ERPBtn onClick={() => { resetExpenseForm(); setOpenExpense(true); }}><Plus size={13} /> Add Expense</ERPBtn>
               }
             />
           ) : (
             <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', minWidth:780, borderCollapse:'collapse', fontSize:11.5 }}>
+              <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
                 <thead>
                   <tr style={{
                     background: 'linear-gradient(180deg, rgba(240,90,103,0.12), rgba(14,35,80,0.5))',
@@ -786,6 +1294,7 @@ export default function ERPFinance() {
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Category</th>
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Item</th>
+                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Paid By / Where</th>
                     <th style={{ padding:'9px 12px', textAlign:'center' }}>Qty</th>
                     <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
                     <th style={{ padding:'9px 12px', textAlign:'left' }}>Remark</th>
@@ -805,13 +1314,21 @@ export default function ERPFinance() {
                           whiteSpace:'nowrap',
                         }}>{x.category}</span>
                       </td>
-                      <td style={{ padding:'9px 12px', color:C.subtle, wordBreak:'break-word' }}>{x.item}</td>
+                      <td style={{ padding:'9px 12px', color:C.subtle, wordBreak:'break-word', fontWeight:700 }}>{x.item}</td>
+                      <td style={{ padding:'9px 12px', color:C.subtle }}>
+                        <div>By: <strong style={{ color:C.text }}>{formatAdminName(x.paidBy || x.recordedBy)}</strong></div>
+                        {x.paidTo && <div style={{ fontSize:10, color:C.cyan }}>To: {x.paidTo}</div>}
+                      </td>
                       <td style={{ padding:'9px 12px', textAlign:'center', color:C.muted }}>{x.quantity || '—'}</td>
                       <td style={{ padding:'9px 12px', textAlign:'right' }}>
                         <HighlightMoney color={C.red}>{money(x.amount)}</HighlightMoney>
                       </td>
-                      <td style={{ padding:'9px 12px', color:C.amber, maxWidth:260, wordBreak:'break-word' }}>{x.remark || '—'}</td>
-                      <td style={{ padding:'9px 12px', textAlign:'center' }}>
+                      <td style={{ padding:'9px 12px', color:C.amber, maxWidth:240, wordBreak:'break-word' }}>{x.remark || '—'}</td>
+                      <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
+                        <button onClick={() => openEditExpense(x)} title="Edit expense record"
+                          style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
+                          <Pencil size={13} />
+                        </button>
                         <button onClick={() => confirmDelete(x.id, 'expense')} title="Delete expense record"
                           style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
                           <Trash2 size={13} />
@@ -826,9 +1343,9 @@ export default function ERPFinance() {
         </ERPPanel>
       )}
 
-      {/* Add Manual Income Modal */}
+      {/* Add / Edit Manual Income Modal */}
       {openIncome && (
-        <ERPModal isOpen title="Add Manual Income" onClose={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }} width={520}>
+        <ERPModal isOpen title={editingIncomeId ? 'Edit Income Record' : 'Add Manual Income'} onClose={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }} width={520}>
           <form onSubmit={handleAddIncome} style={{ display:'flex', flexDirection:'column', gap:12 }}>
             {formError && (
               <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
@@ -839,20 +1356,24 @@ export default function ERPFinance() {
               <ERPInput label="Date" type="date" required value={incomeForm.date} onChange={e => setIncomeForm(p => ({...p, date:e.target.value}))} />
               <ERPInput label="Amount (LKR)" type="number" required min={1} value={incomeForm.amount} onChange={e => setIncomeForm(p => ({...p, amount:e.target.value}))} />
             </div>
-            <ERPInput label="Source / Client" placeholder="e.g. Trust investment, Refund, Client name" required value={incomeForm.source} onChange={e => setIncomeForm(p => ({...p, source:e.target.value}))} />
-            <ERPSelect label="Category" value={incomeForm.category} onChange={e => setIncomeForm(p => ({...p, category:e.target.value}))} options={[{value:'',label:'Select…'}, ...INCOME_CATEGORIES.map(c => ({value:c,label:c}))]} />
-            <ERPTextarea label="Remark" placeholder="Purpose / who received it" value={incomeForm.remark} onChange={e => setIncomeForm(p => ({...p, remark:e.target.value}))} />
+            <ERPInput label="Source / Client (Who paid)" placeholder="e.g. Trust investment, Refund, Client name" required value={incomeForm.source} onChange={e => setIncomeForm(p => ({...p, source:e.target.value}))} />
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+              <ERPSelect label="Category" value={incomeForm.category} onChange={e => setIncomeForm(p => ({...p, category:e.target.value}))} options={[{value:'',label:'Select…'}, ...INCOME_CATEGORIES.map(c => ({value:c,label:c}))]} />
+              <ERPSelect label="Payment Method" value={incomeForm.method} onChange={e => setIncomeForm(p => ({...p, method:e.target.value}))} options={PAYMENT_METHODS.map(m => ({value:m,label:m}))} />
+            </div>
+            <ERPInput label="Received By" placeholder="e.g. Admin" value={incomeForm.receivedBy} onChange={e => setIncomeForm(p => ({...p, receivedBy:e.target.value}))} />
+            <ERPTextarea label="Remark" placeholder="Purpose / extra details" value={incomeForm.remark} onChange={e => setIncomeForm(p => ({...p, remark:e.target.value}))} />
             <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
               <ERPBtn type="button" variant="secondary" onClick={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }}>Cancel</ERPBtn>
-              <ERPBtn type="submit" variant="success" disabled={saving}>{saving ? 'Saving…' : 'Save Income'}</ERPBtn>
+              <ERPBtn type="submit" variant="success" disabled={saving}>{saving ? 'Saving…' : (editingIncomeId ? 'Update Income' : 'Save Income')}</ERPBtn>
             </div>
           </form>
         </ERPModal>
       )}
 
-      {/* Add Expense Modal */}
+      {/* Add / Edit Expense Modal */}
       {openExpense && (
-        <ERPModal isOpen title="Add Expense" onClose={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }} width={540}>
+        <ERPModal isOpen title={editingExpenseId ? 'Edit Expense Record' : 'Add Expense'} onClose={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }} width={540}>
           <form onSubmit={handleAddExpense} style={{ display:'flex', flexDirection:'column', gap:12 }}>
             {formError && (
               <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
@@ -881,7 +1402,11 @@ export default function ERPFinance() {
                 </datalist>
               </div>
             </div>
-            <ERPInput label="Item / Description" placeholder="e.g. A4 notebooks, WiFi router" required value={expenseForm.item} onChange={e => setExpenseForm(p => ({...p, item:e.target.value}))} />
+            <ERPInput label="Item / Description" placeholder="e.g. A4 notebooks, WiFi router, Domain" required value={expenseForm.item} onChange={e => setExpenseForm(p => ({...p, item:e.target.value}))} />
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+              <ERPInput label="Paid By (Who spent)" placeholder="e.g. Admin, Director, Staff" value={expenseForm.paidBy} onChange={e => setExpenseForm(p => ({...p, paidBy:e.target.value}))} />
+              <ERPInput label="Paid To / Where (Vendor)" placeholder="e.g. Namecheap, Anthropic, Dialog" value={expenseForm.paidTo} onChange={e => setExpenseForm(p => ({...p, paidTo:e.target.value}))} />
+            </div>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:10 }}>
               <ERPInput label="Quantity" type="number" min={0} value={expenseForm.quantity} onChange={e => setExpenseForm(p => ({...p, quantity:e.target.value}))} />
               <ERPInput label="Unit Price (LKR)" type="number" min={0} value={expenseForm.unitPrice} onChange={e => setExpenseForm(p => ({...p, unitPrice:e.target.value}))} />
@@ -895,7 +1420,7 @@ export default function ERPFinance() {
             <ERPTextarea label="Remark" placeholder="Who used it / purpose" value={expenseForm.remark} onChange={e => setExpenseForm(p => ({...p, remark:e.target.value}))} />
             <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
               <ERPBtn type="button" variant="secondary" onClick={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }}>Cancel</ERPBtn>
-              <ERPBtn type="submit" variant="danger" disabled={saving}>{saving ? 'Saving…' : 'Save Expense'}</ERPBtn>
+              <ERPBtn type="submit" variant="danger" disabled={saving}>{saving ? 'Saving…' : (editingExpenseId ? 'Update Expense' : 'Save Expense')}</ERPBtn>
             </div>
           </form>
         </ERPModal>
