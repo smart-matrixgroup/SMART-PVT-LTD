@@ -73,7 +73,7 @@ function StandaloneRoutes() {
         <Route path="/admin-panel" element={
           <ProtectedRoute role="admin"><AdminPanelPage /></ProtectedRoute>
         } />
-        <Route path="/client-login" element={<ClientLoginPage onOpenQuote={handleOpenQuote} />} />
+        <Route path="/client-login" element={<ClientLoginPage />} />
         <Route path="/staff-login" element={<StaffLoginPage />} />
         <Route path="/staff-checkin" element={<StaffCheckInPage />} />
         <Route path="/staff-portal" element={
