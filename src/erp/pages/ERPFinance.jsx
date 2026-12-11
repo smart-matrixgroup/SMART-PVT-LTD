@@ -1108,92 +1108,130 @@ export default function ERPFinance() {
               }
             />
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 11.5 }}>
-                <thead>
-                  <tr style={{
-                    background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
-                    color: C.muted, textTransform: 'uppercase',
-                    fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
-                  }}>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Date</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'center' }}>Flow</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Who / Where</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Category / Method</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'right' }}>Amount</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Remark</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'center' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {combinedFeed.map((r, idx) => {
+            <>
+              <div className="erp-desktop-only" style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 11.5 }}>
+                  <thead>
+                    <tr style={{
+                      background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
+                      color: C.muted, textTransform: 'uppercase',
+                      fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
+                    }}>
+                      <th style={{ padding: '9px 12px', textAlign: 'left' }}>Date</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'center' }}>Flow</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'left' }}>Who / Where</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'left' }}>Category / Method</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'right' }}>Amount</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'left' }}>Remark</th>
+                      <th style={{ padding: '9px 12px', textAlign: 'center' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {combinedFeed.map((r, idx) => {
+                      const isInc = r._kind === 'income';
+                      return (
+                        <tr key={`${r._kind}-${r.id}`} className="fin-row"
+                          style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
+                        >
+                          <td style={{ padding: '9px 12px', color: C.text, whiteSpace: 'nowrap', fontWeight: 700 }}>{fmtDate(r.date)}</td>
+                          <td style={{ padding: '9px 12px', textAlign: 'center' }}>
+                            <span style={{
+                              display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 9.5, fontWeight: 800,
+                              padding: '2px 9px', borderRadius: 20,
+                              background: isInc ? 'rgba(24,199,122,0.12)' : 'rgba(240,90,103,0.12)',
+                              color: isInc ? C.green : C.red,
+                              border: `1px solid ${isInc ? 'rgba(24,199,122,0.35)' : 'rgba(240,90,103,0.35)'}`,
+                            }}>
+                              {isInc ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+                              {isInc ? 'IN' : 'OUT'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '9px 12px', color: C.text }}>
+                            {isInc ? (
+                              <>
+                                <div style={{ fontWeight: 700 }}>{r.source || r.clientName || '—'}</div>
+                                <div style={{ fontSize: 10, color: C.muted }}>
+                                  Received by: <strong style={{ color: C.subtle }}>{formatAdminName(r.recordedBy)}</strong>
+                                  {r.clientCompany ? ` · ${r.clientCompany}` : ''}
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div style={{ fontWeight: 700 }}>{r.item || '—'}</div>
+                                <div style={{ fontSize: 10, color: C.muted }}>
+                                  By: <strong style={{ color: C.subtle }}>{formatAdminName(r.paidBy || r.recordedBy)}</strong>
+                                  {r.paidTo ? ` → ${r.paidTo}` : ''}
+                                </div>
+                              </>
+                            )}
+                          </td>
+                          <td style={{ padding: '9px 12px', color: C.subtle }}>
+                            <div>{r.category || '—'}</div>
+                            {isInc && (r.method || r.status) && (
+                              <div style={{ fontSize: 10, color: C.muted }}>{[r.method, r.status].filter(Boolean).join(' · ')}</div>
+                            )}
+                          </td>
+                          <td style={{ padding: '9px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <HighlightMoney color={isInc ? C.green : C.red}>
+                              {isInc ? '+' : '-'}{money(r.amount)}
+                            </HighlightMoney>
+                          </td>
+                          <td style={{ padding: '9px 12px', color: C.amber, maxWidth: 230, wordBreak: 'break-word' }}>{r.remark || '—'}</td>
+                          <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            {(!isInc || r.type === 'manual') && (
+                              <button onClick={() => isInc ? openEditIncome(r) : openEditExpense(r)} title="Edit record"
+                                style={{ background: 'transparent', border: 'none', color: C.cyan, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
+                                <Pencil size={13} />
+                              </button>
+                            )}
+                            <button onClick={() => confirmDelete(r.id, isInc ? 'income' : 'expense')} title="Delete record"
+                              style={{ background: 'transparent', border: 'none', color: C.red, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
+                              <Trash2 size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="erp-mobile-only">
+                <div className="erp-mobile-cards">
+                  {combinedFeed.map(r => {
                     const isInc = r._kind === 'income';
                     return (
-                      <tr key={`${r._kind}-${r.id}`} className="fin-row"
-                        style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
-                      >
-                        <td style={{ padding: '9px 12px', color: C.text, whiteSpace: 'nowrap', fontWeight: 700 }}>{fmtDate(r.date)}</td>
-                        <td style={{ padding: '9px 12px', textAlign: 'center' }}>
-                          <span style={{
-                            display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 9.5, fontWeight: 800,
-                            padding: '2px 9px', borderRadius: 20,
-                            background: isInc ? 'rgba(24,199,122,0.12)' : 'rgba(240,90,103,0.12)',
-                            color: isInc ? C.green : C.red,
-                            border: `1px solid ${isInc ? 'rgba(24,199,122,0.35)' : 'rgba(240,90,103,0.35)'}`,
-                          }}>
-                            {isInc ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-                            {isInc ? 'IN' : 'OUT'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '9px 12px', color: C.text }}>
-                          {isInc ? (
-                            <>
-                              <div style={{ fontWeight: 700 }}>{r.source || r.clientName || '—'}</div>
-                              <div style={{ fontSize: 10, color: C.muted }}>
-                                Received by: <strong style={{ color: C.subtle }}>{formatAdminName(r.recordedBy)}</strong>
-                                {r.clientCompany ? ` · ${r.clientCompany}` : ''}
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div style={{ fontWeight: 700 }}>{r.item || '—'}</div>
-                              <div style={{ fontSize: 10, color: C.muted }}>
-                                By: <strong style={{ color: C.subtle }}>{formatAdminName(r.paidBy || r.recordedBy)}</strong>
-                                {r.paidTo ? ` → ${r.paidTo}` : ''}
-                              </div>
-                            </>
-                          )}
-                        </td>
-                        <td style={{ padding: '9px 12px', color: C.subtle }}>
-                          <div>{r.category || '—'}</div>
-                          {isInc && (r.method || r.status) && (
-                            <div style={{ fontSize: 10, color: C.muted }}>{[r.method, r.status].filter(Boolean).join(' · ')}</div>
-                          )}
-                        </td>
-                        <td style={{ padding: '9px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <HighlightMoney color={isInc ? C.green : C.red}>
+                      <div key={`m-${r._kind}-${r.id}`} className="erp-mcard" style={{ borderLeft: `3.5px solid ${isInc ? C.green : C.red}` }}>
+                        <div className="erp-mcard-row">
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 800, color: C.text }}>
+                              {isInc ? (r.source || r.clientName || '—') : (r.item || '—')}
+                            </div>
+                            <div style={{ fontSize: 10, color: C.muted }}>
+                              {fmtDate(r.date)} · {r.category || '—'}{isInc && r.method ? ` · ${r.method}` : ''}
+                            </div>
+                          </div>
+                          <div style={{ fontSize: 13.5, fontWeight: 900, color: isInc ? C.green : C.red, whiteSpace: 'nowrap' }}>
                             {isInc ? '+' : '-'}{money(r.amount)}
-                          </HighlightMoney>
-                        </td>
-                        <td style={{ padding: '9px 12px', color: C.amber, maxWidth: 230, wordBreak: 'break-word' }}>{r.remark || '—'}</td>
-                        <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          </div>
+                        </div>
+                        <div style={{ fontSize: 10.5, color: C.subtle }}>
+                          {isInc
+                            ? `Received by ${formatAdminName(r.recordedBy)}`
+                            : `By ${formatAdminName(r.paidBy || r.recordedBy)}${r.paidTo ? ` → ${r.paidTo}` : ''}`}
+                        </div>
+                        {r.remark && <div style={{ fontSize: 10.5, color: C.amber }}>{r.remark}</div>}
+                        <div className="erp-mcard-row" style={{ paddingTop: 5, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}>
                           {(!isInc || r.type === 'manual') && (
-                            <button onClick={() => isInc ? openEditIncome(r) : openEditExpense(r)} title="Edit record"
-                              style={{ background: 'transparent', border: 'none', color: C.cyan, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
-                              <Pencil size={13} />
-                            </button>
+                            <ERPBtn size="sm" variant="secondary" onClick={() => isInc ? openEditIncome(r) : openEditExpense(r)}><Pencil size={11} /> Edit</ERPBtn>
                           )}
-                          <button onClick={() => confirmDelete(r.id, isInc ? 'income' : 'expense')} title="Delete record"
-                            style={{ background: 'transparent', border: 'none', color: C.red, cursor: 'pointer', padding: 4, borderRadius: 6 }}>
-                            <Trash2 size={13} />
-                          </button>
-                        </td>
-                      </tr>
+                          <ERPBtn size="sm" variant="danger" onClick={() => confirmDelete(r.id, isInc ? 'income' : 'expense')}><Trash2 size={11} /></ERPBtn>
+                        </div>
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            </>
           )}
         </ERPPanel>
       )}
@@ -1211,61 +1249,89 @@ export default function ERPFinance() {
               }
             />
           ) : (
-            <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
-                <thead>
-                  <tr style={{
-                    background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
-                    color: C.muted, textTransform: 'uppercase',
-                    fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
-                  }}>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Source / Client</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Method & Receiver</th>
-                    <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
-                    <th style={{ padding:'9px 12px', textAlign:'center' }}>Type</th>
-                    <th style={{ padding:'9px 12px', textAlign:'center' }}>Status</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Remark</th>
-                    <th style={{ padding:'9px 12px', textAlign:'center' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredIncome.map((i, idx) => (
-                    <tr key={i.id} className="fin-row"
-                      style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
-                    >
-                      <td style={{ padding:'9px 12px', color:C.text, whiteSpace:'nowrap', fontWeight:700 }}>{fmtDate(i.date)}</td>
-                      <td style={{ padding:'9px 12px', color:C.text }}>
-                        <div style={{ fontWeight:700 }}>{i.source || i.clientName || '—'}</div>
-                        <div style={{ fontSize:10, color:C.muted }}>{i.clientCompany || i.category || '—'}</div>
-                      </td>
-                      <td style={{ padding:'9px 12px', color:C.subtle }}>
-                        <div>{i.method || (i.type === 'auto' ? 'Invoice / Receipt' : 'Manual')}</div>
-                        <div style={{ fontSize:10, color:C.muted }}>By: {formatAdminName(i.recordedBy)}</div>
-                      </td>
-                      <td style={{ padding:'9px 12px', textAlign:'right' }}>
-                        <HighlightMoney>{money(i.amount)}</HighlightMoney>
-                      </td>
-                      <td style={{ padding:'9px 12px', textAlign:'center' }}><TypeBadge type={i.type} /></td>
-                      <td style={{ padding:'9px 12px', textAlign:'center' }}><StatusBadge status={i.status} /></td>
-                      <td style={{ padding:'9px 12px', color:C.amber, maxWidth:220, wordBreak:'break-word' }}>{i.remark || '—'}</td>
-                      <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
-                        {i.type === 'manual' && (
-                          <button onClick={() => openEditIncome(i)} title="Edit income record"
-                            style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
-                            <Pencil size={13} />
-                          </button>
-                        )}
-                        <button onClick={() => confirmDelete(i.id, 'income')} title="Delete income record"
-                          style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
+            <>
+              <div className="erp-desktop-only" style={{ overflowX:'auto' }}>
+                <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
+                  <thead>
+                    <tr style={{
+                      background: 'linear-gradient(180deg, rgba(0,102,255,0.12), rgba(14,35,80,0.5))',
+                      color: C.muted, textTransform: 'uppercase',
+                      fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
+                    }}>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Source / Client</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Method & Receiver</th>
+                      <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
+                      <th style={{ padding:'9px 12px', textAlign:'center' }}>Type</th>
+                      <th style={{ padding:'9px 12px', textAlign:'center' }}>Status</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Remark</th>
+                      <th style={{ padding:'9px 12px', textAlign:'center' }}></th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {filteredIncome.map((i, idx) => (
+                      <tr key={i.id} className="fin-row"
+                        style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
+                      >
+                        <td style={{ padding:'9px 12px', color:C.text, whiteSpace:'nowrap', fontWeight:700 }}>{fmtDate(i.date)}</td>
+                        <td style={{ padding:'9px 12px', color:C.text }}>
+                          <div style={{ fontWeight:700 }}>{i.source || i.clientName || '—'}</div>
+                          <div style={{ fontSize:10, color:C.muted }}>{i.clientCompany || i.category || '—'}</div>
+                        </td>
+                        <td style={{ padding:'9px 12px', color:C.subtle }}>
+                          <div>{i.method || (i.type === 'auto' ? 'Invoice / Receipt' : 'Manual')}</div>
+                          <div style={{ fontSize:10, color:C.muted }}>By: {formatAdminName(i.recordedBy)}</div>
+                        </td>
+                        <td style={{ padding:'9px 12px', textAlign:'right' }}>
+                          <HighlightMoney>{money(i.amount)}</HighlightMoney>
+                        </td>
+                        <td style={{ padding:'9px 12px', textAlign:'center' }}><TypeBadge type={i.type} /></td>
+                        <td style={{ padding:'9px 12px', textAlign:'center' }}><StatusBadge status={i.status} /></td>
+                        <td style={{ padding:'9px 12px', color:C.amber, maxWidth:220, wordBreak:'break-word' }}>{i.remark || '—'}</td>
+                        <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
+                          {i.type === 'manual' && (
+                            <button onClick={() => openEditIncome(i)} title="Edit income record"
+                              style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          <button onClick={() => confirmDelete(i.id, 'income')} title="Delete income record"
+                            style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="erp-mobile-only">
+                <div className="erp-mobile-cards">
+                  {filteredIncome.map(i => (
+                    <div key={`mi-${i.id}`} className="erp-mcard" style={{ borderLeft: `3.5px solid ${C.green}` }}>
+                      <div className="erp-mcard-row">
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 800, color: C.text }}>{i.source || i.clientName || '—'}</div>
+                          <div style={{ fontSize: 10, color: C.muted }}>{fmtDate(i.date)} · {i.method || '—'}</div>
+                        </div>
+                        <div style={{ fontSize: 13.5, fontWeight: 900, color: C.green }}>{money(i.amount)}</div>
+                      </div>
+                      <div className="erp-mcard-row" style={{ fontSize: 10.5 }}>
+                        <span style={{ color: C.subtle }}>By: {formatAdminName(i.recordedBy)}</span>
+                        <div style={{ display: 'flex', gap: 5 }}><TypeBadge type={i.type} /><StatusBadge status={i.status} /></div>
+                      </div>
+                      {i.remark && <div style={{ fontSize: 10.5, color: C.amber }}>{i.remark}</div>}
+                      <div className="erp-mcard-row" style={{ paddingTop: 5, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}>
+                        {i.type === 'manual' && (
+                          <ERPBtn size="sm" variant="secondary" onClick={() => openEditIncome(i)}><Pencil size={11} /> Edit</ERPBtn>
+                        )}
+                        <ERPBtn size="sm" variant="danger" onClick={() => confirmDelete(i.id, 'income')}><Trash2 size={11} /></ERPBtn>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            </>
           )}
         </ERPPanel>
       )}
@@ -1283,62 +1349,88 @@ export default function ERPFinance() {
               }
             />
           ) : (
-            <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
-                <thead>
-                  <tr style={{
-                    background: 'linear-gradient(180deg, rgba(240,90,103,0.12), rgba(14,35,80,0.5))',
-                    color: C.muted, textTransform: 'uppercase',
-                    fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
-                  }}>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Category</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Item</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Paid By / Where</th>
-                    <th style={{ padding:'9px 12px', textAlign:'center' }}>Qty</th>
-                    <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
-                    <th style={{ padding:'9px 12px', textAlign:'left' }}>Remark</th>
-                    <th style={{ padding:'9px 12px', textAlign:'center' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredExpenses.map((x, idx) => (
-                    <tr key={x.id} className="fin-row"
-                      style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
-                    >
-                      <td style={{ padding:'9px 12px', color:C.text, whiteSpace:'nowrap', fontWeight:700 }}>{fmtDate(x.date)}</td>
-                      <td style={{ padding:'9px 12px' }}>
-                        <span style={{
-                          fontSize:10, fontWeight:800, padding:'3px 9px', borderRadius:20,
-                          background:'rgba(240,90,103,0.12)', color:C.red, border:'1px solid rgba(240,90,103,0.3)',
-                          whiteSpace:'nowrap',
-                        }}>{x.category}</span>
-                      </td>
-                      <td style={{ padding:'9px 12px', color:C.subtle, wordBreak:'break-word', fontWeight:700 }}>{x.item}</td>
-                      <td style={{ padding:'9px 12px', color:C.subtle }}>
-                        <div>By: <strong style={{ color:C.text }}>{formatAdminName(x.paidBy || x.recordedBy)}</strong></div>
-                        {x.paidTo && <div style={{ fontSize:10, color:C.cyan }}>To: {x.paidTo}</div>}
-                      </td>
-                      <td style={{ padding:'9px 12px', textAlign:'center', color:C.muted }}>{x.quantity || '—'}</td>
-                      <td style={{ padding:'9px 12px', textAlign:'right' }}>
-                        <HighlightMoney color={C.red}>{money(x.amount)}</HighlightMoney>
-                      </td>
-                      <td style={{ padding:'9px 12px', color:C.amber, maxWidth:240, wordBreak:'break-word' }}>{x.remark || '—'}</td>
-                      <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
-                        <button onClick={() => openEditExpense(x)} title="Edit expense record"
-                          style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
-                          <Pencil size={13} />
-                        </button>
-                        <button onClick={() => confirmDelete(x.id, 'expense')} title="Delete expense record"
-                          style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
+            <>
+              <div className="erp-desktop-only" style={{ overflowX:'auto' }}>
+                <table style={{ width:'100%', minWidth:840, borderCollapse:'collapse', fontSize:11.5 }}>
+                  <thead>
+                    <tr style={{
+                      background: 'linear-gradient(180deg, rgba(240,90,103,0.12), rgba(14,35,80,0.5))',
+                      color: C.muted, textTransform: 'uppercase',
+                      fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em',
+                    }}>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Date</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Category</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Item</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Paid By / Where</th>
+                      <th style={{ padding:'9px 12px', textAlign:'center' }}>Qty</th>
+                      <th style={{ padding:'9px 12px', textAlign:'right' }}>Amount</th>
+                      <th style={{ padding:'9px 12px', textAlign:'left' }}>Remark</th>
+                      <th style={{ padding:'9px 12px', textAlign:'center' }}></th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {filteredExpenses.map((x, idx) => (
+                      <tr key={x.id} className="fin-row"
+                        style={{ borderTop: `1px solid ${C.border}22`, background: idx % 2 ? 'rgba(14,35,80,0.28)' : 'transparent' }}
+                      >
+                        <td style={{ padding:'9px 12px', color:C.text, whiteSpace:'nowrap', fontWeight:700 }}>{fmtDate(x.date)}</td>
+                        <td style={{ padding:'9px 12px' }}>
+                          <span style={{
+                            fontSize:10, fontWeight:800, padding:'3px 9px', borderRadius:20,
+                            background:'rgba(240,90,103,0.12)', color:C.red, border:'1px solid rgba(240,90,103,0.3)',
+                            whiteSpace:'nowrap',
+                          }}>{x.category}</span>
+                        </td>
+                        <td style={{ padding:'9px 12px', color:C.subtle, wordBreak:'break-word', fontWeight:700 }}>{x.item}</td>
+                        <td style={{ padding:'9px 12px', color:C.subtle }}>
+                          <div>By: <strong style={{ color:C.text }}>{formatAdminName(x.paidBy || x.recordedBy)}</strong></div>
+                          {x.paidTo && <div style={{ fontSize:10, color:C.cyan }}>To: {x.paidTo}</div>}
+                        </td>
+                        <td style={{ padding:'9px 12px', textAlign:'center', color:C.muted }}>{x.quantity || '—'}</td>
+                        <td style={{ padding:'9px 12px', textAlign:'right' }}>
+                          <HighlightMoney color={C.red}>{money(x.amount)}</HighlightMoney>
+                        </td>
+                        <td style={{ padding:'9px 12px', color:C.amber, maxWidth:240, wordBreak:'break-word' }}>{x.remark || '—'}</td>
+                        <td style={{ padding:'9px 12px', textAlign:'center', whiteSpace:'nowrap' }}>
+                          <button onClick={() => openEditExpense(x)} title="Edit expense record"
+                            style={{ background:'transparent', border:'none', color:C.cyan, cursor:'pointer', padding:4, borderRadius:6 }}>
+                            <Pencil size={13} />
+                          </button>
+                          <button onClick={() => confirmDelete(x.id, 'expense')} title="Delete expense record"
+                            style={{ background:'transparent', border:'none', color:C.red, cursor:'pointer', padding:4, borderRadius:6 }}>
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="erp-mobile-only">
+                <div className="erp-mobile-cards">
+                  {filteredExpenses.map(x => (
+                    <div key={`mx-${x.id}`} className="erp-mcard" style={{ borderLeft: `3.5px solid ${C.red}` }}>
+                      <div className="erp-mcard-row">
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 800, color: C.text }}>{x.item}</div>
+                          <div style={{ fontSize: 10, color: C.muted }}>{fmtDate(x.date)} · {x.category}</div>
+                        </div>
+                        <div style={{ fontSize: 13.5, fontWeight: 900, color: C.red }}>{money(x.amount)}</div>
+                      </div>
+                      <div style={{ fontSize: 10.5, color: C.subtle }}>
+                        By: <strong style={{ color: C.text }}>{formatAdminName(x.paidBy || x.recordedBy)}</strong>
+                        {x.paidTo ? <span style={{ color: C.cyan }}> → {x.paidTo}</span> : ''}
+                      </div>
+                      {x.remark && <div style={{ fontSize: 10.5, color: C.amber }}>{x.remark}</div>}
+                      <div className="erp-mcard-row" style={{ paddingTop: 5, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}>
+                        <ERPBtn size="sm" variant="secondary" onClick={() => openEditExpense(x)}><Pencil size={11} /> Edit</ERPBtn>
+                        <ERPBtn size="sm" variant="danger" onClick={() => confirmDelete(x.id, 'expense')}><Trash2 size={11} /></ERPBtn>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            </>
           )}
         </ERPPanel>
       )}

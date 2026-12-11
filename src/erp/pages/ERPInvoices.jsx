@@ -1100,86 +1100,131 @@ export default function ERPInvoices() {
         {filtered.length === 0 ? (
           <ERPEmpty icon="🧾" title="No invoices" sub="Create your first invoice above." />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  {['Invoice #', 'Client', 'Description', 'Milestone', 'Amount', 'Issued', 'Status', ''].map(h => (
-                    <th key={h} style={{ padding: '10px 14px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: C.muted, textAlign: 'left', background: 'rgba(10,24,56,0.5)', borderBottom: `1px solid ${C.border}` }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((inv, i) => (
-                  <tr key={inv.id}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.04)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    style={{ transition: 'background 0.1s' }}>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: C.cyan, fontFamily: 'monospace' }}>{inv.invoiceNo || inv.id}</span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <ERPAvatar name={inv.clientName} color={COLORS[i % COLORS.length]} size={24} />
-                        <div>
-                          <div style={{ fontSize: 12, color: C.subtle, fontWeight: 600 }}>{inv.clientName}</div>
-                          {inv.clientCompany && <div style={{ fontSize: 10, color: C.muted }}>{inv.clientCompany}</div>}
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20`, maxWidth: 200 }}>
-                      <span style={{ fontSize: 11, color: C.subtle, overflow: 'hidden', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{inv.description}</span>
-                      {inv.quotationNo && (
-                        <div style={{ fontSize: 9.5, color: C.muted, marginTop: 2 }}>
-                          from {inv.quotationNo}{inv.receiptNo ? ` · ${inv.receiptNo}` : ''}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 10, color: C.muted }}>{inv.milestone || '—'}</span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: C.text }}>{inv.amount || money(amountOf(inv))}</span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 11, color: C.muted }}>{prettyDate(inv.issuedAt)}</span>
-                      {inv.paidAt && <div style={{ fontSize: 10, color: C.green }}>Paid: {prettyDate(inv.paidAt)}</div>}
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <ERPBadge status={inv.status === 'paid' ? 'Paid' : 'Pending'} />
-                      {(() => {
-                        const bal = balanceForClient(inv.clientId, inv.clientName);
-                        if (bal == null) return null;
-                        return (
-                          <div style={{ fontSize: 9.5, fontWeight: 700, marginTop: 4, whiteSpace: 'nowrap',
-                            color: bal > 0 ? C.amber : C.green }}>
-                            Balance {money(bal)}
-                          </div>
-                        );
-                      })()}
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        {inv.status === 'pending' && (
-                          <ERPBtn size="sm" variant="success" onClick={() => {
-                            setMarkPaidMethod(inv.paymentMethod || 'Bank Transfer');
-                            setMarkPaidType(inv.paymentType || (/advance/i.test(inv.milestone || inv.description || '') ? 'Advance' : 'Final'));
-                            setMarkPaidRef(inv.invoiceNo || '');
-                            setMarkPaidId(inv.id);
-                          }}>
-                            <CheckCircle2 size={11} /> Mark Paid
-                          </ERPBtn>
-                        )}
-                        <ERPBtn size="sm" variant="danger" onClick={() => openDeleteInvoice(inv)} title="Delete invoice permanently">
-                          <Trash2 size={11} />
-                        </ERPBtn>
-                      </div>
-                    </td>
+          <>
+            <div className="erp-desktop-only" style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    {['Invoice #', 'Client', 'Description', 'Milestone', 'Amount', 'Issued', 'Status', ''].map(h => (
+                      <th key={h} style={{ padding: '10px 14px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: C.muted, textAlign: 'left', background: 'rgba(10,24,56,0.5)', borderBottom: `1px solid ${C.border}` }}>{h}</th>
+                    ))}
                   </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((inv, i) => (
+                    <tr key={inv.id}
+                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.04)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      style={{ transition: 'background 0.1s' }}>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: C.cyan, fontFamily: 'monospace' }}>{inv.invoiceNo || inv.id}</span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <ERPAvatar name={inv.clientName} color={COLORS[i % COLORS.length]} size={24} />
+                          <div>
+                            <div style={{ fontSize: 12, color: C.subtle, fontWeight: 600 }}>{inv.clientName}</div>
+                            {inv.clientCompany && <div style={{ fontSize: 10, color: C.muted }}>{inv.clientCompany}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20`, maxWidth: 200 }}>
+                        <span style={{ fontSize: 11, color: C.subtle, overflow: 'hidden', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{inv.description}</span>
+                        {inv.quotationNo && (
+                          <div style={{ fontSize: 9.5, color: C.muted, marginTop: 2 }}>
+                            from {inv.quotationNo}{inv.receiptNo ? ` · ${inv.receiptNo}` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 10, color: C.muted }}>{inv.milestone || '—'}</span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: C.text }}>{inv.amount || money(amountOf(inv))}</span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 11, color: C.muted }}>{prettyDate(inv.issuedAt)}</span>
+                        {inv.paidAt && <div style={{ fontSize: 10, color: C.green }}>Paid: {prettyDate(inv.paidAt)}</div>}
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <ERPBadge status={inv.status === 'paid' ? 'Paid' : 'Pending'} />
+                        {(() => {
+                          const bal = balanceForClient(inv.clientId, inv.clientName);
+                          if (bal == null) return null;
+                          return (
+                            <div style={{ fontSize: 9.5, fontWeight: 700, marginTop: 4, whiteSpace: 'nowrap',
+                              color: bal > 0 ? C.amber : C.green }}>
+                              Balance {money(bal)}
+                            </div>
+                          );
+                        })()}
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {inv.status === 'pending' && (
+                            <ERPBtn size="sm" variant="success" onClick={() => {
+                              setMarkPaidMethod(inv.paymentMethod || 'Bank Transfer');
+                              setMarkPaidType(inv.paymentType || (/advance/i.test(inv.milestone || inv.description || '') ? 'Advance' : 'Final'));
+                              setMarkPaidRef(inv.invoiceNo || '');
+                              setMarkPaidId(inv.id);
+                            }}>
+                              <CheckCircle2 size={11} /> Mark Paid
+                            </ERPBtn>
+                          )}
+                          <ERPBtn size="sm" variant="danger" onClick={() => openDeleteInvoice(inv)} title="Delete invoice permanently">
+                            <Trash2 size={11} />
+                          </ERPBtn>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="erp-mobile-only">
+              <div className="erp-mobile-cards">
+                {filtered.map((inv, i) => (
+                  <div key={inv.id} className="erp-mcard" style={{ borderLeft: `3.5px solid ${inv.status === 'paid' ? C.green : C.amber}` }}>
+                    <div className="erp-mcard-row">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <ERPAvatar name={inv.clientName} color={COLORS[i % COLORS.length]} size={30} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 800, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.clientName}</div>
+                          <div style={{ fontSize: 10.5, color: C.cyan, fontFamily: 'monospace' }}>{inv.invoiceNo || inv.id}</div>
+                        </div>
+                      </div>
+                      <ERPBadge status={inv.status === 'paid' ? 'Paid' : 'Pending'} />
+                    </div>
+                    <div style={{ fontSize: 11.5, color: C.subtle }}>{inv.description}</div>
+                    <div className="erp-mcard-meta">
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Amount</div>
+                        <div style={{ fontSize: 13, fontWeight: 900, color: C.text }}>{inv.amount || money(amountOf(inv))}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Issued / Paid</div>
+                        <div style={{ color: C.subtle }}>{prettyDate(inv.issuedAt)}{inv.paidAt ? ` · Paid ${prettyDate(inv.paidAt)}` : ''}</div>
+                      </div>
+                    </div>
+                    <div className="erp-mcard-row" style={{ paddingTop: 6, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}>
+                      {inv.status === 'pending' && (
+                        <ERPBtn size="sm" variant="success" onClick={() => {
+                          setMarkPaidMethod(inv.paymentMethod || 'Bank Transfer');
+                          setMarkPaidType(inv.paymentType || (/advance/i.test(inv.milestone || inv.description || '') ? 'Advance' : 'Final'));
+                          setMarkPaidRef(inv.invoiceNo || '');
+                          setMarkPaidId(inv.id);
+                        }}>
+                          <CheckCircle2 size={11} /> Mark Paid
+                        </ERPBtn>
+                      )}
+                      <ERPBtn size="sm" variant="danger" onClick={() => openDeleteInvoice(inv)}><Trash2 size={11} /></ERPBtn>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+          </>
         )}
       </ERPPanel>
 
@@ -1218,71 +1263,104 @@ export default function ERPInvoices() {
               : 'No receipts yet. Record a quotation payment, mark an invoice paid, or verify a client receipt — the receipt is saved here automatically.'}
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  {['Receipt #', 'Paid by', 'Amount', 'Type', 'Date', 'Links', 'Recorded by', ''].map(h => (
-                    <th key={h} style={{ padding: '9px 14px', fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.7, color: C.muted, textAlign: 'left', background: 'rgba(10,24,56,0.5)', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {receiptShown.map(r => (
-                  <tr key={r.key}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(24,199,122,0.04)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    style={{ transition: 'background 0.1s' }}>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: C.green, fontFamily: 'monospace' }}>
-                        {r.receiptNo || '—'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ fontSize: 11.5, color: C.subtle, fontWeight: 700 }}>{r.clientName}</div>
-                      {r.clientCompany && <div style={{ fontSize: 9.5, color: C.muted }}>{r.clientCompany}</div>}
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: C.text }}>{money(r.amount)}</span>
-                      {r.balance != null && (
-                        <div style={{ fontSize: 9.5, color: C.cyan, marginTop: 2 }}>
-                          Balance {money(r.balance)}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: 10, color: C.muted }}>{KIND_LABEL[r.kind] || r.kind || '—'}</span>
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: 10.5, color: C.muted }}>{prettyDate(r.date)}</span>
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        {r.quotationNo && <span style={{ fontSize: 9.5, color: C.cyan }}>{r.quotationNo}</span>}
-                        {r.invoiceNo && <span style={{ fontSize: 9.5, color: C.violet }}>{r.invoiceNo}</span>}
-                        {!r.quotationNo && !r.invoiceNo && <span style={{ fontSize: 9.5, color: C.muted }}>—</span>}
-                      </div>
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 10, color: C.muted }}>{formatAdminName(r.recordedBy, '') || '—'}</span>
-                    </td>
-                    <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <ERPBtn size="sm" variant="secondary" onClick={() => openReceiptModal(r)}>
-                          <ReceiptText size={11} /> View
-                        </ERPBtn>
-                        {!r.invoiceOnly && (
-                          <ERPBtn size="sm" variant="danger" onClick={() => setDelReceipt(r)} title="Delete this saved receipt permanently">
-                            <Trash2 size={11} />
-                          </ERPBtn>
-                        )}
-                      </div>
-                    </td>
+          <>
+            <div className="erp-desktop-only" style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    {['Receipt #', 'Paid by', 'Amount', 'Type', 'Date', 'Links', 'Recorded by', ''].map(h => (
+                      <th key={h} style={{ padding: '9px 14px', fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.7, color: C.muted, textAlign: 'left', background: 'rgba(10,24,56,0.5)', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>{h}</th>
+                    ))}
                   </tr>
+                </thead>
+                <tbody>
+                  {receiptShown.map(r => (
+                    <tr key={r.key}
+                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(24,199,122,0.04)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      style={{ transition: 'background 0.1s' }}>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: C.green, fontFamily: 'monospace' }}>
+                          {r.receiptNo || '—'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ fontSize: 11.5, color: C.subtle, fontWeight: 700 }}>{r.clientName}</div>
+                        {r.clientCompany && <div style={{ fontSize: 9.5, color: C.muted }}>{r.clientCompany}</div>}
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: C.text }}>{money(r.amount)}</span>
+                        {r.balance != null && (
+                          <div style={{ fontSize: 9.5, color: C.cyan, marginTop: 2 }}>
+                            Balance {money(r.balance)}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 10, color: C.muted }}>{KIND_LABEL[r.kind] || r.kind || '—'}</span>
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 10.5, color: C.muted }}>{prettyDate(r.date)}</span>
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          {r.quotationNo && <span style={{ fontSize: 9.5, color: C.cyan }}>{r.quotationNo}</span>}
+                          {r.invoiceNo && <span style={{ fontSize: 9.5, color: C.violet }}>{r.invoiceNo}</span>}
+                          {!r.quotationNo && !r.invoiceNo && <span style={{ fontSize: 9.5, color: C.muted }}>—</span>}
+                        </div>
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 10, color: C.muted }}>{formatAdminName(r.recordedBy, '') || '—'}</span>
+                      </td>
+                      <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <ERPBtn size="sm" variant="secondary" onClick={() => openReceiptModal(r)}>
+                            <ReceiptText size={11} /> View
+                          </ERPBtn>
+                          {!r.invoiceOnly && (
+                            <ERPBtn size="sm" variant="danger" onClick={() => setDelReceipt(r)} title="Delete this saved receipt permanently">
+                              <Trash2 size={11} />
+                            </ERPBtn>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="erp-mobile-only">
+              <div className="erp-mobile-cards">
+                {receiptShown.map(r => (
+                  <div key={r.key} className="erp-mcard" style={{ borderLeft: `3.5px solid ${C.green}` }}>
+                    <div className="erp-mcard-row">
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, color: C.text }}>{r.clientName}</div>
+                        <div style={{ fontSize: 10.5, color: C.green, fontFamily: 'monospace' }}>{r.receiptNo || '—'} · {prettyDate(r.date)}</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: 13, fontWeight: 900, color: C.text }}>{money(r.amount)}</div>
+                        <div style={{ fontSize: 10, color: C.cyan }}>{KIND_LABEL[r.kind] || r.kind || 'Payment'}</div>
+                      </div>
+                    </div>
+                    <div className="erp-mcard-row" style={{ fontSize: 10.5, color: C.muted }}>
+                      <span>{r.method || '—'} · By: {formatAdminName(r.recordedBy)}</span>
+                      <span>{[r.quotationNo, r.invoiceNo].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <div className="erp-mcard-row" style={{ paddingTop: 6, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}>
+                      <ERPBtn size="sm" variant="secondary" onClick={() => openReceiptModal(r)}>
+                        <ReceiptText size={11} /> View / Edit
+                      </ERPBtn>
+                      {!r.invoiceOnly && (
+                        <ERPBtn size="sm" variant="danger" onClick={() => setDelReceipt(r)}><Trash2 size={11} /></ERPBtn>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+          </>
         )}
       </ERPPanel>
 

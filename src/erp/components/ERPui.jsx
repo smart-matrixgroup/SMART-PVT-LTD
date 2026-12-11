@@ -109,9 +109,9 @@ function renderERPIcon(icon, defaultSize = 16, defaultColor = C.cyan) {
 export function ERPPanelHeader({ title, action, icon }) {
   return (
     <div style={{
-      padding: '14px 18px',
+      padding: '13px 16px',
       borderBottom: `1px solid ${C.border}`,
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {icon && (
@@ -438,7 +438,7 @@ export function ERPModal({ isOpen, onClose, title, children, width=520 }) {
     <div style={{
       position:'fixed', inset:0, zIndex:200,
       background:'rgba(0,0,0,0.75)', backdropFilter:'blur(8px)',
-      display:'flex', alignItems:'center', justifyContent:'center', padding:16,
+      display:'flex', alignItems:'center', justifyContent:'center', padding:'clamp(8px, 2.5vw, 16px)',
     // An add/edit box only closes from its own Close / Save / ✕ button —
     // a click outside must never throw away what is being typed.
     }}>
@@ -468,7 +468,7 @@ export function ERPModal({ isOpen, onClose, title, children, width=520 }) {
           }}>✕</button>
         </div>
         {/* Body */}
-        <div style={{ overflowY:'auto', flex:1, padding:20 }}>
+        <div style={{ overflowY:'auto', flex:1, padding:'clamp(14px, 3vw, 20px)' }}>
           {children}
         </div>
       </div>

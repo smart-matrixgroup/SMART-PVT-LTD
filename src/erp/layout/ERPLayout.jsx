@@ -248,6 +248,38 @@ export default function ERPLayout() {
       <div style={{ position:'fixed', width:500, height:500, borderRadius:'50%', background:'rgba(0,102,255,0.06)', filter:'blur(100px)', top:-150, right:-100, pointerEvents:'none', zIndex:0 }} />
       <div style={{ position:'fixed', width:350, height:350, borderRadius:'50%', background:'rgba(0,217,255,0.04)', filter:'blur(80px)', bottom:50, left:50, pointerEvents:'none', zIndex:0 }} />
 
+      <style>{`
+        .erp-mobile-only { display: none !important; }
+        .erp-desktop-only { display: block; }
+        @media (max-width: 767px) {
+          .erp-mobile-only { display: block !important; }
+          .erp-mobile-flex { display: flex !important; }
+          .erp-desktop-only { display: none !important; }
+          .erp-mobile-cards { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+          .erp-mcard {
+            background: rgba(10, 24, 56, 0.72);
+            border: 1px solid rgba(32, 52, 93, 0.65);
+            border-radius: 14px;
+            padding: 12px 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+          }
+          .erp-mcard-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+          }
+          .erp-mcard-meta {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 10px;
+            font-size: 11px;
+          }
+        }
+      `}</style>
+
       {/* Mobile overlay */}
       {isMobile && mobileOpen && (
         <div
@@ -291,8 +323,8 @@ export default function ERPLayout() {
         <main ref={contentRef} style={{
           flex: 1,
           overflowY: 'auto',
-          padding: isMobile ? '16px 12px' : 24,
-          paddingBottom: isMobile ? 76 : 24, // space for bottom nav
+          padding: isMobile ? '14px 10px' : 24,
+          paddingBottom: isMobile ? 140 : 24, // space for bottom nav + floating tracker
           scrollbarWidth: 'thin',
           scrollbarColor: 'rgba(32,52,93,0.8) transparent',
         }}>

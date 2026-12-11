@@ -733,98 +733,156 @@ function StaffTab() {
             sub="Add your first staff member — a portal login account is created together with the profile."
             action={<ERPBtn variant="primary" onClick={openCreate}><Plus size={12} /> Add Staff</ERPBtn>} />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  {['Staff', 'Role / Dept', 'Contact', 'Joined', 'Docs', 'Net Salary', 'Status', ''].map(h => (
-                    <th key={h} style={{ padding: '11px 14px', fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
-                      letterSpacing: '0.8px', color: '#BFE9FF', textAlign: 'left',
-                      background: 'linear-gradient(135deg, rgba(0,102,255,0.28), rgba(139,92,246,0.22))',
-                      borderBottom: '1px solid rgba(0,217,255,0.35)',
-                      boxShadow: 'inset 0 -1px 0 rgba(255,255,255,0.06)' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((s, i) => (
-                  <tr key={s.id} style={{ cursor: 'pointer', transition: 'transform .12s ease, box-shadow .12s ease, background .12s ease',
-                    borderLeft: `4px solid ${accentFor(s.status)}` }}
-                    onClick={() => openDetail(s)}
-                    onMouseEnter={e => {
-                      const a = accentFor(s.status);
-                      e.currentTarget.style.background = `linear-gradient(90deg, ${a}22, ${a}0d 40%, transparent)`;
-                      e.currentTarget.style.boxShadow = `0 6px 18px -8px ${a}88, inset 4px 0 0 ${a}`;
-                      e.currentTarget.style.transform = 'translateY(-1px)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = 'transparent';
-                      e.currentTarget.style.boxShadow = 'none';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                    }}>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ borderRadius: '50%', boxShadow: `0 0 0 2px ${accentFor(s.status)}55, 0 3px 8px -2px ${accentFor(s.status)}aa`, padding: 1 }}>
-                          <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={30} src={s.photoURL || null} />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>{s.name}</div>
-                          <div style={{ fontSize: 10, color: C.cyan, fontFamily: 'monospace' }}>{s.staffId || '—'}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ fontSize: 11, color: C.subtle }}>{s.role || '—'}</div>
-                      <div style={{ fontSize: 10, color: C.muted }}>{s.department || ''}</div>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <div style={{ fontSize: 11, color: C.subtle }}>{loginMailOf(s) || '—'}</div>
-                      {s.pendingLoginEmail ? (
-                        <div style={{
-                          display: 'inline-block', marginTop: 3, fontSize: 9, fontWeight: 800,
-                          padding: '1px 7px', borderRadius: 999, color: C.amber,
-                          background: 'rgba(245,185,66,0.14)', border: '1px solid rgba(245,185,66,0.4)',
-                        }}>waiting for {s.pendingLoginEmail}</div>
-                      ) : (
-                        <div style={{ fontSize: 10, color: C.muted }}>{s.phone || ''}</div>
-                      )}
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 11, color: C.muted }}>{fmtDate(s.joinedDate) || '—'}</span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: (s.docs || []).length ? C.cyan : C.muted }}>
-                        {(s.docs || []).length}
-                      </span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: C.text }}>
-                        {formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}
-                      </span>
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <ERPBadge status={s.status || 'active'} />
-                    </td>
-                    <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }} onClick={e => e.stopPropagation()}>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)} title="View details & work"><Eye size={12} /></ERPBtn>
-                        <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)} title="Edit"><Pencil size={12} /></ERPBtn>
-                        <ERPBtn
-                          size="sm"
-                          variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
-                          onClick={() => setConfirmState({ type: 'block', staff: s })}
-                          title={(s.blocked || s.status === 'blocked') ? 'Unblock staff' : 'Block staff (disable login, keep history)'}
-                        >
-                          {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
-                        </ERPBtn>
-                        <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })} title="Delete"><Trash2 size={12} /></ERPBtn>
-                      </div>
-                    </td>
+          <>
+            <div className="erp-desktop-only" style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    {['Staff', 'Role / Dept', 'Contact', 'Joined', 'Docs', 'Net Salary', 'Status', ''].map(h => (
+                      <th key={h} style={{ padding: '11px 14px', fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
+                        letterSpacing: '0.8px', color: '#BFE9FF', textAlign: 'left',
+                        background: 'linear-gradient(135deg, rgba(0,102,255,0.28), rgba(139,92,246,0.22))',
+                        borderBottom: '1px solid rgba(0,217,255,0.35)',
+                        boxShadow: 'inset 0 -1px 0 rgba(255,255,255,0.06)' }}>{h}</th>
+                    ))}
                   </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((s, i) => (
+                    <tr key={s.id} style={{ cursor: 'pointer', transition: 'transform .12s ease, box-shadow .12s ease, background .12s ease',
+                      borderLeft: `4px solid ${accentFor(s.status)}` }}
+                      onClick={() => openDetail(s)}
+                      onMouseEnter={e => {
+                        const a = accentFor(s.status);
+                        e.currentTarget.style.background = `linear-gradient(90deg, ${a}22, ${a}0d 40%, transparent)`;
+                        e.currentTarget.style.boxShadow = `0 6px 18px -8px ${a}88, inset 4px 0 0 ${a}`;
+                        e.currentTarget.style.transform = 'translateY(-1px)';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.background = 'transparent';
+                        e.currentTarget.style.boxShadow = 'none';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                      }}>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ borderRadius: '50%', boxShadow: `0 0 0 2px ${accentFor(s.status)}55, 0 3px 8px -2px ${accentFor(s.status)}aa`, padding: 1 }}>
+                            <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={30} src={s.photoURL || null} />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>{s.name}</div>
+                            <div style={{ fontSize: 10, color: C.cyan, fontFamily: 'monospace' }}>{s.staffId || '—'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ fontSize: 11, color: C.subtle }}>{s.role || '—'}</div>
+                        <div style={{ fontSize: 10, color: C.muted }}>{s.department || ''}</div>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ fontSize: 11, color: C.subtle }}>{loginMailOf(s) || '—'}</div>
+                        {s.pendingLoginEmail ? (
+                          <div style={{
+                            display: 'inline-block', marginTop: 3, fontSize: 9, fontWeight: 800,
+                            padding: '1px 7px', borderRadius: 999, color: C.amber,
+                            background: 'rgba(245,185,66,0.14)', border: '1px solid rgba(245,185,66,0.4)',
+                          }}>waiting for {s.pendingLoginEmail}</div>
+                        ) : (
+                          <div style={{ fontSize: 10, color: C.muted }}>{s.phone || ''}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 11, color: C.muted }}>{fmtDate(s.joinedDate) || '—'}</span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: (s.docs || []).length ? C.cyan : C.muted }}>
+                          {(s.docs || []).length}
+                        </span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: C.text }}>
+                          {formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}
+                        </span>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <ERPBadge status={s.status || 'active'} />
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }} onClick={e => e.stopPropagation()}>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)} title="View details & work"><Eye size={12} /></ERPBtn>
+                          <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)} title="Edit"><Pencil size={12} /></ERPBtn>
+                          <ERPBtn
+                            size="sm"
+                            variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
+                            onClick={() => setConfirmState({ type: 'block', staff: s })}
+                            title={(s.blocked || s.status === 'blocked') ? 'Unblock staff' : 'Block staff (disable login, keep history)'}
+                          >
+                            {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
+                          </ERPBtn>
+                          <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })} title="Delete"><Trash2 size={12} /></ERPBtn>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card View */}
+            <div className="erp-mobile-only">
+              <div className="erp-mobile-cards">
+                {sorted.map((s, i) => (
+                  <div key={s.id} className="erp-mcard" onClick={() => openDetail(s)}
+                    style={{ borderLeft: `3.5px solid ${accentFor(s.status)}`, cursor: 'pointer' }}>
+                    <div className="erp-mcard-row">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={36} src={s.photoURL || null} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
+                          <div style={{ fontSize: 10.5, color: C.cyan, fontFamily: 'monospace' }}>{s.staffId || '—'}</div>
+                        </div>
+                      </div>
+                      <ERPBadge status={s.status || 'active'} />
+                    </div>
+
+                    <div style={{ fontSize: 11.5, color: C.subtle, lineHeight: 1.4 }}>
+                      <strong style={{ color: C.text }}>{s.role || '—'}</strong>{s.department ? ` · ${s.department}` : ''}
+                    </div>
+
+                    <div className="erp-mcard-meta">
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Email</div>
+                        <div style={{ color: C.subtle, wordBreak: 'break-all' }}>{loginMailOf(s) || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Phone</div>
+                        <div style={{ color: C.subtle }}>{s.phone || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Net Salary</div>
+                        <div style={{ color: C.green, fontWeight: 800 }}>{formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Joined · Docs</div>
+                        <div style={{ color: C.subtle }}>{fmtDate(s.joinedDate) || '—'} · {(s.docs || []).length} docs</div>
+                      </div>
+                    </div>
+
+                    <div className="erp-mcard-row" style={{ paddingTop: 6, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}
+                      onClick={e => e.stopPropagation()}>
+                      <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)}><Eye size={12} /> View</ERPBtn>
+                      <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)}><Pencil size={12} /> Edit</ERPBtn>
+                      <ERPBtn size="sm"
+                        variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
+                        onClick={() => setConfirmState({ type: 'block', staff: s })}>
+                        {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
+                      </ERPBtn>
+                      <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })}><Trash2 size={12} /></ERPBtn>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+          </>
         )}
       </ERPPanel>
 
