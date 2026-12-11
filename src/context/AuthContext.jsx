@@ -59,6 +59,12 @@ const DEV_ACCOUNTS = [
 // role (and the ERP looks broken). Keep all three files in step.
 const ADMIN_EMAILS = ['admin@smart.com', 'admin@findmysmart.com'];
 const isAdminEmail = email => ADMIN_EMAILS.includes(String(email || '').toLowerCase());
+const isClientDisabled = (data) =>
+  !data ||
+  data.deleted === true ||
+  data.blocked === true ||
+  data.portalDisabled === true ||
+  ['archived', 'blocked', 'deleted'].includes(String(data.status || '').toLowerCase());
 
 const AuthContext = createContext(null);
 
@@ -230,13 +236,28 @@ export function AuthProvider({ children }) {
 
         const clientSnap = await getDoc(doc(db, 'clients', user.uid));
         if (clientSnap.exists()) {
+          const clientData = clientSnap.data();
+          if (isClientDisabled(clientData)) {
+            await firebaseSignOut(auth);
+            setSessionExpiredMsg('Your client portal access has been removed or deactivated by Admin.');
+            setCurrentUser(null);
+            setRole(null);
+            setClientProfile(null);
+            setStaffProfile(null);
+            setLoading(false);
+            return;
+          }
           setRole('client');
-          setClientProfile({ id: clientSnap.id, ...clientSnap.data() });
+          setClientProfile({ id: clientSnap.id, ...clientData });
           setStaffProfile(null);
           setLoading(false);
           return;
         }
 
+        // Firebase user exists without any active admin/staff/client record (e.g. client deleted by Admin)
+        await firebaseSignOut(auth).catch(() => {});
+        setSessionExpiredMsg('This account has been removed or has no portal access assigned.');
+        setCurrentUser(null);
         setRole(null);
         setClientProfile(null);
         setStaffProfile(null);
@@ -277,6 +298,27 @@ export function AuthProvider({ children }) {
       }
       setStaffProfile({ id: snap.id, ...snap.data() });
     }, err => console.error('staff profile live sync failed', err));
+    return un;
+  }, [role, currentUser?.uid]);
+
+  // ── Live client profile ──────────────────────────────────────────
+  // If Admin deletes, archives, or disables a client while they are signed
+  // in, kick them out of the Client Portal immediately.
+  useEffect(() => {
+    if (role !== 'client' || !currentUser?.uid) return;
+    if (sessionStorage.getItem('smart_dev_session')) return;
+    const un = onSnapshot(doc(db, 'clients', currentUser.uid), snap => {
+      if (!snap.exists() || isClientDisabled(snap.data())) {
+        setSessionExpiredMsg('Your client portal access has been removed or deactivated by Admin.');
+        setCurrentUser(null);
+        setRole(null);
+        setStaffProfile(null);
+        setClientProfile(null);
+        firebaseSignOut(auth).catch(() => {});
+        return;
+      }
+      setClientProfile({ id: snap.id, ...snap.data() });
+    }, err => console.error('client profile live sync failed', err));
     return un;
   }, [role, currentUser?.uid]);
 
@@ -325,7 +367,12 @@ export function AuthProvider({ children }) {
 
         const clientSnap = await getDoc(doc(db, 'clients', uid));
         if (clientSnap.exists()) {
-          const profile = { id: clientSnap.id, ...clientSnap.data() };
+          const clientData = clientSnap.data();
+          if (isClientDisabled(clientData)) {
+            await firebaseSignOut(auth);
+            throw new Error('Your client account has been deleted or deactivated by Admin. Portal access is disabled.');
+          }
+          const profile = { id: clientSnap.id, ...clientData };
           setCurrentUser(credential.user);
           setRole('client');
           setClientProfile(profile);
@@ -335,7 +382,7 @@ export function AuthProvider({ children }) {
 
         // Signed in with Firebase but no admin/staff/client doc — reject
         await firebaseSignOut(auth);
-        throw new Error('This account has no portal access assigned. Contact SMART support.');
+        throw new Error('This account has been removed or has no portal access assigned. Contact SMART support.');
       } catch (err) {
         // If Firebase auth failed (wrong password, user not found),
         // fall through to dev mock only if it's a known dev account.

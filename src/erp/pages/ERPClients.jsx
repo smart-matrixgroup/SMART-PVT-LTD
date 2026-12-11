@@ -534,11 +534,12 @@ export default function ERPClients() {
     if (!delTarget) return;
     setDelBusy(true);
     try {
-      setClients(p => p.map(c => c.id === delTarget.id ? { ...c, status: 'archived' } : c));
-      if (selected?.id === delTarget.id) setSelected(s => ({ ...s, status: 'archived' }));
-      if (live) await updateDoc(doc(db, 'clients', delTarget.id), { status: 'archived', archivedAt: serverTimestamp() });
+      setClients(p => p.map(c => c.id === delTarget.id ? { ...c, status: 'archived', portalDisabled: true } : c));
+      if (selected?.id === delTarget.id) setSelected(s => ({ ...s, status: 'archived', portalDisabled: true }));
+      if (live) await updateDoc(doc(db, 'clients', delTarget.id), { status: 'archived', portalDisabled: true, archivedAt: serverTimestamp() });
       setDelTarget(null);
       setDelError('');
+      setNotice({ kind: 'ok', msg: 'Client archived and Client Portal access disabled.' });
     } catch (err) {
       setDelError(err.message || 'Archive failed.');
     } finally {
@@ -1464,9 +1465,10 @@ export default function ERPClients() {
       <ERPModal isOpen={!!delTarget} onClose={()=>{setDelTarget(null);setDelError('');}} title="Delete Client?" width={460}>
         <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
           <div style={{ fontSize:12, color:C.muted, lineHeight:1.5 }}>
-            Permanently delete <strong style={{color:C.text}}>{delTarget?.name}</strong>? Their projects
+            Permanently delete <strong style={{color:C.text}}>{delTarget?.name}</strong>? Their Client Portal
+            access will be immediately blocked and cannot be used anymore. Their projects
             are archived and stay on the Projects page. If this client has quotations or payment
-            records, deletion is blocked — archive them instead so the money history is kept.
+            records, deletion is blocked — archive them instead (this also disables their Client Portal access while keeping money history).
           </div>
           {delError && (
             <div style={{ padding:'10px 12px', borderRadius:10, background:'rgba(245,185,66,0.1)', border:'1px solid rgba(245,185,66,0.35)', fontSize:11, color:C.amber, lineHeight:1.5 }}>

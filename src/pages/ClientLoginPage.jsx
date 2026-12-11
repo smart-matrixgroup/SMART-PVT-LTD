@@ -9,7 +9,7 @@ import {
 
 export default function ClientLoginPage({ onOpenQuote }) {
   const navigate = useNavigate();
-  const { login, isFirebaseConfigured } = useAuth();
+  const { login, isFirebaseConfigured, sessionExpiredMsg } = useAuth();
 
   const [portalRole, setPortalRole] = useState('client'); // 'client' | 'admin'
   const [identifier, setIdentifier] = useState('');   // email
@@ -36,7 +36,9 @@ export default function ClientLoginPage({ onOpenQuote }) {
         : '/client-dashboard'
       );
     } catch (err) {
-      setError('Invalid email or password. Please try again.');
+      const code = err?.code || '';
+      const isCredErr = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-email';
+      setError(isCredErr || !err?.message ? 'Invalid email or password. Please try again.' : err.message);
     } finally {
       setLoading(false);
     }
@@ -161,10 +163,10 @@ export default function ClientLoginPage({ onOpenQuote }) {
             </div>
 
             {/* Error */}
-            {error && (
+            {(error || sessionExpiredMsg) && (
               <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                {error}
+                <span>{error || sessionExpiredMsg}</span>
               </div>
             )}
 

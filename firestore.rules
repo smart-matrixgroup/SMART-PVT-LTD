@@ -15,6 +15,18 @@ service cloud.firestore {
          request.auth.token.email == 'admin@findmysmart.com');
     }
 
+    // Active client check: if a client is deleted from `clients/{uid}` or
+    // archived/blocked/disabled by Admin, Firestore immediately blocks all
+    // client-portal reads and writes even if an old auth token exists.
+    function isActiveClient() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/clients/$(request.auth.uid)) &&
+        !(get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.get('status', '') in ['archived', 'blocked', 'deleted']) &&
+        get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.get('deleted', false) != true &&
+        get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.get('blocked', false) != true &&
+        get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.get('portalDisabled', false) != true;
+    }
+
     // Admin membership list — never created/edited from the client.
     // Provision new admins manually from the Firebase Console.
     match /admins/{uid} {
@@ -63,12 +75,12 @@ service cloud.firestore {
     // The client can never reassign a project to another client.
     match /projects/{projectId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow create: if isAdmin() ||
-        (request.auth != null &&
+        (isActiveClient() &&
          request.resource.data.clientId == request.auth.uid);
       allow update: if isAdmin() ||
-        (request.auth != null &&
+        (isActiveClient() &&
          resource.data.clientId == request.auth.uid &&
          request.resource.data.clientId == resource.data.clientId);
       allow delete: if isAdmin();
@@ -162,10 +174,10 @@ service cloud.firestore {
     // answers/status/filledAt fields, never re-address or re-type the form.
     match /requirementForms/{formId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow create, delete: if isAdmin();
       allow update: if isAdmin() ||
-        (request.auth != null &&
+        (isActiveClient() &&
          resource.data.clientId == request.auth.uid &&
          request.resource.data.diff(resource.data).affectedKeys()
            .hasOnly(['answers', 'status', 'filledAt']));
@@ -176,10 +188,10 @@ service cloud.firestore {
     // acceptedAt) — never touch money fields or payments data.
     match /quotations/{quotationId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow create, delete: if isAdmin();
       allow update: if isAdmin() ||
-        (request.auth != null &&
+        (isActiveClient() &&
          resource.data.clientId == request.auth.uid &&
          request.resource.data.diff(resource.data).affectedKeys()
            .hasOnly([
@@ -192,7 +204,7 @@ service cloud.firestore {
     // separate receipts collection). Client can read only their own payments.
     match /payments/{paymentId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow write: if isAdmin();
     }
 
@@ -247,7 +259,7 @@ service cloud.firestore {
     match /workAssignments/{assignmentId} {
       allow read: if isAdmin() ||
         (request.auth != null && resource.data.authUid == request.auth.uid) ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow create, delete: if isAdmin();
       allow update: if isAdmin() ||
         (request.auth != null &&
@@ -265,7 +277,7 @@ service cloud.firestore {
     match /staffProgress/{itemId} {
       allow read: if isAdmin() ||
         (request.auth != null && resource.data.staffUid == request.auth.uid) ||
-        (request.auth != null &&
+        (isActiveClient() &&
          resource.data.clientId == request.auth.uid &&
          resource.data.reviewState == 'accepted');
       allow create: if isAdmin() ||
@@ -323,8 +335,8 @@ service cloud.firestore {
     // client's proof — clientId must equal their own uid.
     match /paymentProofs/{proofId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
-      allow create: if request.auth != null &&
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
+      allow create: if isActiveClient() &&
         request.resource.data.clientId == request.auth.uid;
       allow update, delete: if isAdmin();
     }
@@ -333,7 +345,7 @@ service cloud.firestore {
     // read only their own invoices (portal → Invoices tab).
     match /invoices/{invoiceId} {
       allow read: if isAdmin() ||
-        (request.auth != null && resource.data.clientId == request.auth.uid);
+        (isActiveClient() && resource.data.clientId == request.auth.uid);
       allow create, update, delete: if isAdmin();
     }
 
