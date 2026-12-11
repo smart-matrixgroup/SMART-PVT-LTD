@@ -22,6 +22,7 @@ import {
 import { normalizeOfficialStaff, matchesStaffFilter } from '../../staff/canonicalStaff.js';
 import { company } from '../../config/company';
 import { saveTablePdf } from '../utils/reportPdf';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   getStaffCheckInPublicUrl, generateStaffCheckInQRCodeDataUrl, downloadStaffCheckInQRPng,
 } from '../../utils/qrUtils';
@@ -86,7 +87,7 @@ const stmtRows = records => records.map(r => [
 export default function ERPStaffAttendance() {
   const { isFirebaseConfigured, isDevSession, currentUser } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
-  const adminName = currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(currentUser);
 
   const [records,  setRecords]  = useState([]);
   const [staff,    setStaff]    = useState([]);

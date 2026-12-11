@@ -21,6 +21,7 @@ import {
 } from '../components/ERPui';
 import { RULES_PAGE, rulesNotice } from '../rulesNotice';
 import { emailError, sameEmail, loginMailOf } from '../emailPolicy';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   nextNumber, DOC_CATEGORIES, STAFF_STATUSES, computeNet, compressImage, todayKey, getDayName,
   calculateTaskDuration, toMs, fmtHours, dateKeyOf,
@@ -397,7 +398,7 @@ function StaffTab() {
         const nextMail = form.email.trim();
         const pendingMail = String(old.pendingLoginEmail || '').trim();
         const mailChanged = !sameEmail(nextMail, currentMail);
-        const by = String(currentUser?.email || 'admin').trim();
+        const by = formatAdminName(currentUser);
         const at = new Date().toISOString();
         // Append-only trail of every address change the admin asks for.
         const log = [];
@@ -550,7 +551,7 @@ function StaffTab() {
         pendingLoginEmailAt: null,
         emailChangeLog: arrayUnion({
           from: loginMailOf(s), to, state: 'Cancelled',
-          by: String(currentUser?.email || 'admin').trim(),
+          by: formatAdminName(currentUser),
           at: new Date().toISOString(),
         }),
         updatedAt: serverTimestamp(),
@@ -1428,7 +1429,7 @@ function StaffTab() {
                         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
                           {log.slice(0, 4).map((e, i) => (
                             <div key={`${String(e?.at || 'entry')}-${i}`} style={{ fontSize: 10, color: C.muted }}>
-                              {fmtDate(String(e?.at || '').slice(0, 10))} · {e?.from || '—'} → <strong style={{ color: C.subtle }}>{e?.to || '—'}</strong> · {e?.state} · {e?.by}
+                              {fmtDate(String(e?.at || '').slice(0, 10))} · {e?.from || '—'} → <strong style={{ color: C.subtle }}>{e?.to || '—'}</strong> · {e?.state} · {formatAdminName(e?.by)}
                             </div>
                           ))}
                         </div>

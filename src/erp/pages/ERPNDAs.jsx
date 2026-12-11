@@ -21,6 +21,7 @@ import {
 } from '../nda/ndaModel';
 import { saveNdaPdf } from '../nda/ndaPdf';
 import { loadLogoDataUrl } from '../offerLetters/offerLetterPdf';
+import { formatAdminName } from '../utils/adminDisplay';
 
 const DEV_STAFF = [
   { id: 'dev-s1', staffId: 'SMART-001', name: 'Ashan Rifkan', position: 'Software Engineer', department: 'Software', email: 'ashan@smart.com', phone: '+94 76 202 4545', address: 'Main Street, Kalmunai', joinedDate: '2026-01-05' },
@@ -47,7 +48,7 @@ const grid = (cols, gap = 12) => ({
 export default function ERPNDAs() {
   const { isDevSession, currentUser } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
-  const adminName = currentUser?.email || 'admin';
+  const adminName = formatAdminName(currentUser);
   const { staff } = useStaffDirectory();
   const staffList = live ? staff : DEV_STAFF;
 

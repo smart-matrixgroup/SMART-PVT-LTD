@@ -13,6 +13,7 @@ import PrivateFileLink from '../components/PrivateFileLink';
 import { company, DEFAULT_BANK_DETAILS } from '../../config/company';
 import { QUOTATION_TEMPLATE_SEEDS, seedId } from '../data/seedTemplates';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn,
   ERPModal, ERPInput, ERPSelect, ERPTextarea,
@@ -359,8 +360,7 @@ function SavedLetterheadCard({ info, onEdit }) {
 export default function ERPQuotations() {
   const { isDevSession, profile, currentUser } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
-  const adminName = profile?.name || profile?.email
-    || currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(profile?.name || currentUser?.displayName || profile?.email || currentUser?.email);
   const adminEmail = profile?.email || currentUser?.email || '';
   const navigate = useNavigate();
 
@@ -2149,7 +2149,7 @@ We've received your payment — thank you! 🙏
                     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginTop:-6 }}>
                       <span style={{ fontSize:9.5, color:C.muted, lineHeight:1.4 }}>
                         {isManualBalance(sel)
-                          ? `Set by hand${sel.balanceSetBy ? ` (${sel.balanceSetBy})` : ''} · total ${formatLKR(sel.totalAmount)} · paid ${formatLKR(selPaid)}`
+                          ? `Set by hand${sel.balanceSetBy ? ` (${formatAdminName(sel.balanceSetBy)})` : ''} · total ${formatLKR(sel.totalAmount)} · paid ${formatLKR(selPaid)}`
                           : `Automatic · total ${formatLKR(sel.totalAmount)} − paid ${formatLKR(selPaid)}`}
                       </span>
                       <button onClick={openBalance} style={{
@@ -2283,7 +2283,7 @@ We've received your payment — thank you! 🙏
                               {fmtDate(p.date)}{p.receiptNo ? ` · ${p.receiptNo}` : ''}{p.reference ? ` · ${p.reference}` : ''}
                             </div>
                             <div style={{ fontSize:9, color:C.muted }}>
-                              {p.recordedBy ? `Recorded by ${p.recordedBy}` : ''}
+                              {p.recordedBy ? `Recorded by ${formatAdminName(p.recordedBy)}` : ''}
                               {p.balanceAfter != null && p.balanceAfter !== '' ? ` · balance left ${formatLKR(p.balanceAfter)}` : ''}
                               {p.invoiceNo ? ` · invoice ${p.invoiceNo}` : ''}
                             </div>
@@ -2316,7 +2316,7 @@ We've received your payment — thank you! 🙏
                               padding:'5px 8px', borderRadius:7, background:'rgba(10,24,56,0.6)', border:`1px solid ${C.border}30` }}>
                               <span style={{ color:C.cyan, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{fmtStamp(h.at)}</span>
                               <span style={{ color:C.subtle, flex:1 }}>{h.text}</span>
-                              {h.by && <span style={{ color:C.muted, flexShrink:0 }}>{h.by}</span>}
+                              {h.by && <span style={{ color:C.muted, flexShrink:0 }}>{formatAdminName(h.by)}</span>}
                             </div>
                           ))}
                         </div>
@@ -2501,7 +2501,7 @@ We've received your payment — thank you! 🙏
 
             {isManualBalance(sel) && (
               <div style={{ fontSize:10, color:C.amber, lineHeight:1.5 }}>
-                Currently pinned at {formatLKR(balanceOf(sel))}{sel.balanceSetBy ? ` by ${sel.balanceSetBy}` : ''} —
+                Currently pinned at {formatLKR(balanceOf(sel))}{sel.balanceSetBy ? ` by ${formatAdminName(sel.balanceSetBy)}` : ''} —
                 the automatic figure would be {formatLKR(autoBalanceOf(sel))}.
               </div>
             )}
@@ -2613,7 +2613,7 @@ We've received your payment — thank you! 🙏
                 {receipt.recordedBy && (
                   <>
                     <div><span style={{ color:'#6b7280' }}>Recorded by:</span></div>
-                    <div style={{ fontWeight:700 }}>{receipt.recordedBy}</div>
+                    <div style={{ fontWeight:700 }}>{formatAdminName(receipt.recordedBy)}</div>
                   </>
                 )}
                 {receipt.reference && (

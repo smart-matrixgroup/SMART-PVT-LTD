@@ -18,6 +18,7 @@ import { CLIENT_KINDS, previewClientCode, allocateClientCode } from '../clientCo
 import { useStaffDirectory } from '../useStaffDirectory';
 import StaffAssignPicker from '../components/StaffAssignPicker';
 import { saveClientStatementPdf, saveClientsRosterPdf } from '../utils/clientReportPdf';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   Search, Plus, Mail, Phone, Calendar, FolderKanban, FileText, Pencil, Trash2,
   Key, Shield, CheckCircle2, RotateCcw, MapPin, ListChecks, History,
@@ -150,7 +151,7 @@ function cleanWork(list) {
 export default function ERPClients() {
   const { isDevSession, profile } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
-  const adminName = profile?.name || profile?.email || 'Admin';
+  const adminName = formatAdminName(profile);
   // Sample work items only feed the offline demo — a live client doc either
   // carries its own workLog or has none.
   const workOf = (c) => (Array.isArray(c?.workLog) ? c.workLog : (live ? [] : (DEV_WORK[c?.id] || [])));
@@ -1841,7 +1842,7 @@ export default function ERPClients() {
                         <span style={{ color: isDone ? C.green : C.amber, fontWeight:700 }}>
                           {isDone ? 'Done' : 'Pending'}
                         </span>
-                        {item.updatedBy ? ` · ${item.updatedBy}` : ''}
+                        {item.updatedBy ? ` · ${formatAdminName(item.updatedBy)}` : ''}
                         {item.updatedAt ? ` · ${fmtWhen(item.updatedAt)}` : ''}
                       </div>
                       {item.note && <div style={{ fontSize:10, color:C.subtle, marginTop:3 }}>{item.note}</div>}
@@ -1862,7 +1863,7 @@ export default function ERPClients() {
                         <div key={i} style={{ display:'flex', gap:8, fontSize:10, lineHeight:1.45 }}>
                           <span style={{ color:C.cyan, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{fmtWhen(h.at)}</span>
                           <span style={{ color:C.subtle, flex:1 }}>{h.text}</span>
-                          {h.by && <span style={{ color:C.muted, flexShrink:0 }}>{h.by}</span>}
+                          {h.by && <span style={{ color:C.muted, flexShrink:0 }}>{formatAdminName(h.by)}</span>}
                         </div>
                       ))}
                       <div style={{ display:'flex', gap:6, marginTop:2 }}>

@@ -23,6 +23,7 @@ import {
 import { saveWorkReportPdf } from '../../staff/workReportPdf';
 import { saveWorkReportPdfA4 } from '../utils/workReportPdfA4';
 import { saveWorkReportPdfMobile } from '../utils/workReportPdfMobile';
+import { formatAdminName } from '../utils/adminDisplay';
 import { saveDailyReportPdf } from '../utils/dailyReportPdf';
 import { normalizeOfficialStaff, matchesStaffFilter, CANONICAL_STAFF_DEFINITIONS } from '../../staff/canonicalStaff.js';
 import {
@@ -573,7 +574,7 @@ export default function ERPStaffUpdates() {
   // ── Report export ────────────────────────────────────────────────────
   // The report the owner actually opens: a formatted .xlsx — one column per
   // field, wrapped task lines, grouped per staff member, dates in order.
-  const adminName = currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(currentUser);
   const generatedOn = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const dailyLabel = [
     dateF ? prettyDate(dateF)

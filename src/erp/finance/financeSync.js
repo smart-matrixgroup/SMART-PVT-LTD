@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { isRulesDenied, rulesNotice } from '../rulesNotice.js';
+import { formatAdminName } from '../utils/adminDisplay.js';
 
 export const DEV_FINANCE_INCOME = [];
 export const DEV_FINANCE_EXPENSES = [];
@@ -110,7 +111,7 @@ export function buildFinanceIncomePayload({ paymentId, payment, adminName, admin
     kind: payment.kind || '',
     balanceBefore: qBalanceBefore,
     balanceAfter: qBalanceAfter,
-    recordedBy: adminName,
+    recordedBy: formatAdminName(adminName),
     recordedByEmail: adminEmail || '',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),

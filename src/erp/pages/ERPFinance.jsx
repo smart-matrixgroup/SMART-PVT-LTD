@@ -22,6 +22,7 @@ import {
   BarChart3, PieChart, ArrowUpRight, ArrowDownRight
 } from 'lucide-react';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   DEV_FINANCE_INCOME, DEV_FINANCE_EXPENSES, defaultExpenseCategories,
   financeErrorText, expenseTotal
@@ -92,7 +93,7 @@ export default function ERPFinance() {
   const { isDevSession, currentUser } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
 
-  const adminName = currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(currentUser);
   const adminEmail = currentUser?.email || '';
 
   const [tab, setTab] = useState('income');

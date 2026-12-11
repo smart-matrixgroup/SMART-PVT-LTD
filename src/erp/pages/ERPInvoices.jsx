@@ -10,6 +10,7 @@ import PrivateFileLink from '../components/PrivateFileLink';
 import { Plus, CheckCircle2, FileText, ExternalLink, ReceiptText, XCircle, Printer, Search, Download, Share2, Trash2, AlertTriangle } from 'lucide-react';
 import { nextNumber } from '../../staff/staffUtils';
 import { toInt, formatLKR, fmtDate, todayISO } from '../money';
+import { formatAdminName } from '../utils/adminDisplay';
 import { company } from '../../config/company';
 
 // Only used when the app is running without a live Firebase connection.
@@ -172,7 +173,7 @@ async function drawReceiptCanvas(r) {
     ['Payment date', fmtDate(r.date) || prettyDate(r.date) || '—'],
     ['Payment method', r.method || '—'],
     ['Payment type', KIND_LABEL[r.kind] || r.kind || 'Payment'],
-    ['Recorded by', r.recordedBy || '—'],
+    ['Recorded by', formatAdminName(r.recordedBy, '') || '—'],
     ['Reference', r.reference || ''],
     ['Notes', r.notes || ''],
   ].filter(([, v]) => v && v !== '—');
@@ -611,7 +612,7 @@ export default function ERPInvoices() {
   //  One payments doc = one saved receipt (unique R-number), always paired
   //  with a PAID invoice in this module so money is never only inside a
   //  quotation. Used by Mark Paid and by verifying a client's payment slip.
-  const adminName = currentUser?.displayName || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(currentUser);
 
   const createPaidInvoice = async ({
     clientId, clientName, clientCompany, amount, date, description, milestone,
@@ -1181,7 +1182,7 @@ export default function ERPInvoices() {
                       </div>
                     </td>
                     <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20` }}>
-                      <span style={{ fontSize: 10, color: C.muted }}>{r.recordedBy || '—'}</span>
+                      <span style={{ fontSize: 10, color: C.muted }}>{formatAdminName(r.recordedBy, '') || '—'}</span>
                     </td>
                     <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}20`, whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1511,7 +1512,7 @@ export default function ERPInvoices() {
                 {receipt.recordedBy && (
                   <>
                     <div><span style={{ color: '#6b7280' }}>Recorded by:</span></div>
-                    <div style={{ fontWeight: 700 }}>{receipt.recordedBy}</div>
+                    <div style={{ fontWeight: 700 }}>{formatAdminName(receipt.recordedBy)}</div>
                   </>
                 )}
                 {receipt.reference && (

@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ERPBtn, ERPModal, ERPTextarea, ERPProgress, C } from '../components/ERPui';
 import PrivateFileLink from '../components/PrivateFileLink';
 import { rulesNotice } from '../rulesNotice';
+import { formatAdminName } from '../utils/adminDisplay';
 import {
   groupStagesByProject, stageStatusOf, stageReviewOf, stageHistoryEntry, toMs,
   saveDevStages,
@@ -50,7 +51,7 @@ export default function StageReviewPanel({
 }) {
   const { currentUser, isDevSession } = useAuth();
   const live = isFirebaseConfigured && !isDevSession;
-  const adminName = currentUser?.displayName || currentUser?.name || currentUser?.email || 'Admin';
+  const adminName = formatAdminName(currentUser);
 
   const [reworkTarget, setReworkTarget] = useState(null);
   const [reworkNote, setReworkNote] = useState('');
@@ -210,7 +211,7 @@ export default function StageReviewPanel({
                         <span style={{ color: C.green }}>Completed {fmtStamp(item.completedAt)}</span>
                       )}
                       {review.key !== 'none' && item.reviewedBy && (
-                        <span>{review.key === 'accepted' ? 'Approved' : 'Reviewed'} {fmtStamp(item.reviewedAt)} by {item.reviewedBy}</span>
+                        <span>{review.key === 'accepted' ? 'Approved' : 'Reviewed'} {fmtStamp(item.reviewedAt)} by {formatAdminName(item.reviewedBy)}</span>
                       )}
                       {history.length > 0 && (
                         <button type="button" onClick={() => setOpenHistory(openHistory === item.id ? null : item.id)}
