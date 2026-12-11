@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStorage, ref, getBytes } from 'firebase/storage';
+import { getStorage, ref, getBytes, getDownloadURL } from 'firebase/storage';
 
 // ─────────────────────────────────────────────────────────────────
 //  Private Storage viewer — no public URLs, ever.
@@ -33,11 +33,19 @@ export function usePrivateUrl(path, enabled = true, rev = '') {
     setBusy(true);
     (async () => {
       try {
-        const bytes = await getBytes(ref(getStorage(), path));
-        if (!alive) return;
-        const type = bytes.metadata?.contentType || 'image/jpeg';
-        created = URL.createObjectURL(new Blob([bytes], { type }));
-        setUrl(created);
+        const storageRef = ref(getStorage(), path);
+        try {
+          const bytes = await getBytes(storageRef);
+          if (!alive) return;
+          const type = bytes.metadata?.contentType || 'image/jpeg';
+          created = URL.createObjectURL(new Blob([bytes], { type }));
+          setUrl(created);
+        } catch (bytesErr) {
+          if (bytesErr?.code === 'storage/unauthorized') throw bytesErr;
+          const fallbackUrl = await getDownloadURL(storageRef);
+          if (!alive) return;
+          setUrl(fallbackUrl);
+        }
       } catch (e) {
         if (!alive) return;
         setErr(e?.code === 'storage/unauthorized'

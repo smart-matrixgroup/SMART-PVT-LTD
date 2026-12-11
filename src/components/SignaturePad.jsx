@@ -49,7 +49,6 @@ export default function SignaturePad({ value = '', onChange, height = 140 }) {
   };
 
   const start = (e) => {
-    e.preventDefault();
     const cv = canvasRef.current;
     if (!cv) return;
     const ctx = cv.getContext('2d');
@@ -61,7 +60,6 @@ export default function SignaturePad({ value = '', onChange, height = 140 }) {
 
   const move = (e) => {
     if (!drawing.current) return;
-    e.preventDefault();
     const cv = canvasRef.current;
     if (!cv) return;
     const ctx = cv.getContext('2d');

@@ -423,8 +423,10 @@ export default function ClientDashboardPage() {
   useEffect(()=>{
     if(!uid) return;
     if(!isFirebaseConfigured||isDevSession){setProjects([]);return;}
-    const q=query(collection(db,'projects'),where('clientId','==',uid),orderBy('createdAt','desc'));
-    return onSnapshot(q,snap=>setProjects(snap.docs.map(d=>({id:d.id,...d.data()}))));
+    const q=query(collection(db,'projects'),where('clientId','==',uid));
+    return onSnapshot(q,snap=>setProjects(
+      snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toMillis(b.createdAt)-toMillis(a.createdAt))
+    ),err=>console.error('Client projects listener error',err));
   },[uid,isDevSession]);
 
   useEffect(()=>{
