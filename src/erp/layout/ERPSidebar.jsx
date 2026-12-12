@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { company } from '../../config/company';
 import {
@@ -7,66 +7,153 @@ import {
   ClipboardList, Receipt, FileText, UserCheck,
   MessageCircle, BarChart3, Trophy, Settings,
   LogOut, Briefcase, FileStack, QrCode, ShieldCheck,
-  Wallet, ExternalLink, Globe
+  Wallet, ExternalLink, Globe, ChevronDown, Clock,
+  ListChecks, FileSignature, Banknote, Megaphone, Lock
 } from 'lucide-react';
 
 const RAIL_BLUE = '#0066FF';
 
+// Approved Phase 1 ERP Structure — preserves every existing route & tab
 const NAV = [
   {
-    section: 'Main',
+    section: 'Overview',
+    collapsible: false,
     items: [
-      { path: '/erp',           label: 'Dashboard',    icon: LayoutDashboard, exact: true },
-      { path: '/erp/leads',     label: 'Leads',        icon: Bell,            badge: 'leads' },
-      { path: '/erp/clients',   label: 'Clients',      icon: Users },
-      { path: '/erp/projects',  label: 'Projects',     icon: FolderKanban },
-    ]
+      { path: '/erp', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+    ],
   },
   {
-    section: 'Work',
+    section: 'CRM & Clients',
     items: [
+      { path: '/erp/leads',        label: 'Leads',        icon: Bell,          badge: 'leads' },
+      { path: '/erp/clients',      label: 'Clients',      icon: Users },
       { path: '/erp/requirements', label: 'Requirements', icon: ClipboardList },
-      { path: '/erp/quotations',   label: 'Quotations',   icon: Receipt },
-      { path: '/erp/templates',    label: 'Templates',    icon: FileStack },
-      { path: '/erp/invoices',     label: 'Invoices',     icon: FileText },
-      { path: '/erp/finance',      label: 'Finance',      icon: Wallet },
-      { path: '/erp/services',     label: 'Services',     icon: Briefcase },
-      { path: '/erp/qr-services',  label: 'QR Services',  icon: QrCode },
-    ]
+    ],
   },
   {
-    section: 'Team',
+    section: 'Projects & Tasks',
     items: [
-      { path: '/erp/staff',           label: 'Staff',           icon: UserCheck },
-      { path: '/erp/offer-letters',   label: 'Offer Letters',   icon: Briefcase },
-      { path: '/erp/nda',             label: 'NDA Letters',     icon: ShieldCheck },
-      { path: '/erp/whatsapp-alerts', label: 'WhatsApp Alerts', icon: MessageCircle },
-      { path: '/erp/access-rules',    label: 'Access Rules',    icon: ShieldCheck },
+      { path: '/erp/projects',       label: 'Projects',    icon: FolderKanban },
+      { path: '/erp/staff?tab=work', label: 'Assignments', icon: ListChecks },
+    ],
+  },
+  {
+    section: 'HR & Staff',
+    items: [
+      { path: '/erp/staff',                label: 'Staff Directory', icon: UserCheck },
+      { path: '/erp/staff?tab=attendance', label: 'Attendance',      icon: Clock },
+      { path: '/erp/staff?tab=updates',    label: 'Work Updates',    icon: ClipboardList },
+      { path: '/erp/staff?tab=salary',     label: 'Payroll',         icon: Banknote },
+      { path: '/erp/offer-letters',        label: 'Offer Letters',   icon: Briefcase },
+    ],
+  },
+  {
+    section: 'Finance',
+    items: [
+      { path: '/erp/finance',  label: 'Income & Expenses',  icon: Wallet },
+      { path: '/erp/invoices', label: 'Invoices & Receipts', icon: FileText },
+    ],
+  },
+  {
+    section: 'Sales & Documents',
+    items: [
+      { path: '/erp/quotations', label: 'Quotations',     icon: Receipt },
+      { path: '/erp/nda',        label: 'NDA Agreements', icon: FileSignature },
+      { path: '/erp/templates',  label: 'Templates',      icon: FileStack },
+    ],
+  },
+  {
+    section: 'Services',
+    items: [
+      { path: '/erp/services',    label: 'Services Catalog', icon: Briefcase },
+      { path: '/erp/qr-services', label: 'QR Services',      icon: QrCode },
+    ],
+  },
+  {
+    section: 'Communication',
+    items: [
       { path: '/erp/messages',        label: 'Messages',        icon: MessageCircle, badge: 'messages' },
-    ]
+      { path: '/erp/whatsapp-alerts', label: 'WhatsApp Alerts', icon: Megaphone },
+    ],
   },
   {
     section: 'Reports',
     items: [
-      { path: '/erp/analytics',    label: 'Analytics',    icon: BarChart3 },
-      { path: '/erp/achievements', label: 'Achievements', icon: Trophy },
+      { path: '/erp/analytics', label: 'Analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    section: 'Administration',
+    items: [
       { path: '/erp/settings',     label: 'Settings',     icon: Settings },
-    ]
-  }
+      { path: '/erp/access-rules', label: 'Access Rules', icon: Lock },
+      { path: '/erp/achievements', label: 'Achievements', icon: Trophy },
+    ],
+  },
 ];
 
-const FLAT_NAV = NAV.flatMap(g => g.items);
+// Unique collapsed rail icons (keep rail clean & scannable)
+const RAIL_ITEMS = [
+  { path: '/erp',              label: 'Dashboard',    icon: LayoutDashboard, exact: true },
+  { path: '/erp/leads',        label: 'Leads',        icon: Bell, badge: 'leads' },
+  { path: '/erp/clients',      label: 'Clients',      icon: Users },
+  { path: '/erp/projects',     label: 'Projects',     icon: FolderKanban },
+  { path: '/erp/requirements', label: 'Requirements', icon: ClipboardList },
+  { path: '/erp/staff',        label: 'HR & Staff',   icon: UserCheck },
+  { path: '/erp/finance',      label: 'Finance',      icon: Wallet },
+  { path: '/erp/invoices',     label: 'Invoices',     icon: FileText },
+  { path: '/erp/quotations',   label: 'Quotations',   icon: Receipt },
+  { path: '/erp/nda',          label: 'NDAs',         icon: FileSignature },
+  { path: '/erp/templates',    label: 'Templates',    icon: FileStack },
+  { path: '/erp/services',     label: 'Services',     icon: Briefcase },
+  { path: '/erp/qr-services',  label: 'QR Services',  icon: QrCode },
+  { path: '/erp/messages',     label: 'Messages',     icon: MessageCircle, badge: 'messages' },
+  { path: '/erp/analytics',    label: 'Analytics',    icon: BarChart3 },
+  { path: '/erp/access-rules', label: 'Access Rules', icon: ShieldCheck },
+  { path: '/erp/settings',     label: 'Settings',     icon: Settings },
+];
+
+// Matches both path-only and `?tab=` query links accurately
+function isItemActive(itemPath, exact, location) {
+  const [targetBase, targetQuery] = itemPath.split('?');
+  if (targetQuery) {
+    return location.pathname === targetBase && location.search === `?${targetQuery}`;
+  }
+  if (targetBase === '/erp/staff') {
+    return location.pathname === '/erp/staff' && !location.search;
+  }
+  if (exact) {
+    return location.pathname === targetBase;
+  }
+  return location.pathname === targetBase || location.pathname.startsWith(`${targetBase}/`);
+}
 
 export default function ERPSidebar({ badges = {}, collapsed }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [openGroups, setOpenGroups] = useState(() => ({
+    'CRM & Clients': true,
+    'Projects & Tasks': true,
+    'HR & Staff': true,
+    'Finance': true,
+    'Sales & Documents': true,
+    'Services': false,
+    'Communication': true,
+    'Reports': true,
+    'Administration': false,
+  }));
+
+  const toggleGroup = (section) => {
+    setOpenGroups(prev => ({ ...prev, [section]: !prev[section] }));
+  };
 
   const handleLogout = async () => {
     await logout();
     navigate('/client-login');
   };
 
-  // ── COLLAPSED MODE: Sculpted Curved SMART-Blue Icon Rail (Image 10/11) ──
+  // ── COLLAPSED MODE: Sculpted Curved SMART-Blue Icon Rail ──
   if (collapsed) {
     return (
       <aside className="erp-sidebar flex flex-col h-full transition-all duration-300"
@@ -83,8 +170,7 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
           .erp-rail-link:hover .erp-rail-tip{opacity:1;transform:translateY(-50%) translateX(0)}
         `}</style>
 
-        {/* Top logo */}
-        <div style={{ padding: '16px 8px 8px', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 62 }}>
+        <div style={{ padding: '12px 8px 8px', display: 'flex', justifyContent: 'center', alignItems: 'center', height: 58, minHeight: 58 }}>
           <img
             src={company.logos.adminCollapsed}
             alt="SMART"
@@ -93,7 +179,6 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
           />
         </div>
 
-        {/* Curved S-curve blue rail */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', padding: '4px 0 10px' }}>
           <div style={{ filter: 'drop-shadow(0 10px 22px rgba(0,102,255,0.28))', display: 'flex', flexDirection: 'column', width: 66 }}>
             <svg width="66" height="40" viewBox="0 0 66 40" style={{ display: 'block', flexShrink: 0 }} aria-hidden="true">
@@ -101,30 +186,27 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
             </svg>
 
             <nav style={{ background: RAIL_BLUE, padding: '4px 9px 6px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-              {FLAT_NAV.map(({ path, label, icon: Icon, exact, badge }) => {
+              {RAIL_ITEMS.map(({ path, label, icon: Icon, exact, badge }) => {
                 const count = badge ? (badges[badge] || 0) : 0;
+                const active = isItemActive(path, exact, location);
                 return (
                   <NavLink key={path} to={path} end={exact} className="erp-rail-link" aria-label={label}
-                    style={({ isActive }) => ({
+                    style={{
                       width: 38, height: 38, borderRadius: 12, position: 'relative',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                       textDecoration: 'none',
-                      background: isActive ? '#FFFFFF' : 'transparent',
-                      boxShadow: isActive ? '0 5px 14px rgba(10,20,45,0.25)' : 'none',
+                      background: active ? '#FFFFFF' : 'transparent',
+                      boxShadow: active ? '0 5px 14px rgba(10,20,45,0.25)' : 'none',
                       transition: 'all 0.15s ease',
-                    })}>
-                    {({ isActive }) => (
-                      <>
-                        <Icon size={17} strokeWidth={isActive ? 2.4 : 2} style={{ color: isActive ? RAIL_BLUE : 'rgba(255,255,255,0.82)' }} />
-                        {count > 0 && (
-                          <span style={{
-                            position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: '50%',
-                            background: '#FBBF24', border: `2px solid ${isActive ? '#FFFFFF' : RAIL_BLUE}`,
-                          }} />
-                        )}
-                        <span className="erp-rail-tip">{label}{count > 0 ? ` (${count})` : ''}</span>
-                      </>
+                    }}>
+                    <Icon size={17} strokeWidth={active ? 2.4 : 2} style={{ color: active ? RAIL_BLUE : 'rgba(255,255,255,0.82)' }} />
+                    {count > 0 && (
+                      <span style={{
+                        position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: '50%',
+                        background: '#FBBF24', border: `2px solid ${active ? '#FFFFFF' : RAIL_BLUE}`,
+                      }} />
                     )}
+                    <span className="erp-rail-tip">{label}{count > 0 ? ` (${count})` : ''}</span>
                   </NavLink>
                 );
               })}
@@ -151,11 +233,11 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
     );
   }
 
-  // ── EXPANDED MODE: Slim Rich-Navy Sidebar with Dark Water-Curve Active Tab (Image 1/2) ──
+  // ── EXPANDED MODE: Categorized Collapsible ERP Sidebar with Dark Water-Curve Active Tab ──
   return (
     <aside className="erp-sidebar flex flex-col h-full transition-all duration-300"
       style={{
-        width: 204,
+        width: 214,
         background: 'linear-gradient(180deg, #071A45 0%, #051332 100%)',
         backdropFilter: 'blur(22px)',
         WebkitBackdropFilter: 'blur(22px)',
@@ -208,7 +290,7 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
         <img
           src={company.logos.admin}
           alt="SMART Pvt Ltd"
-          style={{ height: 38, width: 'auto', maxWidth: 142, objectFit: 'contain', objectPosition: 'left center', display: 'block', flexShrink: 0 }}
+          style={{ height: 36, width: 'auto', maxWidth: 142, objectFit: 'contain', objectPosition: 'left center', display: 'block', flexShrink: 0 }}
           onError={(e) => {
             if (e.currentTarget.dataset.fb === 'done') {
               e.currentTarget.style.display = 'none';
@@ -220,63 +302,79 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
         />
       </div>
 
-      {/* Nav */}
+      {/* Categorized Collapsible Nav */}
       <nav className="flex-1 overflow-y-auto py-2.5 pl-2.5 pr-0" style={{ scrollbarWidth: 'none' }}>
-        {NAV.map(({ section, items }) => (
-          <div key={section} className="mb-1.5">
-            <div style={{
-              fontSize: 8.5, fontWeight: 700, color: 'rgba(145,160,188,0.45)',
-              textTransform: 'uppercase', letterSpacing: '1.1px',
-              padding: '5px 10px 3px',
-            }}>{section}</div>
-            {items.map(({ path, label, icon: Icon, exact, badge }) => {
-              const count = badge ? (badges[badge] || 0) : 0;
-              return (
-                <NavLink
-                  key={path}
-                  to={path}
-                  end={exact}
-                  className={({ isActive }) => `erp-nav-item${isActive ? ' erp-water-active' : ''}`}
-                  style={({ isActive }) => ({
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 9,
-                    padding: '9px 12px',
-                    borderRadius: isActive ? '22px 0 0 22px' : '12px 0 0 12px',
-                    fontSize: 12,
-                    fontWeight: isActive ? 800 : 600,
-                    color: isActive ? '#FFFFFF' : '#9AB0D4',
-                    textDecoration: 'none',
-                    marginBottom: 2,
-                    position: 'relative',
-                    background: isActive ? '#040D1F' : 'transparent',
-                    transition: 'color 0.15s ease, background 0.15s ease',
-                  })}
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon size={15} strokeWidth={isActive ? 2.4 : 2} style={{ flexShrink: 0, color: isActive ? '#00D9FF' : '#8EA4C8' }} />
-                      <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
-                      {count > 0 && (
-                        <span style={{
-                          background: isActive ? 'linear-gradient(135deg,#0066FF,#00D9FF)' : 'rgba(0,102,255,0.3)',
-                          color: '#fff', fontSize: 9, fontWeight: 800,
-                          padding: '1px 6px', borderRadius: 20, minWidth: 18, textAlign: 'center', marginRight: 8,
-                        }}>{count}</span>
-                      )}
-                    </>
-                  )}
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
+        {NAV.map(({ section, collapsible = true, items }) => {
+          const hasActiveChild = items.some(it => isItemActive(it.path, it.exact, location));
+          const isOpen = !collapsible || openGroups[section] || hasActiveChild;
+          return (
+            <div key={section} className="mb-1.5">
+              {collapsible && (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(section)}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    fontSize: 9, fontWeight: 700, color: hasActiveChild ? '#00D9FF' : 'rgba(148,168,200,0.6)',
+                    textTransform: 'uppercase', letterSpacing: '1px',
+                    padding: '6px 12px 4px 10px',
+                  }}>
+                  <span>{section}</span>
+                  <ChevronDown size={11} style={{
+                    transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                    transition: 'transform 0.15s ease',
+                    opacity: 0.7,
+                  }} />
+                </button>
+              )}
+
+              {isOpen && items.map(({ path, label, icon: Icon, exact, badge }) => {
+                const count = badge ? (badges[badge] || 0) : 0;
+                const active = isItemActive(path, exact, location);
+                return (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    end={exact}
+                    className={`erp-nav-item${active ? ' erp-water-active' : ''}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      padding: '8px 12px',
+                      borderRadius: active ? '22px 0 0 22px' : '12px 0 0 12px',
+                      fontSize: 12,
+                      fontWeight: active ? 800 : 600,
+                      color: active ? '#FFFFFF' : '#9AB0D4',
+                      textDecoration: 'none',
+                      marginBottom: 1,
+                      position: 'relative',
+                      background: active ? '#040D1F' : 'transparent',
+                      transition: 'color 0.15s ease, background 0.15s ease',
+                    }}
+                  >
+                    <Icon size={14.5} strokeWidth={active ? 2.4 : 2} style={{ flexShrink: 0, color: active ? '#00D9FF' : '#8EA4C8' }} />
+                    <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+                    {count > 0 && (
+                      <span style={{
+                        background: active ? 'linear-gradient(135deg,#0066FF,#00D9FF)' : 'rgba(0,102,255,0.32)',
+                        color: '#fff', fontSize: 9, fontWeight: 800,
+                        padding: '1px 6px', borderRadius: 20, minWidth: 18, textAlign: 'center', marginRight: 8,
+                      }}>{count}</span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          );
+        })}
 
         {/* Quick Links */}
         <div className="mt-2 pt-2 pr-2" style={{ borderTop: '1px solid rgba(56,115,210,0.16)' }}>
           <div style={{
-            fontSize: 8.5, fontWeight: 700, color: 'rgba(145,160,188,0.45)',
-            textTransform: 'uppercase', letterSpacing: '1.1px',
+            fontSize: 9, fontWeight: 700, color: 'rgba(148,168,200,0.5)',
+            textTransform: 'uppercase', letterSpacing: '1px',
             padding: '4px 10px 3px',
           }}>Quick Links</div>
           {[
