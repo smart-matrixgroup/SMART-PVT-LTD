@@ -6,8 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { toMillis, formatWhen } from '../formatWhen';
 import NotificationAlert from '../../components/NotificationAlert';
 import {
-  ERPStatCard, ERPPanel, ERPPanelHeader, ERPBadge,
-  ERPBtn, ERPProgress, ERPAvatar, C
+  ERPStatCard, ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, C
 } from '../components/ERPui';
 import { rulesNotice } from '../rulesNotice';
 import {
@@ -30,7 +29,7 @@ const chipColor = name => COLORS[(name || '').length % COLORS.length];
 
 const buildActivity = (leadsList, projectsList) => {
   const items = [];
-  leadsList.slice(0, 5).forEach(l => items.push({
+  leadsList.slice(0, 6).forEach(l => items.push({
     icon: '🔔', color: '#F5B942', time: formatWhen(l.createdAt),
     title: `New lead: ${l.name || 'Client'}`,
     sub: l.service || 'Website Inquiry',
@@ -46,7 +45,7 @@ const buildActivity = (leadsList, projectsList) => {
       path: '/erp/projects',
     });
   });
-  return items.sort((a, b) => toMillis(b.time) - toMillis(a.time)).slice(0, 7);
+  return items.sort((a, b) => toMillis(b.time) - toMillis(a.time)).slice(0, 8);
 };
 
 export default function ERPDashboard() {
@@ -56,17 +55,16 @@ export default function ERPDashboard() {
   const [stats, setStats] = useState(EMPTY_STATS);
   const [projects, setProjects] = useState([]);
   const [leads, setLeads] = useState([]);
-  const [quotesCount, setQuotesCount] = useState(0);
   const [staff, setStaff] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [activity, setActivity] = useState([]);
   const [returnedSheets, setReturnedSheets] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [tickerIdx, setTickerIdx] = useState(0);
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 768);
+    const onResize = () => setIsMobile(window.innerWidth < 900);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -99,7 +97,6 @@ export default function ERPDashboard() {
       setStats(p => ({ ...p, leads: list.filter(l => l.status === 'New' || !l.status).length }));
     }, onError));
     unsubs.push(onSnapshot(collection(db, 'quotations'), s => {
-      setQuotesCount(s.size);
       const total = map(s).reduce((sum, q) =>
         sum + (q.payments || []).reduce((s2, pay) => s2 + (Number(pay.amount) || 0), 0), 0);
       setStats(p => ({ ...p, revenue: fmtCompactLKR(total) }));
@@ -123,17 +120,15 @@ export default function ERPDashboard() {
     if (live) setActivity(buildActivity(leads, projects));
   }, [live, leads, projects]);
 
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
   const activeProjects = projects
     .filter(p => p.status !== 'Completed' && p.status !== 'archived')
-    .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
-    .slice(0, 5);
-  const visibleStaff = staff.slice(0, 5);
+    .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+  const visibleStaff = staff.slice(0, 6);
 
-  // Live Updates ticker items
   const tickerItems = useMemo(() => {
     const items = [];
     if (stats.leads > 0) items.push({ badge: 'New', badgeColor: '#18C77A', text: `${stats.leads} new client lead(s) awaiting review`, path: '/erp/leads' });
@@ -145,7 +140,6 @@ export default function ERPDashboard() {
 
   const currentTicker = tickerItems[tickerIdx % Math.max(1, tickerItems.length)] || tickerItems[0];
 
-  // Donut chart segments from real projects
   const projectSegments = useMemo(() => {
     const counts = {
       'In Progress': 0,
@@ -172,19 +166,6 @@ export default function ERPDashboard() {
     return { total, items: palette.map(p => ({ ...p, count: counts[p.key] || 0, pct: total ? Math.round((counts[p.key] / total) * 100) : 0 })) };
   }, [projects]);
 
-  // Gradient bar chart metrics from real Firestore totals
-  const barMetrics = useMemo(() => {
-    const raw = [
-      { label: 'Clients', value: stats.clients, from: '#0066FF', to: '#00D9FF' },
-      { label: 'Projects', value: projects.length, from: '#8B5CF6', to: '#6366F1' },
-      { label: 'Quotes', value: quotesCount, from: '#18C77A', to: '#10B981' },
-      { label: 'Staff', value: staff.length, from: '#F5B942', to: '#F97316' },
-      { label: 'Tasks', value: assignments.length, from: '#EC4899', to: '#F05A67' },
-    ];
-    const maxVal = Math.max(1, ...raw.map(r => r.value));
-    return raw.map(r => ({ ...r, heightPct: Math.max(12, Math.round((r.value / maxVal) * 100)) }));
-  }, [stats.clients, projects.length, quotesCount, staff.length, assignments.length]);
-
   const adminAlerts = [
     stats.leads > 0 && {
       id: 'leads', icon: '🔔', accent: '#F5B942', count: stats.leads,
@@ -198,39 +179,38 @@ export default function ERPDashboard() {
     },
   ].filter(Boolean);
 
-  // Build SVG Donut arcs
-  const donutRadius = 46;
+  const donutRadius = 42;
   const donutCircumference = 2 * Math.PI * donutRadius;
   let donutOffset = 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-      {/* ── Row 1: Latest Updates Ticker Bar (matching reference) ── */}
+      {/* ── Row 1: Compact Live Updates Ticker ── */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
         background: 'linear-gradient(90deg, rgba(16,32,74,0.88) 0%, rgba(8,19,46,0.92) 100%)',
-        border: `1px solid ${C.border}`, borderRadius: 14, padding: '8px 12px',
-        boxShadow: '0 6px 20px rgba(2,8,23,0.35)',
+        border: `1px solid ${C.border}`, borderRadius: 12, padding: '6px 10px',
+        boxShadow: '0 4px 16px rgba(2,8,23,0.32)',
       }}>
         <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-          padding: '5px 12px', borderRadius: 10, flexShrink: 0,
+          display: 'inline-flex', alignItems: 'center', gap: 5,
+          padding: '4px 10px', borderRadius: 8, flexShrink: 0,
           background: 'linear-gradient(135deg, #6366F1, #8B5CF6)',
-          color: '#fff', fontSize: 11.5, fontWeight: 800,
-          boxShadow: '0 4px 14px rgba(139,92,246,0.38)',
+          color: '#fff', fontSize: 10.5, fontWeight: 800,
+          boxShadow: '0 3px 12px rgba(139,92,246,0.35)',
         }}>
-          <Zap size={13} /> Live Updates
+          <Zap size={12} /> Live Updates
         </div>
         <div
           onClick={() => currentTicker?.path && navigate(currentTicker.path)}
-          style={{ flex: 1, minWidth: 180, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-          <span style={{ fontSize: 12, color: C.subtle, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          style={{ flex: 1, minWidth: 160, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <span style={{ fontSize: 11.5, color: C.subtle, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {currentTicker?.text}
           </span>
           {currentTicker?.badge && (
             <span style={{
-              fontSize: 9.5, fontWeight: 800, padding: '2px 8px', borderRadius: 99,
+              fontSize: 9, fontWeight: 800, padding: '1px 7px', borderRadius: 99,
               background: `${currentTicker.badgeColor}22`, color: currentTicker.badgeColor,
               border: `1px solid ${currentTicker.badgeColor}45`, flexShrink: 0,
             }}>{currentTicker.badge}</span>
@@ -239,317 +219,251 @@ export default function ERPDashboard() {
         <div style={{ display: 'flex', gap: 4 }}>
           <button type="button" onClick={() => setTickerIdx(i => (i - 1 + tickerItems.length) % tickerItems.length)}
             aria-label="Previous update"
-            style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: `1px solid ${C.border}`, color: C.subtle, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <ChevronLeft size={14} />
+            style={{ width: 24, height: 24, borderRadius: 7, background: 'rgba(255,255,255,0.05)', border: `1px solid ${C.border}`, color: C.subtle, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <ChevronLeft size={13} />
           </button>
           <button type="button" onClick={() => setTickerIdx(i => (i + 1) % tickerItems.length)}
             aria-label="Next update"
-            style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: `1px solid ${C.border}`, color: C.subtle, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <ChevronRight size={14} />
+            style={{ width: 24, height: 24, borderRadius: 7, background: 'rgba(255,255,255,0.05)', border: `1px solid ${C.border}`, color: C.subtle, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <ChevronRight size={13} />
           </button>
         </div>
       </div>
 
-      {/* ── Row 2: Executive Hero Banner + Date/Greeting Card ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2.1fr 1fr', gap: 16 }}>
+      {/* ── Row 2: Hero Banner (with Robot image & Greeting/Date) + Quick Actions ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2.05fr 1fr', gap: 12 }}>
+        {/* Hero Banner */}
         <div style={{
-          background: 'linear-gradient(120deg, rgba(0,102,255,0.34) 0%, rgba(14,42,102,0.88) 48%, rgba(0,217,255,0.22) 100%)',
+          background: 'linear-gradient(120deg, rgba(6,25,68,0.96) 0%, rgba(10,38,94,0.92) 55%, rgba(0,102,255,0.28) 100%)',
           border: '1px solid rgba(56,163,255,0.38)',
-          borderRadius: 18, padding: isMobile ? '18px 16px' : '22px 26px',
+          borderRadius: 16, padding: isMobile ? '16px 14px' : '18px 22px',
           position: 'relative', overflow: 'hidden',
-          boxShadow: '0 14px 36px rgba(0,60,180,0.25), inset 0 1px 0 rgba(255,255,255,0.12)',
-          display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14,
-        }}>
-          <div style={{ position: 'absolute', right: -40, top: -40, width: 220, height: 220, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,217,255,0.28), transparent 70%)', pointerEvents: 'none' }} />
-          <div style={{ position: 'relative' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', borderRadius: 99, background: 'rgba(0,217,255,0.14)', border: '1px solid rgba(0,217,255,0.35)', fontSize: 10, fontWeight: 800, color: '#00D9FF', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: 8 }}>
-              <Sparkles size={11} /> Enterprise Resource Planning
-            </div>
-            <div style={{ fontSize: isMobile ? 22 : 26, fontWeight: 900, color: '#ffffff', letterSpacing: '-0.4px' }}>
-              SMART Pvt Ltd — Operations Hub
-            </div>
-            <div style={{ fontSize: 12.5, color: '#C4D6ED', marginTop: 4 }}>
-              Speed &nbsp;|&nbsp; Security &nbsp;|&nbsp; Scalability &nbsp;·&nbsp; <strong style={{ color: '#18C77A' }}>{stats.leads} pending leads</strong> ready for review
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', position: 'relative' }}>
-            <ERPBtn onClick={() => navigate('/erp/leads')} variant="primary">🔔 View Leads ({stats.leads})</ERPBtn>
-            <ERPBtn onClick={() => navigate('/erp/clients')} variant="secondary">+ New Client</ERPBtn>
-            <ERPBtn onClick={() => navigate('/erp/finance')} variant="secondary">💰 Finance Tracker</ERPBtn>
-          </div>
-        </div>
-
-        {/* Right Date & Greeting Card */}
-        <div style={{
-          background: 'linear-gradient(155deg, rgba(13,30,68,0.92) 0%, rgba(7,16,40,0.96) 100%)',
-          border: `1px solid ${C.border}`, borderRadius: 18, padding: '18px 20px',
+          minHeight: isMobile ? 'auto' : 168,
+          boxShadow: '0 12px 30px rgba(0,50,160,0.24), inset 0 1px 0 rgba(255,255,255,0.1)',
           display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12,
-          boxShadow: '0 10px 28px rgba(2,8,23,0.4), inset 0 1px 0 rgba(255,255,255,0.06)',
         }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 11.5, fontWeight: 600, color: C.subtle, background: 'rgba(255,255,255,0.05)', padding: '6px 10px', borderRadius: 10, border: `1px solid ${C.border}`, alignSelf: 'flex-start' }}>
-            <Calendar size={13} style={{ color: C.cyan }} /> {today}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{greet},</div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', marginTop: 2 }}>SMART Admin</div>
-              <div style={{ fontSize: 11, color: C.cyan, fontWeight: 700, marginTop: 3 }}>Super Admin · SMART Pvt Ltd</div>
-            </div>
+          {/* Right-side blended Robot image */}
+          {!isMobile && (
             <div style={{
-              width: 52, height: 52, borderRadius: 16, flexShrink: 0,
-              background: 'linear-gradient(135deg, rgba(0,102,255,0.28), rgba(0,217,255,0.2))',
-              border: '1px solid rgba(0,217,255,0.4)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 22, fontWeight: 900, color: '#fff',
-              boxShadow: '0 8px 20px rgba(0,102,255,0.3)',
-            }}>S</div>
+              position: 'absolute', right: 0, top: 0, bottom: 0, width: '48%',
+              backgroundImage: 'url(/images/erp-hero-robo.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center 35%',
+              pointerEvents: 'none',
+            }}>
+              <div style={{
+                position: 'absolute', inset: 0,
+                background: 'linear-gradient(90deg, rgba(9,33,84,1) 0%, rgba(9,33,84,0.55) 32%, rgba(9,33,84,0.1) 100%)',
+              }} />
+            </div>
+          )}
+
+          <div style={{ position: 'relative', zIndex: 2, maxWidth: isMobile ? '100%' : '62%' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 9px', borderRadius: 99, background: 'rgba(0,217,255,0.14)', border: '1px solid rgba(0,217,255,0.35)', fontSize: 9.5, fontWeight: 800, color: '#00D9FF', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: 6 }}>
+              <Sparkles size={10} /> SMART Pvt Ltd · ERP
+            </div>
+            <div style={{ fontSize: isMobile ? 20 : 25, fontWeight: 900, color: '#ffffff', letterSpacing: '-0.3px', lineHeight: 1.15 }}>
+              {greet}, SMART Admin
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: '#CBD8EE', marginTop: 6 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Calendar size={12} style={{ color: C.cyan }} /> {today}
+              </span>
+              <span style={{ opacity: 0.4 }}>·</span>
+              <span><strong style={{ color: '#18C77A' }}>{stats.leads} pending leads</strong> ready</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', position: 'relative', zIndex: 2 }}>
+            <ERPBtn size="sm" onClick={() => navigate('/erp/leads')} variant="primary">🔔 Leads ({stats.leads})</ERPBtn>
+            <ERPBtn size="sm" onClick={() => navigate('/erp/clients')} variant="secondary">+ New Client</ERPBtn>
+            <ERPBtn size="sm" onClick={() => navigate('/erp/finance')} variant="secondary">💰 Finance</ERPBtn>
           </div>
         </div>
-      </div>
 
-      {/* ── Login notifications ── */}
-      <NotificationAlert
-        heading="Action items awaiting your review"
-        sub="Tap a card to jump straight to it."
-        items={adminAlerts}
-      />
-
-      {loadError && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10,
-          padding: '10px 14px', borderRadius: 10,
-          background: 'rgba(240,90,103,0.1)', border: '1px solid rgba(240,90,103,0.35)',
-          fontSize: 11, color: C.red, lineHeight: 1.5,
-        }}>⚠️ {loadError}</div>
-      )}
-
-      {/* ── Row 3: 4 Glowing Sparkline KPI Cards ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, minmax(0, 1fr))',
-        gap: isMobile ? 10 : 14,
-      }}>
-        <ERPStatCard icon={Users} value={stats.clients} label="Active Clients" color="#0066FF" change="Live directory" onClick={() => navigate('/erp/clients')} />
-        <ERPStatCard icon={FolderKanban} value={stats.projects} label="Active Projects" color="#18C77A" change={`${projects.length} total`} onClick={() => navigate('/erp/projects')} />
-        <ERPStatCard icon={Bell} value={stats.leads} label="Pending Leads" color="#8B5CF6" change="Awaiting review" onClick={() => navigate('/erp/leads')} />
-        <ERPStatCard icon={Wallet} value={stats.revenue} label="Total Revenue" color="#F5B942" change="Received payments" onClick={() => navigate('/erp/finance')} />
-      </div>
-
-      {/* ── Row 4: Executive Analytics + Recent Activity ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2.1fr 1fr', gap: 16 }}>
-        {/* Left: 2 Visual Charts */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
-          {/* Donut Chart: Project Status Overview */}
-          <ERPPanel>
-            <ERPPanelHeader title="Project Status Overview" icon={PieChart} action={<span onClick={() => navigate('/erp/projects')}>View →</span>} />
-            <div style={{ padding: '18px 16px', display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <div style={{ position: 'relative', width: 124, height: 124, flexShrink: 0 }}>
-                <svg width="124" height="124" viewBox="0 0 124 124">
-                  <circle cx="62" cy="62" r={donutRadius} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="14" />
-                  {projectSegments.items.map(seg => {
-                    if (!seg.count || !projectSegments.total) return null;
-                    const len = (seg.count / projectSegments.total) * donutCircumference;
-                    const el = (
-                      <circle key={seg.key} cx="62" cy="62" r={donutRadius} fill="none"
-                        stroke={seg.color} strokeWidth="14"
-                        strokeDasharray={`${len} ${donutCircumference - len}`}
-                        strokeDashoffset={-donutOffset}
-                        transform="rotate(-90 62 62)"
-                      />
-                    );
-                    donutOffset += len;
-                    return el;
-                  })}
-                </svg>
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <div style={{ fontSize: 10, color: C.muted, fontWeight: 600 }}>Projects</div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', lineHeight: 1.1 }}>{projectSegments.total}</div>
-                </div>
-              </div>
-              <div style={{ flex: 1, minWidth: 140, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {projectSegments.items.map(seg => (
-                  <div key={seg.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 7, color: C.subtle }}>
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: seg.color }} />
-                      {seg.key}
-                    </span>
-                    <span style={{ fontWeight: 800, color: '#fff' }}>
-                      {seg.count} <span style={{ color: C.muted, fontWeight: 600, fontSize: 10 }}>({seg.pct}%)</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </ERPPanel>
-
-          {/* Gradient Bar Chart: Operations Distribution */}
-          <ERPPanel>
-            <ERPPanelHeader title="Operations Distribution" icon={BarChart3} action={<span onClick={() => navigate('/erp/analytics')}>Analytics →</span>} />
-            <div style={{ padding: '20px 18px 16px' }}>
-              <div style={{ height: 152, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 10, paddingTop: 18 }}>
-                {barMetrics.map(b => (
-                  <div key={b.label} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 6 }}>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{b.value}</span>
-                    <div style={{
-                      width: '100%', maxWidth: 34, height: `${b.heightPct}%`, minHeight: 14,
-                      borderRadius: '8px 8px 4px 4px',
-                      background: `linear-gradient(180deg, ${b.from} 0%, ${b.to} 100%)`,
-                      boxShadow: `0 6px 18px ${b.from}44`,
-                      transition: 'height 0.4s ease',
-                    }} />
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: C.muted }}>{b.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </ERPPanel>
-        </div>
-
-        {/* Right: Recent Activity Timeline */}
-        <ERPPanel>
-          <ERPPanelHeader title="Recent Activity" icon={TrendingUp} action={<span onClick={() => navigate('/erp/leads')}>View All →</span>} />
-          {activity.length === 0 ? (
-            <div style={{ padding: '28px', textAlign: 'center', color: C.muted, fontSize: 12 }}>
-              Nothing yet — activity appears as leads and projects come in.
-            </div>
-          ) : (
-            <div style={{ maxHeight: 245, overflowY: 'auto' }}>
-              {activity.map((a, i) => (
-                <div key={i} onClick={() => a.path && navigate(a.path)} style={{
-                  padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center',
-                  borderTop: i > 0 ? `1px solid ${C.border}` : 'none', cursor: 'pointer',
-                }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.06)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <div style={{
-                    width: 30, height: 30, borderRadius: 10, flexShrink: 0,
-                    background: `${a.color}22`, border: `1px solid ${a.color}45`,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13,
-                  }}>{a.icon}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.title}</div>
-                    <div style={{ fontSize: 10, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.sub}</div>
-                  </div>
-                  <span style={{ fontSize: 9.5, color: C.muted, flexShrink: 0 }}>{a.time}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </ERPPanel>
-      </div>
-
-      {/* ── Row 5: Active Projects Table + Quick Actions 6-Tile Grid + Staff Overview ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1.4fr 1fr 1fr', gap: 16 }}>
-        {/* Active Projects */}
-        <ERPPanel>
-          <ERPPanelHeader title="Active Projects" icon={FolderKanban} action={<span onClick={() => navigate('/erp/projects')}>View All →</span>} />
-          {activeProjects.length === 0 ? (
-            <div style={{ padding: '28px', textAlign: 'center', color: C.muted, fontSize: 12 }}>No active projects yet.</div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <tbody>
-                  {activeProjects.map((proj) => {
-                    const projAs = assignments.filter(a => a.projectId === proj.id);
-                    return (
-                      <tr key={proj.id} onClick={() => navigate('/erp/projects')} style={{ cursor: 'pointer' }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.06)'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                        <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}` }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                            <ERPAvatar name={proj.clientName} color="#0066FF" size={28} />
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 150 }}>{proj.title}</div>
-                              <div style={{ fontSize: 10, color: C.muted }}>{proj.clientName || 'Client'} · {projAs.length} staff</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}`, minWidth: 90 }}>
-                          <div style={{ fontSize: 10, color: C.cyan, marginBottom: 4, fontWeight: 700 }}>{proj.completion || 0}%</div>
-                          <ERPProgress value={proj.completion || 0} />
-                        </td>
-                        <td style={{ padding: '10px 14px', borderTop: `1px solid ${C.border}`, textAlign: 'right' }}>
-                          <ERPBadge status={proj.status} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </ERPPanel>
-
-        {/* Quick Actions 6-Tile Grid (matching reference) */}
-        <ERPPanel>
+        {/* Right slot: Quick Actions (6-tile grid replacing old Date/Greeting card) */}
+        <ERPPanel style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <ERPPanelHeader title="Quick Actions" icon={Zap} />
-          <div style={{ padding: 14, display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+          <div style={{ padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, flex: 1 }}>
             {[
-              { label: 'Add Client', icon: Plus, color: '#0066FF', path: '/erp/clients' },
-              { label: 'New Quotation', icon: Receipt, color: '#18C77A', path: '/erp/quotations' },
+              { label: 'Client', icon: Plus, color: '#0066FF', path: '/erp/clients' },
+              { label: 'Quote', icon: Receipt, color: '#18C77A', path: '/erp/quotations' },
               { label: 'Invoices', icon: FileText, color: '#8B5CF6', path: '/erp/invoices' },
               { label: 'Finance', icon: Wallet, color: '#F5B942', path: '/erp/finance' },
-              { label: 'Manage Staff', icon: UserCheck, color: '#00D9FF', path: '/erp/staff' },
-              { label: 'Analytics', icon: BarChart3, color: '#EC4899', path: '/erp/analytics' },
+              { label: 'Staff', icon: UserCheck, color: '#00D9FF', path: '/erp/staff' },
+              { label: 'Reports', icon: BarChart3, color: '#EC4899', path: '/erp/analytics' },
             ].map(act => (
               <button key={act.label} type="button" onClick={() => navigate(act.path)} style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                gap: 8, padding: '14px 10px', borderRadius: 14, cursor: 'pointer',
+                gap: 5, padding: '8px 6px', borderRadius: 11, cursor: 'pointer',
                 background: 'rgba(13,30,68,0.68)', border: `1px solid ${C.border}`,
-                color: C.text, fontSize: 11.5, fontWeight: 700, transition: 'all 0.16s ease',
+                color: C.text, fontSize: 10.5, fontWeight: 700, transition: 'all 0.15s ease',
               }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = `${act.color}88`; e.currentTarget.style.background = `${act.color}18`; }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = `${act.color}88`; e.currentTarget.style.background = `${act.color}1C`; }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.background = 'rgba(13,30,68,0.68)'; }}>
                 <div style={{
-                  width: 34, height: 34, borderRadius: 10,
+                  width: 28, height: 28, borderRadius: 8,
                   background: `${act.color}24`, border: `1px solid ${act.color}55`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: `0 4px 12px ${act.color}30`,
                 }}>
-                  <act.icon size={16} style={{ color: act.color }} />
+                  <act.icon size={14} style={{ color: act.color }} />
                 </div>
                 <span>{act.label}</span>
               </button>
             ))}
           </div>
         </ERPPanel>
+      </div>
 
-        {/* Staff Overview */}
-        <ERPPanel>
-          <ERPPanelHeader title="Team Overview" icon={UserCheck} action={<span onClick={() => navigate('/erp/staff')}>Manage →</span>} />
-          <div style={{ padding: '4px 0' }}>
-            {visibleStaff.length === 0 ? (
-              <div style={{ padding: '24px', textAlign: 'center', color: C.muted, fontSize: 12 }}>
-                No staff yet — add your team in Staff Management.
-              </div>
-            ) : visibleStaff.map((s, i) => {
-              const open = assignments.filter(a => a.staffId === s.id && a.status !== 'Completed').length;
-              return (
-                <div key={s.id} style={{
-                  display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
-                  borderTop: i > 0 ? `1px solid ${C.border}` : 'none', cursor: 'pointer',
-                }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.05)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                  onClick={() => navigate('/erp/staff')}>
-                  <div style={{
-                    width: 32, height: 32, borderRadius: 10,
-                    background: `linear-gradient(135deg, ${chipColor(s.name)}, ${chipColor(s.name)}99)`,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#fff', fontWeight: 800, fontSize: 12, flexShrink: 0,
-                  }}>{initialsOf(s.name)}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
-                    <div style={{ fontSize: 10, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.role || s.department || '—'}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-                    <ERPBadge status={s.status} size="sm" />
-                    <span style={{ fontSize: 10, color: C.muted }}>{open}</span>
+      {adminAlerts.length > 0 && (
+        <NotificationAlert
+          heading="Action items awaiting your review"
+          sub="Tap a card to jump straight to it."
+          items={adminAlerts}
+        />
+      )}
+
+      {loadError && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: '9px 12px', borderRadius: 10,
+          background: 'rgba(240,90,103,0.1)', border: '1px solid rgba(240,90,103,0.35)',
+          fontSize: 11, color: C.red, lineHeight: 1.4,
+        }}>⚠️ {loadError}</div>
+      )}
+
+      {/* ── Row 3: Compact KPIs + Donut + Team Overview (Left) | Recent Activity moved UP (Right) ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2.05fr 1fr', gap: 12, alignItems: 'stretch' }}>
+
+        {/* Left Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+          {/* 4 Compact Sparkline KPI Cards */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, minmax(0, 1fr))',
+            gap: 10,
+          }}>
+            <ERPStatCard icon={Users} value={stats.clients} label="Active Clients" color="#0066FF" change="Live" onClick={() => navigate('/erp/clients')} />
+            <ERPStatCard icon={FolderKanban} value={stats.projects} label="Active Projects" color="#18C77A" change={`${projects.length} total`} onClick={() => navigate('/erp/projects')} />
+            <ERPStatCard icon={Bell} value={stats.leads} label="Pending Leads" color="#8B5CF6" change="Review" onClick={() => navigate('/erp/leads')} />
+            <ERPStatCard icon={Wallet} value={stats.revenue} label="Total Revenue" color="#F5B942" change="Received" onClick={() => navigate('/erp/finance')} />
+          </div>
+
+          {/* 2 Panels Side-by-Side: Project Status Overview + Team Overview */}
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12, flex: 1 }}>
+            {/* Donut Chart */}
+            <ERPPanel style={{ display: 'flex', flexDirection: 'column' }}>
+              <ERPPanelHeader title="Project Status Overview" icon={PieChart} action={<span onClick={() => navigate('/erp/projects')}>View →</span>} />
+              <div style={{ padding: '14px 14px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', justifyContent: 'center', flex: 1 }}>
+                <div style={{ position: 'relative', width: 112, height: 112, flexShrink: 0 }}>
+                  <svg width="112" height="112" viewBox="0 0 112 112">
+                    <circle cx="56" cy="56" r={donutRadius} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="13" />
+                    {projectSegments.items.map(seg => {
+                      if (!seg.count || !projectSegments.total) return null;
+                      const len = (seg.count / projectSegments.total) * donutCircumference;
+                      const el = (
+                        <circle key={seg.key} cx="56" cy="56" r={donutRadius} fill="none"
+                          stroke={seg.color} strokeWidth="13"
+                          strokeDasharray={`${len} ${donutCircumference - len}`}
+                          strokeDashoffset={-donutOffset}
+                          transform="rotate(-90 56 56)"
+                        />
+                      );
+                      donutOffset += len;
+                      return el;
+                    })}
+                  </svg>
+                  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ fontSize: 9.5, color: C.muted, fontWeight: 600 }}>Projects</div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', lineHeight: 1.05 }}>{projectSegments.total}</div>
                   </div>
                 </div>
-              );
-            })}
+                <div style={{ flex: 1, minWidth: 128, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {projectSegments.items.map(seg => (
+                    <div key={seg.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.subtle }}>
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: seg.color }} />
+                        {seg.key}
+                      </span>
+                      <span style={{ fontWeight: 800, color: '#fff' }}>
+                        {seg.count} <span style={{ color: C.muted, fontWeight: 600, fontSize: 9.5 }}>({seg.pct}%)</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </ERPPanel>
+
+            {/* Team Overview (replaces Operations Distribution) */}
+            <ERPPanel style={{ display: 'flex', flexDirection: 'column' }}>
+              <ERPPanelHeader title="Team Overview" icon={UserCheck} action={<span onClick={() => navigate('/erp/staff')}>Manage →</span>} />
+              <div style={{ flex: 1, maxHeight: 210, overflowY: 'auto' }}>
+                {visibleStaff.length === 0 ? (
+                  <div style={{ padding: '22px', textAlign: 'center', color: C.muted, fontSize: 11.5 }}>
+                    No staff yet — add your team in Staff Management.
+                  </div>
+                ) : visibleStaff.map((s, i) => {
+                  const open = assignments.filter(a => a.staffId === s.id && a.status !== 'Completed').length;
+                  return (
+                    <div key={s.id} style={{
+                      display: 'flex', alignItems: 'center', gap: 9, padding: '8px 13px',
+                      borderTop: i > 0 ? `1px solid ${C.border}` : 'none', cursor: 'pointer',
+                    }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.06)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      onClick={() => navigate('/erp/staff')}>
+                      <div style={{
+                        width: 28, height: 28, borderRadius: 8,
+                        background: `linear-gradient(135deg, ${chipColor(s.name)}, ${chipColor(s.name)}99)`,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        color: '#fff', fontWeight: 800, fontSize: 10.5, flexShrink: 0,
+                      }}>{initialsOf(s.name)}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
+                        <div style={{ fontSize: 9.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.role || s.department || '—'}</div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
+                        <ERPBadge status={s.status} size="sm" />
+                        <span style={{ fontSize: 9.5, color: C.muted }}>{open}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </ERPPanel>
           </div>
+        </div>
+
+        {/* Right Column: Recent Activity moved UP */}
+        <ERPPanel style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <ERPPanelHeader title="Recent Activity" icon={TrendingUp} action={<span onClick={() => navigate('/erp/leads')}>View All →</span>} />
+          {activity.length === 0 ? (
+            <div style={{ padding: '26px', textAlign: 'center', color: C.muted, fontSize: 12 }}>
+              Nothing yet — activity appears as leads and projects come in.
+            </div>
+          ) : (
+            <div style={{ flex: 1, maxHeight: isMobile ? 260 : 330, overflowY: 'auto' }}>
+              {activity.map((a, i) => (
+                <div key={i} onClick={() => a.path && navigate(a.path)} style={{
+                  padding: '9px 13px', display: 'flex', gap: 9, alignItems: 'center',
+                  borderTop: i > 0 ? `1px solid ${C.border}` : 'none', cursor: 'pointer',
+                }}
+                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,102,255,0.06)'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                  <div style={{
+                    width: 28, height: 28, borderRadius: 9, flexShrink: 0,
+                    background: `${a.color}22`, border: `1px solid ${a.color}45`,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12,
+                  }}>{a.icon}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.title}</div>
+                    <div style={{ fontSize: 9.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.sub}</div>
+                  </div>
+                  <span style={{ fontSize: 9, color: C.muted, flexShrink: 0 }}>{a.time}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </ERPPanel>
       </div>
     </div>

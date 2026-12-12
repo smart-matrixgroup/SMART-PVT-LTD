@@ -143,14 +143,14 @@ export function ERPStatCard({ icon, value, label, change, changeUp, color = C.bl
       style={{
         background: `linear-gradient(145deg, ${color}26 0%, rgba(8,19,46,0.92) 62%, ${color}12 100%)`,
         border: `1px solid ${hovered ? `${color}88` : `${color}45`}`,
-        borderRadius: 18, padding: '16px 18px',
+        borderRadius: 15, padding: '11px 14px',
         backdropFilter: 'blur(14px)',
         WebkitBackdropFilter: 'blur(14px)',
         position: 'relative', overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
         boxShadow: hovered
-          ? `0 16px 36px rgba(2,8,23,0.55), 0 0 28px ${color}33, inset 0 1px 0 rgba(255,255,255,0.12)`
-          : `0 8px 24px rgba(2,8,23,0.38), inset 0 1px 0 rgba(255,255,255,0.06)`,
+          ? `0 12px 28px rgba(2,8,23,0.5), 0 0 22px ${color}33, inset 0 1px 0 rgba(255,255,255,0.12)`
+          : `0 6px 18px rgba(2,8,23,0.34), inset 0 1px 0 rgba(255,255,255,0.06)`,
         transition: 'box-shadow 0.25s ease, border-color 0.25s ease',
       }}>
       {/* Top shimmer */}
@@ -160,39 +160,39 @@ export function ERPStatCard({ icon, value, label, change, changeUp, color = C.bl
       }} />
       {/* Ambient corner glow */}
       <div style={{
-        position: 'absolute', top: -24, right: -24,
-        width: 110, height: 110, borderRadius: '50%',
+        position: 'absolute', top: -20, right: -20,
+        width: 90, height: 90, borderRadius: '50%',
         background: bg || `${color}22`,
-        filter: 'blur(28px)',
+        filter: 'blur(24px)',
         transition: 'opacity 0.3s',
-        opacity: hovered ? 1 : 0.65,
+        opacity: hovered ? 1 : 0.6,
       }} />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'relative' }}>
         <div style={{
-          width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+          width: 34, height: 34, borderRadius: 10, flexShrink: 0,
           background: `linear-gradient(135deg, ${color}44, ${color}18)`,
           border: `1px solid ${color}66`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 19, boxShadow: `0 6px 16px ${color}35`,
-        }}>{renderERPIcon(icon, 20, '#ffffff')}</div>
+          fontSize: 16, boxShadow: `0 4px 12px ${color}30`,
+        }}>{renderERPIcon(icon, 16, '#ffffff')}</div>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: C.subtle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
-          <div style={{ fontSize: 25, fontWeight: 900, color: '#ffffff', lineHeight: 1.15, marginTop: 2 }}>{value}</div>
+          <div style={{ fontSize: 10.5, fontWeight: 600, color: C.subtle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#ffffff', lineHeight: 1.1, marginTop: 1 }}>{value}</div>
         </div>
       </div>
 
-      {/* Sparkline + trend footer */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12, gap: 8, position: 'relative' }}>
+      {/* Compact sparkline + trend footer */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 7, gap: 6, position: 'relative' }}>
         {spark ? (
-          <svg width="86" height="26" viewBox="0 0 86 26" fill="none" style={{ opacity: 0.9, flexShrink: 0 }} aria-hidden="true">
+          <svg width="72" height="18" viewBox="0 0 86 26" fill="none" style={{ opacity: 0.9, flexShrink: 0 }} aria-hidden="true">
             <path d="M2 21 C 12 21, 14 11, 24 14 C 33 17, 36 6, 46 11 C 56 16, 61 5, 71 9 C 77 11, 80 4, 84 3"
-              stroke={color} strokeWidth="2.4" strokeLinecap="round" fill="none" />
-            <circle cx="84" cy="3" r="2.5" fill="#ffffff" stroke={color} strokeWidth="1.5" />
+              stroke={color} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+            <circle cx="84" cy="3" r="2.8" fill="#ffffff" stroke={color} strokeWidth="1.5" />
           </svg>
         ) : <span />}
         {change && (
-          <div style={{ fontSize: 10.5, color: changeUp === false ? C.red : C.green, fontWeight: 700, textAlign: 'right' }}>
+          <div style={{ fontSize: 9.5, color: changeUp === false ? C.red : C.green, fontWeight: 700, textAlign: 'right', whiteSpace: 'nowrap' }}>
             {changeUp === false ? '↓' : '↑'} {change}
           </div>
         )}
