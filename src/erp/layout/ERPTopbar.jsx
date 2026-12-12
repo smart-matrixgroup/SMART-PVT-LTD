@@ -52,18 +52,23 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
 
   return (
     <header style={{
-      background: 'linear-gradient(90deg, rgba(6,18,44,0.88) 0%, rgba(4,12,30,0.86) 50%, rgba(8,24,58,0.88) 100%)',
-      backdropFilter: 'blur(18px)',
-      WebkitBackdropFilter: 'blur(18px)',
+      backgroundColor: '#050E24',
+      backgroundImage: 'linear-gradient(90deg, rgba(7,23,59,0.92) 0%, rgba(5,14,36,0.68) 38%, rgba(5,14,36,0.58) 68%, rgba(7,20,48,0.88) 100%), url(/images/erp-topbar-bg.jpg)',
+      backgroundSize: 'cover',
+      backgroundPosition: 'center 42%',
+      backgroundRepeat: 'no-repeat',
+      backdropFilter: 'blur(12px)',
+      WebkitBackdropFilter: 'blur(12px)',
       borderBottom: '1px solid rgba(56,115,210,0.22)',
-      padding: isMobile ? '10px 14px' : '11px 24px',
+      padding: isMobile ? '8px 14px' : '0 24px',
       display: 'flex',
       alignItems: 'center',
       gap: isMobile ? 10 : 16,
       position: 'sticky',
       top: 0,
       zIndex: 40,
-      minHeight: isMobile ? 52 : 64,
+      height: isMobile ? 52 : 58,
+      minHeight: isMobile ? 52 : 58,
     }}>
       {/* Sidebar toggle — hidden on mobile (bottom nav handles nav) */}
       {!isMobile && (

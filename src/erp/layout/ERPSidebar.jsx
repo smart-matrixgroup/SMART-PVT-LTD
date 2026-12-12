@@ -151,28 +151,60 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
     );
   }
 
-  // ── EXPANDED MODE: Slim Navy Sidebar with White Curved Tab Active State (Image 8/9) ──
+  // ── EXPANDED MODE: Slim Rich-Navy Sidebar with Dark Water-Curve Active Tab (Image 1/2) ──
   return (
     <aside className="erp-sidebar flex flex-col h-full transition-all duration-300"
       style={{
         width: 204,
-        background: 'linear-gradient(180deg, rgba(6,18,44,0.98) 0%, rgba(3,10,28,0.99) 100%)',
+        background: 'linear-gradient(180deg, #071A45 0%, #051332 100%)',
         backdropFilter: 'blur(22px)',
         WebkitBackdropFilter: 'blur(22px)',
-        borderRight: '1px solid rgba(56,115,210,0.18)',
+        borderRight: 'none',
         position: 'relative',
         overflow: 'visible',
       }}>
+      <style>{`
+        .erp-water-active {
+          background: #040D1F !important;
+          color: #FFFFFF !important;
+          border-radius: 22px 0 0 22px !important;
+          position: relative;
+          z-index: 5;
+        }
+        .erp-water-active::before {
+          content: '';
+          position: absolute;
+          top: -16px;
+          right: 0;
+          width: 16px;
+          height: 16px;
+          background: transparent;
+          border-bottom-right-radius: 16px;
+          box-shadow: 6px 6px 0 0 #040D1F;
+          pointer-events: none;
+        }
+        .erp-water-active::after {
+          content: '';
+          position: absolute;
+          bottom: -16px;
+          right: 0;
+          width: 16px;
+          height: 16px;
+          background: transparent;
+          border-top-right-radius: 16px;
+          box-shadow: 6px -6px 0 0 #040D1F;
+          pointer-events: none;
+        }
+      `}</style>
 
-      {/* Top glow line */}
-      <div style={{
-        position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-        background: 'linear-gradient(90deg, transparent, rgba(0,217,255,0.6), transparent)',
-      }} />
-
-      {/* Logo */}
-      <div className="flex items-center gap-2 px-3 py-3 border-b"
-        style={{ borderColor: 'rgba(56,115,210,0.18)', minHeight: 62 }}>
+      {/* Logo strip aligned flush with ERPTopbar (height: 58) */}
+      <div className="flex items-center gap-2 px-3 border-b"
+        style={{
+          borderColor: 'rgba(56,115,210,0.2)',
+          height: 58,
+          minHeight: 58,
+          background: 'linear-gradient(90deg, #050E24 0%, #07173B 100%)',
+        }}>
         <img
           src={company.logos.admin}
           alt="SMART Pvt Ltd"
@@ -204,32 +236,30 @@ export default function ERPSidebar({ badges = {}, collapsed }) {
                   key={path}
                   to={path}
                   end={exact}
+                  className={({ isActive }) => `erp-nav-item${isActive ? ' erp-water-active' : ''}`}
                   style={({ isActive }) => ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: 9,
-                    padding: '8px 12px',
+                    padding: '9px 12px',
                     borderRadius: isActive ? '22px 0 0 22px' : '12px 0 0 12px',
                     fontSize: 12,
                     fontWeight: isActive ? 800 : 600,
-                    color: isActive ? '#061A40' : '#94A8C8',
+                    color: isActive ? '#FFFFFF' : '#9AB0D4',
                     textDecoration: 'none',
-                    marginBottom: 1,
-                    marginRight: isActive ? -1 : 0,
+                    marginBottom: 2,
                     position: 'relative',
-                    background: isActive ? '#FFFFFF' : 'transparent',
-                    boxShadow: isActive ? '-4px 4px 16px rgba(0,102,255,0.22)' : 'none',
-                    transition: 'all 0.15s ease',
+                    background: isActive ? '#040D1F' : 'transparent',
+                    transition: 'color 0.15s ease, background 0.15s ease',
                   })}
-                  className="erp-nav-item"
                 >
                   {({ isActive }) => (
                     <>
-                      <Icon size={15} strokeWidth={isActive ? 2.4 : 2} style={{ flexShrink: 0, color: isActive ? '#0066FF' : '#8EA4C8' }} />
+                      <Icon size={15} strokeWidth={isActive ? 2.4 : 2} style={{ flexShrink: 0, color: isActive ? '#00D9FF' : '#8EA4C8' }} />
                       <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
                       {count > 0 && (
                         <span style={{
-                          background: isActive ? '#0066FF' : 'rgba(0,102,255,0.28)',
+                          background: isActive ? 'linear-gradient(135deg,#0066FF,#00D9FF)' : 'rgba(0,102,255,0.3)',
                           color: '#fff', fontSize: 9, fontWeight: 800,
                           padding: '1px 6px', borderRadius: 20, minWidth: 18, textAlign: 'center', marginRight: 8,
                         }}>{count}</span>
