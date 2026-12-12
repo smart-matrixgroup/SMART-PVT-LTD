@@ -7,14 +7,14 @@ import { createPortal } from 'react-dom';
 
 // ── Colors ────────────────────────────────────────────────────────
 export const C = {
-  bg:        '#040D1F',
-  surface:   'rgba(6,17,43,0.85)',
-  surfaceHi: 'rgba(10,24,56,0.9)',
-  border:    'rgba(32,52,93,0.5)',
-  borderHi:  'rgba(0,102,255,0.35)',
-  text:      '#ffffff',
-  muted:     '#91A0BC',
-  subtle:    '#C4D6ED',
+  bg:        '#030917',
+  surface:   'rgba(8,19,46,0.82)',
+  surfaceHi: 'rgba(13,30,68,0.92)',
+  border:    'rgba(56,115,210,0.22)',
+  borderHi:  'rgba(0,163,255,0.48)',
+  text:      '#F8FAFC',
+  muted:     '#8EA4C8',
+  subtle:    '#CBD8EE',
   blue:      '#0066FF',
   cyan:      '#00D9FF',
   green:     '#18C77A',
@@ -74,10 +74,12 @@ export function ERPBadge({ status, label, size = 'sm' }) {
 export function ERPPanel({ children, style = {}, className = '' }) {
   return (
     <div className={`erp-panel ${className}`} style={{
-      background: C.surface,
+      background: 'linear-gradient(180deg, rgba(11,25,58,0.86) 0%, rgba(6,15,38,0.92) 100%)',
       border: `1px solid ${C.border}`,
-      borderRadius: 16,
-      backdropFilter: 'blur(12px)',
+      borderRadius: 18,
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+      boxShadow: '0 10px 30px rgba(2,8,23,0.45), inset 0 1px 0 rgba(255,255,255,0.05)',
       overflow: 'hidden',
       position: 'relative',
       ...style,
@@ -85,7 +87,7 @@ export function ERPPanel({ children, style = {}, className = '' }) {
       {/* Top shimmer */}
       <div style={{
         position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-        background: 'linear-gradient(90deg, transparent, rgba(0,102,255,0.3), transparent)',
+        background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.38), transparent)',
         pointerEvents: 'none',
       }} />
       {children}
@@ -130,8 +132,8 @@ export function ERPPanelHeader({ title, action, icon }) {
   );
 }
 
-// ── Stat Card (3D) ─────────────────────────────────────────────────
-export function ERPStatCard({ icon, value, label, change, changeUp, color = C.blue, bg, onClick }) {
+// ── Stat Card (Executive Glass + optional Sparkline) ──────────────
+export function ERPStatCard({ icon, value, label, change, changeUp, color = C.blue, bg, onClick, spark = true }) {
   const [hovered, setHovered] = React.useState(false);
   return (
     <div
@@ -139,49 +141,62 @@ export function ERPStatCard({ icon, value, label, change, changeUp, color = C.bl
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        background: C.surface,
-        border: `1px solid ${hovered ? C.borderHi : C.border}`,
-        borderRadius: 16, padding: 18,
-        backdropFilter: 'blur(12px)',
+        background: `linear-gradient(145deg, ${color}26 0%, rgba(8,19,46,0.92) 62%, ${color}12 100%)`,
+        border: `1px solid ${hovered ? `${color}88` : `${color}45`}`,
+        borderRadius: 18, padding: '16px 18px',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
         position: 'relative', overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
-        // Glow-only hover: the card must never shift when the cursor is inside it.
         boxShadow: hovered
-          ? `0 14px 34px rgba(0,0,0,0.42), 0 0 0 1px ${color}44, 0 0 26px ${color}2e`
-          : '0 4px 15px rgba(0,0,0,0.2)',
+          ? `0 16px 36px rgba(2,8,23,0.55), 0 0 28px ${color}33, inset 0 1px 0 rgba(255,255,255,0.12)`
+          : `0 8px 24px rgba(2,8,23,0.38), inset 0 1px 0 rgba(255,255,255,0.06)`,
         transition: 'box-shadow 0.25s ease, border-color 0.25s ease',
       }}>
-      {/* Top glow */}
+      {/* Top shimmer */}
       <div style={{
         position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-        background: `linear-gradient(90deg, transparent, ${color}66, transparent)`,
+        background: `linear-gradient(90deg, transparent, ${color}AA, transparent)`,
       }} />
-      {/* BG glow blob */}
+      {/* Ambient corner glow */}
       <div style={{
-        position: 'absolute', top: -20, right: -20,
-        width: 100, height: 100, borderRadius: '50%',
-        background: bg || `${color}10`,
-        filter: 'blur(30px)',
+        position: 'absolute', top: -24, right: -24,
+        width: 110, height: 110, borderRadius: '50%',
+        background: bg || `${color}22`,
+        filter: 'blur(28px)',
         transition: 'opacity 0.3s',
-        opacity: hovered ? 1 : 0.5,
+        opacity: hovered ? 1 : 0.65,
       }} />
 
-      <div style={{
-        width: 40, height: 40, borderRadius: 11, marginBottom: 14,
-        background: bg || `${color}18`,
-        border: `1px solid ${color}30`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 18, position: 'relative',
-        boxShadow: `0 4px 12px ${color}25`,
-      }}>{renderERPIcon(icon, 20, color)}</div>
-
-      <div style={{ fontSize: 28, fontWeight: 900, color: C.text, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{label}</div>
-      {change && (
-        <div style={{ fontSize: 10, color: changeUp ? C.green : C.red, marginTop: 6, fontWeight: 600 }}>
-          {changeUp ? '↑' : '↓'} {change}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
+        <div style={{
+          width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+          background: `linear-gradient(135deg, ${color}44, ${color}18)`,
+          border: `1px solid ${color}66`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 19, boxShadow: `0 6px 16px ${color}35`,
+        }}>{renderERPIcon(icon, 20, '#ffffff')}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 600, color: C.subtle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
+          <div style={{ fontSize: 25, fontWeight: 900, color: '#ffffff', lineHeight: 1.15, marginTop: 2 }}>{value}</div>
         </div>
-      )}
+      </div>
+
+      {/* Sparkline + trend footer */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12, gap: 8, position: 'relative' }}>
+        {spark ? (
+          <svg width="86" height="26" viewBox="0 0 86 26" fill="none" style={{ opacity: 0.9, flexShrink: 0 }} aria-hidden="true">
+            <path d="M2 21 C 12 21, 14 11, 24 14 C 33 17, 36 6, 46 11 C 56 16, 61 5, 71 9 C 77 11, 80 4, 84 3"
+              stroke={color} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <circle cx="84" cy="3" r="2.5" fill="#ffffff" stroke={color} strokeWidth="1.5" />
+          </svg>
+        ) : <span />}
+        {change && (
+          <div style={{ fontSize: 10.5, color: changeUp === false ? C.red : C.green, fontWeight: 700, textAlign: 'right' }}>
+            {changeUp === false ? '↓' : '↑'} {change}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

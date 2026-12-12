@@ -1,8 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Search, Menu, X, ChevronRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { DEFAULT_ACCENT } from '../config/moduleAccents';
+
+const QUICK_JUMP_MODULES = [
+  { label: 'Dashboard', path: '/erp', keywords: 'home overview dashboard' },
+  { label: 'Leads', path: '/erp/leads', keywords: 'leads requests quotes' },
+  { label: 'Clients', path: '/erp/clients', keywords: 'clients customers accounts' },
+  { label: 'Projects', path: '/erp/projects', keywords: 'projects work milestones' },
+  { label: 'Requirements', path: '/erp/requirements', keywords: 'requirements forms' },
+  { label: 'Quotations', path: '/erp/quotations', keywords: 'quotations quotes estimate' },
+  { label: 'Invoices & Receipts', path: '/erp/invoices', keywords: 'invoices receipts payments' },
+  { label: 'Finance', path: '/erp/finance', keywords: 'finance income expense profit' },
+  { label: 'Staff Management', path: '/erp/staff', keywords: 'staff team salary attendance' },
+  { label: 'Messages', path: '/erp/messages', keywords: 'messages chat inbox' },
+  { label: 'Analytics', path: '/erp/analytics', keywords: 'analytics reports charts' },
+  { label: 'Settings', path: '/erp/settings', keywords: 'settings config' },
+];
 
 const hexA = (hex, a) => {
   const h = hex.replace('#', '');
@@ -17,7 +32,18 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const unreadCount = notifications.filter(n => !n.read).length;
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const searchMatches = search.trim()
+    ? QUICK_JUMP_MODULES.filter(m =>
+        `${m.label} ${m.keywords}`.toLowerCase().includes(search.trim().toLowerCase())
+      ).slice(0, 6)
+    : [];
 
   const handleMobileLogout = async () => {
     await logout();
@@ -26,10 +52,11 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
 
   return (
     <header style={{
-      background: 'rgba(4,13,31,0.7)',
-      backdropFilter: 'blur(16px)',
-      borderBottom: '1px solid rgba(32,52,93,0.4)',
-      padding: isMobile ? '10px 14px' : '12px 24px',
+      background: 'linear-gradient(90deg, rgba(6,18,44,0.88) 0%, rgba(4,12,30,0.86) 50%, rgba(8,24,58,0.88) 100%)',
+      backdropFilter: 'blur(18px)',
+      WebkitBackdropFilter: 'blur(18px)',
+      borderBottom: '1px solid rgba(56,115,210,0.22)',
+      padding: isMobile ? '10px 14px' : '11px 24px',
       display: 'flex',
       alignItems: 'center',
       gap: isMobile ? 10 : 16,
@@ -85,26 +112,57 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
         </div>
       )}
 
-      {/* Desktop search */}
+      {/* Desktop global module quick-search */}
       {!isMobile && (
         <div style={{ position: 'relative' }}>
           <Search size={13} style={{
-            position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
-            color: '#91A0BC', pointerEvents: 'none'
+            position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)',
+            color: '#8EA4C8', pointerEvents: 'none'
           }} />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search..."
-            style={{
-              background: 'rgba(10,24,56,0.8)',
-              border: '1px solid rgba(32,52,93,0.6)',
-              borderRadius: 10, padding: '7px 14px 7px 30px',
-              color: '#C4D6ED', fontSize: 12, width: 180, outline: 'none',
+            onKeyDown={e => {
+              if (e.key === 'Enter' && searchMatches.length > 0) {
+                navigate(searchMatches[0].path);
+                setSearch('');
+              } else if (e.key === 'Escape') {
+                setSearch('');
+              }
             }}
-            onFocus={e => e.target.style.borderColor='rgba(0,102,255,0.5)'}
-            onBlur={e => e.target.style.borderColor='rgba(32,52,93,0.6)'}
+            placeholder="Jump to module (clients, finance...)"
+            style={{
+              background: 'rgba(10,24,56,0.85)',
+              border: '1px solid rgba(56,115,210,0.32)',
+              borderRadius: 12, padding: '8px 14px 8px 32px',
+              color: '#E2ECFA', fontSize: 12, width: 230, outline: 'none',
+            }}
+            onFocus={e => e.target.style.borderColor='rgba(0,163,255,0.65)'}
+            onBlur={e => setTimeout(() => { e.target.style.borderColor='rgba(56,115,210,0.32)'; }, 150)}
           />
+          {searchMatches.length > 0 && (
+            <div style={{
+              position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
+              background: 'rgba(6,17,43,0.98)', backdropFilter: 'blur(18px)',
+              border: '1px solid rgba(56,115,210,0.38)', borderRadius: 12,
+              boxShadow: '0 16px 40px rgba(0,0,0,0.55)', overflow: 'hidden', zIndex: 90,
+            }}>
+              {searchMatches.map(m => (
+                <button key={m.path} type="button" onClick={() => { navigate(m.path); setSearch(''); }}
+                  style={{
+                    width: '100%', textAlign: 'left', padding: '9px 12px',
+                    background: 'transparent', border: 'none', color: '#E2ECFA',
+                    fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex',
+                    alignItems: 'center', justifyContent: 'space-between',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(0,102,255,0.18)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
+                  <span>{m.label}</span>
+                  <ChevronRight size={12} style={{ color: '#00D9FF' }} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -226,6 +284,30 @@ export default function ERPTopbar({ title, subtitle, onToggleSidebar, sidebarCol
         >
           <LogOut size={15} />
         </button>
+      )}
+
+      {/* Desktop Admin Profile Pill (matching executive topbar) */}
+      {!isMobile && (
+        <div
+          onClick={() => navigate('/erp/settings')}
+          title="Admin Settings"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer',
+            padding: '5px 12px 5px 6px', borderRadius: 12,
+            background: 'rgba(10,24,56,0.75)', border: '1px solid rgba(56,115,210,0.28)',
+          }}>
+          <div style={{
+            width: 30, height: 30, borderRadius: 9,
+            background: 'linear-gradient(135deg, #0066FF, #00D9FF)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 12, fontWeight: 900, color: '#fff',
+            boxShadow: '0 3px 10px rgba(0,102,255,0.4)',
+          }}>A</div>
+          <div style={{ lineHeight: 1.2 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff' }}>SMART Admin</div>
+            <div style={{ fontSize: 9.5, color: '#00D9FF', fontWeight: 600 }}>Super Admin</div>
+          </div>
+        </div>
       )}
 
       {/* Custom action buttons */}

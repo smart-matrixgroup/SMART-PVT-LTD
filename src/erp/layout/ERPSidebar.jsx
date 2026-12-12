@@ -7,7 +7,7 @@ import {
   ClipboardList, Receipt, FileText, UserCheck,
   MessageCircle, BarChart3, Trophy, Settings,
   LogOut, ChevronRight, Briefcase, FileStack, QrCode, ShieldCheck,
-  Wallet
+  Wallet, ExternalLink, Globe
 } from 'lucide-react';
 import { MODULE_ACCENTS, DEFAULT_ACCENT } from '../config/moduleAccents';
 
@@ -71,11 +71,12 @@ export default function ERPSidebar({ badges = {}, collapsed, onToggle }) {
   };
 
   return (
-    <aside className={`erp-sidebar flex flex-col h-full transition-all duration-300 ${collapsed ? 'w-16' : 'w-56'}`}
+    <aside className={`erp-sidebar flex flex-col h-full transition-all duration-300 ${collapsed ? 'w-16' : 'w-60'}`}
       style={{
-        background: 'rgba(4,13,31,0.95)',
-        backdropFilter: 'blur(20px)',
-        borderRight: '1px solid rgba(32,52,93,0.5)',
+        background: 'linear-gradient(180deg, rgba(6,18,44,0.97) 0%, rgba(3,9,23,0.98) 100%)',
+        backdropFilter: 'blur(22px)',
+        WebkitBackdropFilter: 'blur(22px)',
+        borderRight: '1px solid rgba(56,115,210,0.2)',
         position: 'relative',
         overflow: 'hidden',
       }}>
@@ -165,33 +166,27 @@ export default function ERPSidebar({ badges = {}, collapsed, onToggle }) {
                     marginBottom: 1,
                     position: 'relative',
                     background: isActive
-                      ? `linear-gradient(135deg, ${hexA(accent.from, 0.3)}, ${hexA(accent.to, 0.1)})`
+                      ? 'linear-gradient(90deg, #0066FF 0%, #2563EB 72%, rgba(0,217,255,0.85) 140%)'
                       : 'transparent',
-                    border: isActive ? `1px solid ${hexA(accent.from, 0.35)}` : '1px solid transparent',
-                    boxShadow: isActive ? `0 2px 14px ${hexA(accent.from, 0.22)}` : 'none',
+                    border: isActive ? '1px solid rgba(96,165,250,0.55)' : '1px solid transparent',
+                    boxShadow: isActive ? '0 6px 20px rgba(0,102,255,0.38)' : 'none',
                     transition: 'all 0.15s',
                   })}
                   className="erp-nav-item"
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive && (
-                        <div style={{
-                          position: 'absolute', left: 0, top: '20%', bottom: '20%',
-                          width: 3,
-                          background: `linear-gradient(180deg, ${accent.from}, ${accent.to})`,
-                          borderRadius: '0 2px 2px 0',
-                          boxShadow: `0 0 8px ${hexA(accent.to, 0.7)}`
-                        }} />
-                      )}
-                      <Icon size={15} style={{ flexShrink: 0, color: isActive ? accent.to : '#91A0BC' }} />
-                      {!collapsed && <span style={{ flex: 1 }}>{label}</span>}
+                      <Icon size={15} style={{ flexShrink: 0, color: isActive ? '#ffffff' : '#8EA4C8' }} />
+                      {!collapsed && <span style={{ flex: 1, fontWeight: isActive ? 700 : 600 }}>{label}</span>}
                       {!collapsed && count > 0 && (
                         <span style={{
-                          background: `linear-gradient(135deg, ${accent.from}, ${accent.to})`,
+                          background: isActive ? 'rgba(255,255,255,0.22)' : `linear-gradient(135deg, ${accent.from}, ${accent.to})`,
                           color: '#fff', fontSize: 9, fontWeight: 800,
                           padding: '1px 6px', borderRadius: 20, minWidth: 18, textAlign: 'center'
                         }}>{count}</span>
+                      )}
+                      {!collapsed && isActive && count === 0 && (
+                        <ChevronRight size={13} style={{ color: 'rgba(255,255,255,0.8)', flexShrink: 0 }} />
                       )}
                       {collapsed && count > 0 && (
                         <span style={{
@@ -207,6 +202,34 @@ export default function ERPSidebar({ badges = {}, collapsed, onToggle }) {
             })}
           </div>
         ))}
+
+        {/* Quick Links (like reference sidebar) */}
+        {!collapsed && (
+          <div className="mt-3 pt-2" style={{ borderTop: '1px solid rgba(56,115,210,0.16)' }}>
+            <div style={{
+              fontSize: 9, fontWeight: 700, color: 'rgba(145,160,188,0.45)',
+              textTransform: 'uppercase', letterSpacing: '1.2px',
+              padding: '6px 8px 4px',
+            }}>Quick Links</div>
+            {[
+              { href: '/', label: 'SMART Website', icon: Globe },
+              { href: '/client-login', label: 'Client Portal', icon: ExternalLink },
+              { href: '/staff-login', label: 'Staff Portal', icon: ExternalLink },
+            ].map(link => (
+              <a key={link.href} href={link.href} target="_blank" rel="noreferrer" style={{
+                display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px',
+                borderRadius: 9, fontSize: 11.5, fontWeight: 600, color: '#8EA4C8',
+                textDecoration: 'none', transition: 'all 0.15s',
+              }}
+                onMouseEnter={e => { e.currentTarget.style.color = '#fff'; e.currentTarget.style.background = 'rgba(0,102,255,0.1)'; }}
+                onMouseLeave={e => { e.currentTarget.style.color = '#8EA4C8'; e.currentTarget.style.background = 'transparent'; }}>
+                <link.icon size={13} style={{ flexShrink: 0, opacity: 0.8 }} />
+                <span style={{ flex: 1 }}>{link.label}</span>
+                <ExternalLink size={11} style={{ opacity: 0.45 }} />
+              </a>
+            ))}
+          </div>
+        )}
       </nav>
 
       {/* Admin badge */}
