@@ -49,21 +49,6 @@ const buildActivity = (leadsList, projectsList) => {
   return items.sort((a, b) => toMillis(b.time) - toMillis(a.time)).slice(0, 7);
 };
 
-const APP_MODULES = [
-  { icon: '🔔', label: 'Leads',        path: '/erp/leads',        color: '#F5B942', glow: '#F5B94240' },
-  { icon: '👥', label: 'Clients',      path: '/erp/clients',      color: '#0066FF', glow: '#0066FF40' },
-  { icon: '📁', label: 'Projects',     path: '/erp/projects',     color: '#00D9FF', glow: '#00D9FF40' },
-  { icon: '💰', label: 'Finance',      path: '/erp/finance',      color: '#18C77A', glow: '#18C77A40' },
-  { icon: '🧾', label: 'Invoices',     path: '/erp/invoices',     color: '#8B5CF6', glow: '#8B5CF640' },
-  { icon: '📋', label: 'Quotations',   path: '/erp/quotations',   color: '#F05A67', glow: '#F05A6740' },
-  { icon: '👤', label: 'Staff',        path: '/erp/staff',        color: '#00D9FF', glow: '#00D9FF40' },
-  { icon: '📊', label: 'Analytics',    path: '/erp/analytics',    color: '#18C77A', glow: '#18C77A40' },
-  { icon: '📝', label: 'Requirements', path: '/erp/requirements', color: '#F5B942', glow: '#F5B94240' },
-  { icon: '📄', label: 'Templates',    path: '/erp/templates',    color: '#8B5CF6', glow: '#8B5CF640' },
-  { icon: '💬', label: 'Messages',     path: '/erp/messages',     color: '#0066FF', glow: '#0066FF40' },
-  { icon: '⚙️', label: 'Settings',    path: '/erp/settings',     color: '#91A0BC', glow: '#91A0BC30' },
-];
-
 export default function ERPDashboard() {
   const navigate = useNavigate();
   const { isDevSession } = useAuth();
@@ -336,40 +321,6 @@ export default function ERPDashboard() {
           background: 'rgba(240,90,103,0.1)', border: '1px solid rgba(240,90,103,0.35)',
           fontSize: 11, color: C.red, lineHeight: 1.5,
         }}>⚠️ {loadError}</div>
-      )}
-
-      {/* ── Mobile Quick Apps Grid ── */}
-      {isMobile && (
-        <div style={{
-          background: 'rgba(6,17,43,0.75)', border: `1px solid ${C.border}`,
-          borderRadius: 16, padding: '14px 12px',
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 12, paddingLeft: 2 }}>
-            Quick Apps
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-            {APP_MODULES.map((m) => (
-              <button key={m.path} onClick={() => navigate(m.path)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'none', border: 'none', padding: '6px 2px', cursor: 'pointer' }}>
-                <div style={{
-                  width: 48, height: 48, borderRadius: 15,
-                  background: `linear-gradient(135deg, ${m.color}28, ${m.color}10)`,
-                  border: `1px solid ${m.color}45`, boxShadow: `0 4px 14px ${m.glow}`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 21, position: 'relative',
-                }}>
-                  {m.icon}
-                  {m.path === '/erp/leads' && stats.leads > 0 && (
-                    <span style={{ position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 99, background: '#F05A67', color: '#fff', fontSize: 9, fontWeight: 800, padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #040D1F' }}>
-                      {stats.leads > 9 ? '9+' : stats.leads}
-                    </span>
-                  )}
-                </div>
-                <span style={{ fontSize: 10, fontWeight: 600, color: C.subtle, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-                  {m.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* ── Row 3: 4 Glowing Sparkline KPI Cards ── */}
