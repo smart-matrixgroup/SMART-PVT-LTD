@@ -888,79 +888,75 @@ export default function ClientDashboardPage() {
     finally{setReqSubmitting(false);}
   };
 
-  // ── SIDEBAR ────────────────────────────────────────────────────
+  // ── SIDEBAR (Sculpted curved SMART-blue icon rail) ─────────────
+  const RAIL_BLUE = '#0066FF';
   const SidebarContent=()=>(
-    <div style={{display:'flex',flexDirection:'column',height:'100%',background:'#FFFFFF'}}>
-      {/* Brand — clean light-mode logo only (no "SMART CLIENT PORTAL" text) */}
-      <div style={{padding:'18px 18px 14px',borderBottom:'1px solid #E2E8F0'}}>
-        <div style={{display:'flex',alignItems:'center',marginBottom:14}}>
-          <img src={company.logos?.lightMode || '/logos/SMART_LOGO_LGHT_MDE.png'} alt="SMART Pvt Ltd"
-            style={{height:38,width:'auto',maxWidth:168,objectFit:'contain',objectPosition:'left center',display:'block',flexShrink:0}}
-            onError={e=>{e.target.style.display='none';}}/>
-        </div>
-        {/* Client chip */}
-        <div style={{
-          display:'flex',alignItems:'center',gap:10,
-          background:'#F8FAFC',borderRadius:12,padding:'9px 10px',
-          border:'1px solid #E2E8F0',
-        }}>
-          <div style={{
-            width:32,height:32,borderRadius:9,flexShrink:0,
-            background:'linear-gradient(135deg,#2563EB,#4F46E5)',
-            display:'flex',alignItems:'center',justifyContent:'center',
-            fontSize:14,fontWeight:900,color:'#fff',
-          }}>{client.name?.[0]?.toUpperCase()||'C'}</div>
-          <div style={{minWidth:0}}>
-            <div style={{fontSize:12.5,fontWeight:800,color:'#0F172A',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.name}</div>
-            <div style={{fontSize:11,color:'#64748B',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.company}</div>
-          </div>
-        </div>
+    <div style={{display:'flex',flexDirection:'column',alignItems:'flex-start',height:'100%',background:'#FFFFFF',position:'relative'}}>
+      {/* Top logo */}
+      <div style={{width:'100%',padding:'20px 10px 10px',display:'flex',justifyContent:'center',alignItems:'center'}}>
+        <img src={company.logos?.lightMode || '/logos/SMART_LOGO_LGHT_MDE.png'} alt="SMART Pvt Ltd"
+          style={{height:34,width:'auto',maxWidth:68,objectFit:'contain',display:'block'}}
+          onError={e=>{e.target.style.display='none';}}/>
       </div>
 
-      {/* Nav items */}
-      <nav style={{flex:1,padding:'10px 10px',overflowY:'auto'}}>
-        {NAV.map(({id,label,icon:Icon})=>{
-          const badge=id==='quotation'?quoteSentCount:id==='projects'?activeCount:id==='forms'?formsPending:id==='messages'?unreadMsgCount:0;
-          const active=tab===id;
-          return(
-            <button key={id} onClick={()=>setTab(id)} style={{
-              width:'100%',display:'flex',alignItems:'center',gap:10,position:'relative',
-              padding:'10px 12px',borderRadius:12,marginBottom:2,border:'none',cursor:'pointer',
-              background: active ? '#EFF6FF' : 'transparent',
-              boxShadow: active ? 'inset 0 0 0 1px #BFDBFE' : 'none',
-              transition:'all 0.15s',
-            }}
-              onMouseEnter={e=>{ if(!active) e.currentTarget.style.background='#F1F5F9'; }}
-              onMouseLeave={e=>{ if(!active) e.currentTarget.style.background='transparent'; }}>
-              {active && <div style={{position:'absolute',left:0,width:3,height:20,borderRadius:'0 3px 3px 0',background:'#2563EB'}}/>}
-              <Icon size={16} style={{color:active?'#2563EB':'#64748B',flexShrink:0}}/>
-              <span style={{flex:1,textAlign:'left',fontSize:13,fontWeight:active?700:600,color:active?'#1E40AF':'#475569'}}>
-                {label}
-              </span>
-              {badge>0&&(
-                <span style={{
-                  minWidth:18,height:18,borderRadius:9,
-                  background:'#EF4444',
-                  color:'#fff',fontSize:11,fontWeight:800,
-                  display:'flex',alignItems:'center',justifyContent:'center',padding:'0 5px',
-                }}>{badge}</span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Sculpted curved SMART Blue rail */}
+      <div style={{flex:1,display:'flex',flexDirection:'column',justifyContent:'center',width:78,padding:'6px 0',position:'relative'}}>
+        <div style={{filter:'drop-shadow(0 12px 24px rgba(0,102,255,0.22))',display:'flex',flexDirection:'column',width:74}}>
+          {/* Top S-curve cap */}
+          <svg width="74" height="52" viewBox="0 0 74 52" style={{display:'block',flexShrink:0}} aria-hidden="true">
+            <path d="M 0 0 C 12 22, 74 24, 74 52 L 0 52 Z" fill={RAIL_BLUE}/>
+          </svg>
 
-      {/* Bottom */}
-      <div style={{padding:'10px',borderTop:'1px solid #E2E8F0'}}>
-        <button onClick={handleLogout} style={{
-          width:'100%',display:'flex',alignItems:'center',gap:10,
-          padding:'10px 12px',borderRadius:12,border:'none',cursor:'pointer',background:'transparent',
-          color:'#DC2626',fontSize:13,fontWeight:700,transition:'all 0.15s',
-        }}
-          onMouseEnter={e=>{e.currentTarget.style.background='#FEF2F2';}}
-          onMouseLeave={e=>{e.currentTarget.style.background='transparent';}}>
-          <LogOut size={15}/> Sign Out
-        </button>
+          {/* Rail body */}
+          <nav style={{
+            background:RAIL_BLUE,
+            padding:'6px 12px 8px 10px',
+            display:'flex',flexDirection:'column',alignItems:'center',gap:6,
+          }}>
+            {NAV.map(({id,label,icon:Icon})=>{
+              const badge=id==='quotation'?quoteSentCount:id==='projects'?activeCount:id==='forms'?formsPending:id==='messages'?unreadMsgCount:0;
+              const active=tab===id;
+              return(
+                <button key={id} type="button" onClick={()=>setTab(id)} className="cp-rail-btn" aria-label={label} style={{
+                  width:46,height:46,borderRadius:14,border:'none',cursor:'pointer',position:'relative',
+                  display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,
+                  background: active ? '#FFFFFF' : 'transparent',
+                  boxShadow: active ? '0 6px 16px rgba(15,23,42,0.16)' : 'none',
+                  transition:'all 0.16s ease',
+                }}
+                  onMouseEnter={e=>{ if(!active) e.currentTarget.style.background='rgba(255,255,255,0.16)'; }}
+                  onMouseLeave={e=>{ if(!active) e.currentTarget.style.background='transparent'; }}>
+                  <Icon size={20} strokeWidth={active?2.3:2} style={{color:active?RAIL_BLUE:'rgba(255,255,255,0.82)'}}/>
+                  {badge>0&&(
+                    <span style={{
+                      position:'absolute',top:8,right:8,width:9,height:9,borderRadius:'50%',
+                      background:'#FBBF24',border:`2px solid ${active?'#FFFFFF':RAIL_BLUE}`,
+                    }}/>
+                  )}
+                  <span className="cp-rail-tip">{label}{badge>0?` (${badge})`:''}</span>
+                </button>
+              );
+            })}
+
+            <div style={{width:28,height:1,background:'rgba(255,255,255,0.22)',margin:'4px 0'}}/>
+
+            <button type="button" onClick={handleLogout} className="cp-rail-btn" aria-label="Sign Out" style={{
+              width:46,height:44,borderRadius:14,border:'none',cursor:'pointer',position:'relative',
+              display:'flex',alignItems:'center',justifyContent:'center',background:'transparent',
+              transition:'all 0.16s ease',
+            }}
+              onMouseEnter={e=>{e.currentTarget.style.background='rgba(255,255,255,0.16)';}}
+              onMouseLeave={e=>{e.currentTarget.style.background='transparent';}}>
+              <LogOut size={19} style={{color:'rgba(255,255,255,0.86)'}}/>
+              <span className="cp-rail-tip">Sign Out</span>
+            </button>
+          </nav>
+
+          {/* Bottom S-curve cap */}
+          <svg width="74" height="52" viewBox="0 0 74 52" style={{display:'block',flexShrink:0}} aria-hidden="true">
+            <path d="M 0 0 L 74 0 C 74 28, 12 30, 0 52 Z" fill={RAIL_BLUE}/>
+          </svg>
+        </div>
       </div>
     </div>
   );
@@ -2365,6 +2361,8 @@ export default function ClientDashboardPage() {
         ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px}
         ::-webkit-scrollbar-thumb:hover{background:#94A3B8}
         @media(min-width:1024px){.lg-sidebar{display:flex!important;flex-direction:column}}
+        .cp-rail-tip{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%) translateX(-4px);padding:6px 11px;border-radius:9px;background:#0F172A;color:#FFFFFF;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 8px 20px rgba(15,23,42,0.18);transition:opacity .15s ease,transform .15s ease;z-index:60}
+        .cp-rail-btn:hover .cp-rail-tip{opacity:1;transform:translateY(-50%) translateX(0)}
         button{transition:transform .12s ease,box-shadow .15s ease,background .15s ease,border-color .15s ease,opacity .15s ease,filter .15s ease}
         button:active:not(:disabled){transform:scale(.97)}
         button:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
@@ -2382,10 +2380,11 @@ export default function ClientDashboardPage() {
 
       {/* ── Sidebar (desktop) ── */}
       <aside style={{
-        width:232,flexShrink:0,position:'sticky',top:0,height:'100vh',
+        width:92,flexShrink:0,position:'sticky',top:0,height:'100vh',
         background:'#FFFFFF',
         borderRight:'1px solid #E2E8F0',
         display:'none',
+        zIndex:45,
       }} className="lg-sidebar">
         <SidebarContent/>
       </aside>
