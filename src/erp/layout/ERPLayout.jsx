@@ -79,56 +79,16 @@ export default function ERPLayout() {
   const [liveNotifs, setLiveNotifs] = useState([]);
   const [leaveNotifs, setLeaveNotifs] = useState([]);
   const [readIds,    setReadIds]    = useState([]);
-  const seededNotifs  = useRef(false);
-  const seededLeaves  = useRef(false);
-  const contentRef    = useRef(null);
-  const meshBgRef     = useRef(null);
-  const cursorGlowRef = useRef(null);
+  const seededNotifs = useRef(false);
+  const seededLeaves = useRef(false);
+  const contentRef   = useRef(null);
 
   const meta = PAGE_META[location.pathname] || { title: 'ERP', subtitle: '' };
   const currentAccent = accentForPath(location.pathname);
 
-  // Subtle background-only mouse/trackpad parallax + ambient glow (content stays 100% still).
-  useEffect(() => {
-    if (isMobile) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let rafId = 0;
-    let targetX = 0.5;
-    let targetY = 0.45;
-    let curX = 0.5;
-    let curY = 0.45;
-
-    const tick = () => {
-      curX += (targetX - curX) * 0.08;
-      curY += (targetY - curY) * 0.08;
-      const dx = (curX - 0.5) * -26;
-      const dy = (curY - 0.5) * -18;
-      if (meshBgRef.current) {
-        meshBgRef.current.style.transform = `scale(1.06) translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
-      }
-      if (cursorGlowRef.current) {
-        cursorGlowRef.current.style.setProperty('--mx', `${(curX * 100).toFixed(2)}%`);
-        cursorGlowRef.current.style.setProperty('--my', `${(curY * 100).toFixed(2)}%`);
-      }
-      if (Math.abs(targetX - curX) > 0.0005 || Math.abs(targetY - curY) > 0.0005) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
-    };
-
-    const onMove = (e) => {
-      targetX = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
-      targetY = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
-      if (!rafId) rafId = requestAnimationFrame(tick);
-    };
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [isMobile]);
+  // No mouse-reactive tilt: moving the cursor used to rotate/skew the whole
+  // page (content appeared to slide right/down while hovering). Pages must sit
+  // still under the pointer.
 
   // Button ripple across every admin page (delegated from the content area).
   useEffect(() => {
@@ -280,34 +240,11 @@ export default function ERPLayout() {
           linear-gradient(180deg, #040D1F 0%, #060F20 100%)
         `,
       }} />
-      {/* Animated neural-mesh background with smooth mouse/trackpad parallax */}
-      <div
-        ref={meshBgRef}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-          backgroundImage: 'url(/images/erp-mesh-bg.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center center',
-          opacity: 0.44,
-          mixBlendMode: 'screen',
-          transform: 'scale(1.06) translate3d(0, 0, 0)',
-          willChange: 'transform',
-          animation: 'erpMeshPulse 14s ease-in-out infinite',
-        }}
-      />
-      {/* Soft cursor-tracking ambient light */}
-      <div
-        ref={cursorGlowRef}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-          background: 'radial-gradient(560px circle at var(--mx, 50%) var(--my, 45%), rgba(0,163,255,0.15), rgba(0,102,255,0.05) 42%, transparent 72%)',
-        }}
-      />
       <div style={{
         position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
         backgroundImage: `
-          linear-gradient(rgba(32,52,93,0.22) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(32,52,93,0.22) 1px, transparent 1px)
+          linear-gradient(rgba(32,52,93,0.3) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(32,52,93,0.3) 1px, transparent 1px)
         `,
         backgroundSize: '40px 40px',
         maskImage: 'radial-gradient(ellipse 100% 100% at 50% 0%, black 30%, transparent 75%)',
@@ -318,10 +255,6 @@ export default function ERPLayout() {
       <div style={{ position:'fixed', width:350, height:350, borderRadius:'50%', background:'rgba(0,217,255,0.04)', filter:'blur(80px)', bottom:50, left:50, pointerEvents:'none', zIndex:0 }} />
 
       <style>{`
-        @keyframes erpMeshPulse {
-          0%, 100% { opacity: 0.38; filter: brightness(0.95); }
-          50% { opacity: 0.52; filter: brightness(1.12); }
-        }
         .erp-mobile-only { display: none !important; }
         .erp-desktop-only { display: block; }
         @media (max-width: 767px) {
