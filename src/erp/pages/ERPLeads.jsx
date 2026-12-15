@@ -8,14 +8,14 @@ import { createStaffAuthAccount, db, isFirebaseConfigured } from '../../config/f
 import { useAuth } from '../../context/AuthContext';
 import {
   ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn,
-  ERPModal, ERPInput, ERPEmpty, ERPAvatar, C
+  ERPModal, ERPSlideDrawer, ERPInput, ERPEmpty, ERPAvatar, C
 } from '../components/ERPui';
 import { rulesNotice } from '../rulesNotice';
 import { formatWhen, toMillis } from '../formatWhen';
 import { nextNumber } from '../../staff/staffUtils';
 import { allocateClientCode } from '../clientCode';
 import { passwordError, generateStrongPassword, PASSWORD_HINT } from '../passwordPolicy';
-import { CheckCircle2, XCircle, Trash2, MessageSquare, RefreshCw, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CheckCircle2, XCircle, Trash2, MessageSquare, RefreshCw, Search, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 
 // ── Dev mock leads ────────────────────────────────────────────────
 const DEV_LEADS = [
@@ -372,10 +372,8 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
         </div>
       )}
 
-      {/* ── Main grid ── */}
-      <div style={{ display:'grid', gridTemplateColumns: selected ? '1fr 380px' : '1fr', gap:16 }}>
-
-        {/* Lead list */}
+      {/* ── Leads Glass Grid ── */}
+      <div>
         <ERPPanel>
           <ERPPanelHeader
             title={`${filter} Leads`}
@@ -391,67 +389,84 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
           {filtered.length === 0 ? (
             <ERPEmpty icon="🎉" title="No leads here" sub="All clear!" />
           ) : (
-            <div>
+            <div style={{
+              padding: 14,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+              gap: 12,
+            }}>
               {pageRows.map((lead, i) => {
                 const isSelected = selected?.leadId === lead.leadId;
                 const color = COLORS[i % COLORS.length];
                 const blurb = lead.description || lead.message || '';
                 return (
                   <div key={lead.leadId}
-                    onClick={() => setSelected(isSelected ? null : lead)}
+                    className="erp-glass-rim"
+                    onClick={() => setSelected(lead)}
                     style={{
-                      display:'flex', alignItems:'flex-start', gap:12, padding:'14px 18px',
-                      borderTop: i>0 ? `1px solid ${C.border}25` : 'none',
-                      cursor:'pointer', transition:'background 0.15s',
-                      background: isSelected ? 'rgba(0,102,255,0.07)' : 'transparent',
-                      borderLeft: isSelected ? '3px solid #0066FF' : '3px solid transparent',
-                    }}
-                    onMouseEnter={e => { if(!isSelected) e.currentTarget.style.background='rgba(0,102,255,0.04)'; }}
-                    onMouseLeave={e => { if(!isSelected) e.currentTarget.style.background='transparent'; }}>
-
-                    <ERPAvatar name={lead.name} color={color} size={38} />
-
-                    <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
-                        <span style={{ fontSize:13, fontWeight:700, color:C.text }}>{lead.name}</span>
-                        <ERPBadge status={lead.status} />
-                        <span style={{
-                          fontSize:10, padding:'2px 8px', borderRadius:20,
-                          background:'rgba(0,217,255,0.08)', color:C.cyan,
-                          border:'1px solid rgba(0,217,255,0.2)',
-                        }}>📌 {sourceLabel(lead)}</span>
+                      borderRadius: 16, padding: '14px 16px',
+                      cursor: 'pointer', transition: 'all 0.18s ease',
+                      display: 'flex', flexDirection: 'column', gap: 10,
+                      borderColor: isSelected ? 'rgba(0,217,255,0.6)' : 'rgba(96,165,250,0.22)',
+                      boxShadow: isSelected
+                        ? 'inset 1px 1px 0 rgba(186,230,253,0.45), 0 12px 28px rgba(0,102,255,0.25)'
+                        : undefined,
+                    }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11 }}>
+                      <ERPAvatar name={lead.name} color={color} size={40} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>{lead.name}</span>
+                          <ERPBadge status={lead.status} />
+                        </div>
+                        <div style={{ fontSize: 11, color: C.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {lead.company ? `${lead.company} · ` : ''}{lead.email || lead.whatsapp || lead.phone || '—'}
+                        </div>
                       </div>
-                      <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>
-                        {lead.company} · {lead.email || lead.whatsapp || lead.phone || '—'}
-                      </div>
-                      <div style={{ fontSize:11, color:C.subtle, marginTop:4, display:'flex', gap:16 }}>
-                        <span>🎯 {lead.service}</span>
-                        {lead.budget && <span>💰 {lead.budget}</span>}
-                        <span style={{ color:C.muted }}>🕐 {formatWhen(lead.createdAt)}</span>
-                      </div>
-                      <div style={{
-                        marginTop:6, fontSize:11, color:C.muted, lineHeight:1.5,
-                        overflow:'hidden', display:'-webkit-box',
-                        WebkitLineClamp:2, WebkitBoxOrient:'vertical',
-                      }}>{blurb}</div>
                     </div>
 
-                    {/* Quick actions */}
-                    <div style={{ display:'flex', gap:6, flexShrink:0, alignItems:'center' }}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: C.subtle }}>
+                      <span style={{ padding: '2px 8px', borderRadius: 99, background: 'rgba(0,217,255,0.09)', color: C.cyan, border: '1px solid rgba(0,217,255,0.22)', fontWeight: 700 }}>
+                        📌 {sourceLabel(lead)}
+                      </span>
+                      {lead.service && (
+                        <span style={{ padding: '2px 8px', borderRadius: 99, background: 'rgba(255,255,255,0.05)', border: `1px solid ${C.border}` }}>
+                          🎯 {lead.service}
+                        </span>
+                      )}
+                      {lead.budget && (
+                        <span style={{ padding: '2px 8px', borderRadius: 99, background: 'rgba(24,199,122,0.09)', color: C.green, border: '1px solid rgba(24,199,122,0.25)' }}>
+                          💰 {lead.budget}
+                        </span>
+                      )}
+                    </div>
+
+                    {blurb && (
+                      <div style={{
+                        fontSize: 11, color: C.muted, lineHeight: 1.5,
+                        overflow: 'hidden', display: '-webkit-box',
+                        WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+                        background: 'rgba(4,13,31,0.45)', borderRadius: 10, padding: '8px 10px',
+                        border: `1px solid ${C.border}`,
+                      }}>{blurb}</div>
+                    )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}`, marginTop: 'auto' }}
                       onClick={e => e.stopPropagation()}>
-                      {lead.status === 'New' && (
-                        <>
+                      <span style={{ fontSize: 10, color: C.muted }}>🕐 {formatWhen(lead.createdAt)}</span>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <ERPBtn size="sm" variant="secondary" onClick={() => setSelected(lead)}>
+                          <Eye size={12} /> View
+                        </ERPBtn>
+                        {lead.status === 'New' && (
                           <ERPBtn size="sm" variant="success" onClick={() => { setSelected(lead); setShowAccept(true); }}>
                             <CheckCircle2 size={12} /> Accept
                           </ERPBtn>
-                          <ERPBtn size="sm" variant="danger" onClick={() => { setSelected(lead); setShowReject(true); }}>
-                            <XCircle size={12} /> Reject
-                          </ERPBtn>
-                        </>
-                      )}
-                      <ERPBtn size="sm" variant="ghost" title="Delete lead" onClick={(e) => handleDeleteLead(lead.leadId, e)} style={{ color: C.red, padding:'6px 8px' }}>
-                        <Trash2 size={13} />
-                      </ERPBtn>
+                        )}
+                        <ERPBtn size="sm" variant="ghost" title="Delete lead" onClick={(e) => handleDeleteLead(lead.leadId, e)} style={{ color: C.red, padding: '6px 8px' }}>
+                          <Trash2 size={13} />
+                        </ERPBtn>
+                      </div>
                     </div>
                   </div>
                 );
@@ -471,49 +486,51 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
           )}
         </ERPPanel>
 
-        {/* Detail panel */}
-        {selected && (
-          <ERPPanel style={{ position:'sticky', top:0, alignSelf:'flex-start' }}>
-            <ERPPanelHeader title="Lead Detail" icon="📋" action={<span style={{cursor:'pointer'}} onClick={()=>setSelected(null)}>✕</span>} />
-            <div style={{ padding:16, display:'flex', flexDirection:'column', gap:14 }}>
-
-              {/* Client info */}
-              <div style={{ display:'flex', gap:12, alignItems:'center' }}>
-                <ERPAvatar name={selected.name} color={C.blue} size={44} />
-                <div>
-                  <div style={{ fontSize:15, fontWeight:800, color:C.text }}>{selected.name}</div>
-                  <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>{selected.company}</div>
-                  <ERPBadge status={selected.status} />
+        {/* Glass Slide-Over Lead Detail Drawer */}
+        <ERPSlideDrawer
+          isOpen={!!selected && !showAccept && !showReject}
+          onClose={() => setSelected(null)}
+          title={selected?.name || 'Lead Detail'}
+          subtitle={selected ? `${selected.company || sourceLabel(selected)} · ${formatWhen(selected.createdAt)}` : ''}
+          width={440}
+        >
+          {selected && (
+            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+              <div style={{ display:'flex', gap:12, alignItems:'center', padding:14, borderRadius:14, background:'rgba(4,13,31,0.55)', border:`1px solid ${C.border}` }}>
+                <ERPAvatar name={selected.name} color={C.blue} size={46} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize:16, fontWeight:800, color:C.text }}>{selected.name}</div>
+                  <div style={{ fontSize:11.5, color:C.muted, marginTop:2 }}>{selected.company || '—'}</div>
+                  <div style={{ marginTop:6 }}><ERPBadge status={selected.status} /></div>
                 </div>
               </div>
 
-              {/* Info rows */}
-              {[
-                { label:'Email',    val:selected.email },
-                { label:'WhatsApp', val:selected.whatsapp || selected.phone },
-                { label:'Address',  val:selected.address },
-                { label:'Service',  val:selected.service },
-                { label:'Budget',   val:selected.budget },
-                { label:'Source',   val:sourceLabel(selected) },
-                { label:'Received', val:formatWhen(selected.createdAt) },
-              ].filter(r=>r.val).map(({ label, val }) => (
-                <div key={label} style={{ display:'flex', gap:8 }}>
-                  <span style={{ fontSize:11, color:C.muted, width:70, flexShrink:0 }}>{label}</span>
-                  <span style={{ fontSize:11, color:C.subtle, fontWeight:600 }}>{val}</span>
-                </div>
-              ))}
+              <div style={{ display:'flex', flexDirection:'column', gap:10, padding:14, borderRadius:14, background:'rgba(4,13,31,0.45)', border:`1px solid ${C.border}` }}>
+                {[
+                  { label:'Email',    val:selected.email },
+                  { label:'WhatsApp', val:selected.whatsapp || selected.phone },
+                  { label:'Address',  val:selected.address },
+                  { label:'Service',  val:selected.service },
+                  { label:'Budget',   val:selected.budget },
+                  { label:'Source',   val:sourceLabel(selected) },
+                  { label:'Received', val:formatWhen(selected.createdAt) },
+                ].filter(r=>r.val).map(({ label, val }) => (
+                  <div key={label} style={{ display:'flex', justifyContent:'space-between', gap:12, fontSize:12, borderBottom:`1px solid ${C.border}`, paddingBottom:7 }}>
+                    <span style={{ color:C.muted }}>{label}</span>
+                    <span style={{ color:C.text, fontWeight:600, textAlign:'right', wordBreak:'break-word' }}>{val}</span>
+                  </div>
+                ))}
+              </div>
 
-              {/* Description */}
               <div>
-                <div style={{ fontSize:11, color:C.muted, marginBottom:4 }}>Description</div>
+                <div style={{ fontSize:11, fontWeight:700, color:C.muted, marginBottom:6, textTransform:'uppercase', letterSpacing:'0.6px' }}>Message / Description</div>
                 <div style={{
-                  fontSize:11, color:C.subtle, lineHeight:1.6,
-                  background:'rgba(10,24,56,0.6)', border:`1px solid ${C.border}`,
-                  borderRadius:10, padding:'10px 12px',
+                  fontSize:12, color:C.subtle, lineHeight:1.65,
+                  background:'rgba(4,13,31,0.55)', border:`1px solid ${C.border}`,
+                  borderRadius:12, padding:'12px 14px', whiteSpace:'pre-wrap',
                 }}>{selected.description || selected.message || '—'}</div>
               </div>
 
-              {/* Actions */}
               {selected.status === 'New' && (
                 <div style={{ display:'flex', flexDirection:'column', gap:8, paddingTop:4 }}>
                   <ERPBtn variant="success" onClick={() => setShowAccept(true)} style={{ width:'100%', justifyContent:'center' }}>
@@ -526,22 +543,22 @@ Your request — ${svc} — has been added as a project in your dashboard. You c
               )}
               {selected.status === 'Accepted' && (
                 <div style={{
-                  padding:'10px 12px', borderRadius:10,
+                  padding:'11px 14px', borderRadius:12,
                   background:'rgba(24,199,122,0.1)', border:'1px solid rgba(24,199,122,0.3)',
-                  fontSize:11, color:C.green, display:'flex', gap:6, alignItems:'center',
+                  fontSize:11.5, color:C.green, display:'flex', gap:8, alignItems:'center',
                 }}>
-                  <CheckCircle2 size={14} /> Client account + project created. Credentials sent via WhatsApp.
+                  <CheckCircle2 size={15} /> Client account + project created.
                 </div>
               )}
 
-              <div style={{ paddingTop:8, borderTop:`1px solid ${C.border}40` }}>
+              <div style={{ paddingTop:10, borderTop:`1px solid ${C.border}` }}>
                 <ERPBtn variant="danger" onClick={(e) => handleDeleteLead(selected.leadId, e)} style={{ width:'100%', justifyContent:'center' }}>
                   <Trash2 size={13} /> Delete Lead Permanently
                 </ERPBtn>
               </div>
             </div>
-          </ERPPanel>
-        )}
+          )}
+        </ERPSlideDrawer>
       </div>
 
       {/* ── ACCEPT MODAL ── */}

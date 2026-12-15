@@ -16,7 +16,7 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { db, storage, auth, createStaffAuthAccount, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
-  ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPInput, ERPSelect,
+  ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPSlideDrawer, ERPInput, ERPSelect,
   ERPEmpty, ERPAvatar, ERPStatCard, ERPProgress, C,
 } from '../components/ERPui';
 import { RULES_PAGE, rulesNotice } from '../rulesNotice';
@@ -113,31 +113,11 @@ const EMPTY_FORM = {
 
 // ═════════════════════════════════════════════════════════════════
 export default function ERPStaff() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const tab = params.get('tab') || 'staff';
-  const setTab = t => setParams(t === 'staff' ? {} : { tab: t });
-
-  const TABS = [
-    { id: 'staff',      label: 'Staff',           icon: '👥' },
-    { id: 'work',       label: 'Work',            icon: '📋' },
-    { id: 'attendance', label: 'Attendance',      icon: '🕒' },
-    { id: 'updates',    label: 'Daily Updates',   icon: '📝' },
-    { id: 'salary',     label: 'Salary & Payslips', icon: '💰' },
-  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{
-            padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-            background: tab === t.id ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'rgba(10,24,56,0.8)',
-            color: tab === t.id ? '#fff' : C.muted, border: tab === t.id ? 'none' : `1px solid ${C.border}`,
-            boxShadow: tab === t.id ? '0 4px 14px rgba(0,102,255,0.35)' : 'none', transition: 'all 0.15s',
-          }}>{t.icon} {t.label}</button>
-        ))}
-      </div>
-
       {tab === 'staff'      && <StaffTab />}
       {tab === 'work'       && <ERPStaffWork />}
       {tab === 'attendance' && <ERPStaffAttendance />}
@@ -174,8 +154,11 @@ function StaffTab() {
   const [photoPreview, setPhotoPreview] = useState('');
   const [clearPhoto,   setClearPhoto]   = useState(false);
 
-  // Staff Profile Modal tabs & Live Work Progress
-  const [activeProfileTab, setActiveProfileTab] = useState('updates'); // 'updates' | 'work' | 'profile' | 'docs'
+  // Staff Profile Drawer tabs, filter & Live Attendance / Work Progress
+  const [staffFilter,       setStaffFilter]       = useState('active'); // 'active' | 'inactive' | 'all'
+  const [staffSearch,       setStaffSearch]       = useState('');
+  const [staffAttendance,   setStaffAttendance]   = useState([]);
+  const [activeProfileTab,  setActiveProfileTab]  = useState('updates'); // 'updates' | 'attendance' | 'work' | 'profile' | 'docs'
   const [staffUpdates,      setStaffUpdates]      = useState([]);
   const [updatesLoading,    setUpdatesLoading]    = useState(false);
   const [staffProjects,     setStaffProjects]     = useState([]);
@@ -242,6 +225,21 @@ function StaffTab() {
       query(collection(db, 'staffProgress'), where('staffUid', '==', detailId)),
       snap => setStaffProgress(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
       err => console.error('staff progress live sync failed', err),
+    );
+    return unsub;
+  }, [detailId, live]);
+
+  // ── live per-person attendance for the open staff profile ───────
+  useEffect(() => {
+    if (!detailId || !live) { setStaffAttendance([]); return; }
+    const unsub = onSnapshot(
+      query(collection(db, 'attendance'), where('authUid', '==', detailId)),
+      snap => {
+        const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        setStaffAttendance(rows);
+      },
+      err => console.error('staff attendance live sync failed', err),
     );
     return unsub;
   }, [detailId, live]);
@@ -716,175 +714,149 @@ function StaffTab() {
         </div>
       )}
 
-      {/* Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
-        <ERPStatCard icon="👥" value={stats.total}  label="Total Staff"     color="#00D9FF" />
-        <ERPStatCard icon="✅" value={stats.active} label="Active"         color="#18C77A" />
-        <ERPStatCard icon="🌤️" value={stats.away}   label="Busy / On Leave" color="#F5B942" />
-        <ERPStatCard icon="🚫" value={stats.inactive} label="Inactive"     color="#8B93A7" />
+      {/* Compact KPI Stats (narrower width) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, maxWidth: 780 }}>
+        <ERPStatCard icon="👥" value={stats.total}    label="Total Staff"        color="#00D9FF" />
+        <ERPStatCard icon="✅" value={stats.active}   label="Active"             color="#18C77A" />
+        <ERPStatCard icon="🌤️" value={stats.away}     label="Busy / On Leave"    color="#F5B942" />
+        <ERPStatCard icon="🚫" value={stats.inactive} label="Blocked / Inactive" color="#F05A67" />
       </div>
 
-      {/* Staff table */}
-      <ERPPanel>
-        <ERPPanelHeader title="Staff Members" icon="👥"
-          action={<ERPBtn variant="primary" size="sm" onClick={openCreate}><Plus size={12} /> Add Staff</ERPBtn>} />
-        {sorted.length === 0 ? (
-          <ERPEmpty icon="👥" title="No staff yet"
-            sub="Add your first staff member — a portal login account is created together with the profile."
-            action={<ERPBtn variant="primary" onClick={openCreate}><Plus size={12} /> Add Staff</ERPBtn>} />
-        ) : (
-          <>
-            <div className="erp-desktop-only" style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    {['Staff', 'Role / Dept', 'Contact', 'Joined', 'Docs', 'Net Salary', 'Status', ''].map(h => (
-                      <th key={h} style={{ padding: '11px 14px', fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
-                        letterSpacing: '0.8px', color: '#BFE9FF', textAlign: 'left',
-                        background: 'linear-gradient(135deg, rgba(0,102,255,0.28), rgba(139,92,246,0.22))',
-                        borderBottom: '1px solid rgba(0,217,255,0.35)',
-                        boxShadow: 'inset 0 -1px 0 rgba(255,255,255,0.06)' }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((s, i) => (
-                    <tr key={s.id} style={{ cursor: 'pointer', transition: 'transform .12s ease, box-shadow .12s ease, background .12s ease',
-                      borderLeft: `4px solid ${accentFor(s.status)}` }}
+      {/* Filter Bar + Frosted Glass 4-Column Staff Grid (Images 3, 4, 5) */}
+      {(() => {
+        const isInactive = s => Boolean(s.blocked || s.status === 'blocked' || s.status === 'inactive');
+        const activeList = sorted.filter(s => !isInactive(s));
+        const inactiveList = sorted.filter(isInactive);
+        const baseList = staffFilter === 'active' ? activeList : staffFilter === 'inactive' ? inactiveList : sorted;
+        const q = staffSearch.trim().toLowerCase();
+        const visibleStaff = baseList.filter(s => !q || `${s.name || ''} ${s.role || ''} ${s.department || ''} ${s.staffId || ''} ${loginMailOf(s)}`.toLowerCase().includes(q));
+
+        return (
+          <ERPPanel>
+            <div style={{
+              padding: '14px 16px',
+              borderBottom: `1px solid ${C.border}`,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+            }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: 4, borderRadius: 12, background: 'rgba(4,13,31,0.65)', border: `1px solid ${C.border}` }}>
+                {[
+                  { id: 'active', label: `Active (${activeList.length})` },
+                  { id: 'inactive', label: `Blocked / Inactive (${inactiveList.length})` },
+                  { id: 'all', label: `All (${sorted.length})` },
+                ].map(t => (
+                  <button key={t.id} type="button" onClick={() => setStaffFilter(t.id)} style={{
+                    padding: '6px 13px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', border: 'none',
+                    background: staffFilter === t.id ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'transparent',
+                    color: staffFilter === t.id ? '#fff' : C.muted,
+                    boxShadow: staffFilter === t.id ? '0 4px 12px rgba(0,102,255,0.35)' : 'none',
+                  }}>{t.label}</button>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ position: 'relative' }}>
+                  <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.muted, pointerEvents: 'none' }} />
+                  <input
+                    value={staffSearch}
+                    onChange={e => setStaffSearch(e.target.value)}
+                    placeholder="Search staff..."
+                    style={{
+                      background: 'rgba(4,13,31,0.72)', border: `1px solid ${C.border}`,
+                      borderRadius: 10, padding: '7px 12px 7px 30px',
+                      color: C.text, fontSize: 12, width: 190, outline: 'none',
+                    }}
+                  />
+                </div>
+                <ERPBtn variant="primary" size="sm" onClick={openCreate}><Plus size={12} /> Add Staff</ERPBtn>
+              </div>
+            </div>
+
+            {visibleStaff.length === 0 ? (
+              <ERPEmpty icon="👥" title={staffFilter === 'inactive' ? 'No blocked or inactive staff' : 'No matching staff'}
+                sub={staffFilter === 'active' ? 'Add your first staff member — a portal login account is created together with the profile.' : 'Try another filter or search.'}
+                action={staffFilter === 'active' ? <ERPBtn variant="primary" onClick={openCreate}><Plus size={12} /> Add Staff</ERPBtn> : null} />
+            ) : (
+              <div style={{
+                padding: 16,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(238px, 1fr))',
+                gap: 14,
+              }}>
+                {visibleStaff.map((s, i) => {
+                  const blocked = Boolean(s.blocked || s.status === 'blocked');
+                  const accent = accentFor(s.status);
+                  return (
+                    <div key={s.id}
+                      className="erp-glass-rim"
                       onClick={() => openDetail(s)}
-                      onMouseEnter={e => {
-                        const a = accentFor(s.status);
-                        e.currentTarget.style.background = `linear-gradient(90deg, ${a}22, ${a}0d 40%, transparent)`;
-                        e.currentTarget.style.boxShadow = `0 6px 18px -8px ${a}88, inset 4px 0 0 ${a}`;
-                        e.currentTarget.style.transform = 'translateY(-1px)';
+                      style={{
+                        borderRadius: 16, padding: '15px 15px 12px',
+                        cursor: 'pointer', transition: 'transform 0.16s ease, border-color 0.16s ease',
+                        display: 'flex', flexDirection: 'column', gap: 10, position: 'relative',
+                        borderColor: detailId === s.id ? 'rgba(0,217,255,0.65)' : 'rgba(96,165,250,0.22)',
                       }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = 'transparent';
-                        e.currentTarget.style.boxShadow = 'none';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                      }}>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <div style={{ borderRadius: '50%', boxShadow: `0 0 0 2px ${accentFor(s.status)}55, 0 3px 8px -2px ${accentFor(s.status)}aa`, padding: 1 }}>
-                            <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={30} src={s.photoURL || null} />
+                      onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.borderColor = `${accent}99`; }}
+                      onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = detailId === s.id ? 'rgba(0,217,255,0.65)' : 'rgba(96,165,250,0.22)'; }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <div style={{ borderRadius: '50%', boxShadow: `0 0 0 2px ${accent}55`, padding: 1, flexShrink: 0 }}>
+                            <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={38} src={s.photoURL || null} />
                           </div>
-                          <div>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>{s.name}</div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 13.5, fontWeight: 800, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
                             <div style={{ fontSize: 10, color: C.cyan, fontFamily: 'monospace' }}>{s.staffId || '—'}</div>
                           </div>
                         </div>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <div style={{ fontSize: 11, color: C.subtle }}>{s.role || '—'}</div>
-                        <div style={{ fontSize: 10, color: C.muted }}>{s.department || ''}</div>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <div style={{ fontSize: 11, color: C.subtle }}>{loginMailOf(s) || '—'}</div>
-                        {s.pendingLoginEmail ? (
-                          <div style={{
-                            display: 'inline-block', marginTop: 3, fontSize: 9, fontWeight: 800,
-                            padding: '1px 7px', borderRadius: 999, color: C.amber,
-                            background: 'rgba(245,185,66,0.14)', border: '1px solid rgba(245,185,66,0.4)',
-                          }}>waiting for {s.pendingLoginEmail}</div>
-                        ) : (
-                          <div style={{ fontSize: 10, color: C.muted }}>{s.phone || ''}</div>
+                        <ERPBadge status={s.status || 'active'} size="sm" />
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {s.role && (
+                          <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(0,102,255,0.16)', color: '#93C5FD', border: '1px solid rgba(59,130,246,0.28)' }}>
+                            {s.role}
+                          </span>
                         )}
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <span style={{ fontSize: 11, color: C.muted }}>{fmtDate(s.joinedDate) || '—'}</span>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: (s.docs || []).length ? C.cyan : C.muted }}>
-                          {(s.docs || []).length}
-                        </span>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: C.text }}>
-                          {formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}
-                        </span>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <ERPBadge status={s.status || 'active'} />
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }} onClick={e => e.stopPropagation()}>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)} title="View details & work"><Eye size={12} /></ERPBtn>
-                          <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)} title="Edit"><Pencil size={12} /></ERPBtn>
-                          <ERPBtn
-                            size="sm"
-                            variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
-                            onClick={() => setConfirmState({ type: 'block', staff: s })}
-                            title={(s.blocked || s.status === 'blocked') ? 'Unblock staff' : 'Block staff (disable login, keep history)'}
-                          >
-                            {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
-                          </ERPBtn>
-                          <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })} title="Delete"><Trash2 size={12} /></ERPBtn>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        {s.department && (
+                          <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', color: C.subtle, border: `1px solid ${C.border}` }}>
+                            {s.department}
+                          </span>
+                        )}
+                      </div>
 
-            {/* Mobile Card View */}
-            <div className="erp-mobile-only">
-              <div className="erp-mobile-cards">
-                {sorted.map((s, i) => (
-                  <div key={s.id} className="erp-mcard" onClick={() => openDetail(s)}
-                    style={{ borderLeft: `3.5px solid ${accentFor(s.status)}`, cursor: 'pointer' }}>
-                    <div className="erp-mcard-row">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                        <ERPAvatar name={s.name} color={AVATAR_COLORS[i % AVATAR_COLORS.length]} size={36} src={s.photoURL || null} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 800, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
-                          <div style={{ fontSize: 10.5, color: C.cyan, fontFamily: 'monospace' }}>{s.staffId || '—'}</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: C.muted, padding: '8px 10px', borderRadius: 10, background: 'rgba(4,13,31,0.48)', border: `1px solid ${C.border}` }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                          <Mail size={11} style={{ flexShrink: 0, color: C.cyan }} />
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{loginMailOf(s) || '—'}</span>
+                        </div>
+                        {s.pendingLoginEmail && (
+                          <div style={{ fontSize: 9.5, color: C.amber, fontWeight: 700 }}>waiting for {s.pendingLoginEmail}</div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Phone size={11} style={{ flexShrink: 0, color: C.green }} />
+                          <span>{s.phone || '—'}</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2, paddingTop: 4, borderTop: `1px solid ${C.border}` }}>
+                          <span style={{ fontSize: 10 }}>Net Salary</span>
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: C.green }}>{formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}</span>
                         </div>
                       </div>
-                      <ERPBadge status={s.status || 'active'} />
-                    </div>
 
-                    <div style={{ fontSize: 11.5, color: C.subtle, lineHeight: 1.4 }}>
-                      <strong style={{ color: C.text }}>{s.role || '—'}</strong>{s.department ? ` · ${s.department}` : ''}
-                    </div>
-
-                    <div className="erp-mcard-meta">
-                      <div>
-                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Email</div>
-                        <div style={{ color: C.subtle, wordBreak: 'break-all' }}>{loginMailOf(s) || '—'}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Phone</div>
-                        <div style={{ color: C.subtle }}>{s.phone || '—'}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Net Salary</div>
-                        <div style={{ color: C.green, fontWeight: 800 }}>{formatLKR(computeNet(s.basicSalary, s.allowances, s.deductions))}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 9.5, color: C.muted, textTransform: 'uppercase' }}>Joined · Docs</div>
-                        <div style={{ color: C.subtle }}>{fmtDate(s.joinedDate) || '—'} · {(s.docs || []).length} docs</div>
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', paddingTop: 4 }} onClick={e => e.stopPropagation()}>
+                        <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)} title="View profile & attendance"><Eye size={12} /> View</ERPBtn>
+                        <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)} title="Edit"><Pencil size={12} /></ERPBtn>
+                        <ERPBtn size="sm" variant={blocked ? 'success' : 'secondary'} onClick={() => setConfirmState({ type: 'block', staff: s })} title={blocked ? 'Unblock' : 'Block'}>
+                          {blocked ? <ShieldCheck size={12} /> : <Ban size={12} />}
+                        </ERPBtn>
+                        <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })} title="Delete"><Trash2 size={12} /></ERPBtn>
                       </div>
                     </div>
-
-                    <div className="erp-mcard-row" style={{ paddingTop: 6, borderTop: `1px solid ${C.border}40`, justifyContent: 'flex-end' }}
-                      onClick={e => e.stopPropagation()}>
-                      <ERPBtn size="sm" variant="ghost" onClick={() => openDetail(s)}><Eye size={12} /> View</ERPBtn>
-                      <ERPBtn size="sm" variant="secondary" onClick={() => openEdit(s)}><Pencil size={12} /> Edit</ERPBtn>
-                      <ERPBtn size="sm"
-                        variant={(s.blocked || s.status === 'blocked') ? 'success' : 'secondary'}
-                        onClick={() => setConfirmState({ type: 'block', staff: s })}>
-                        {(s.blocked || s.status === 'blocked') ? <ShieldCheck size={12} /> : <Ban size={12} />}
-                      </ERPBtn>
-                      <ERPBtn size="sm" variant="danger" onClick={() => setConfirmState({ type: 'delete', staff: s })}><Trash2 size={12} /></ERPBtn>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-            </div>
-          </>
-        )}
-      </ERPPanel>
+            )}
+          </ERPPanel>
+        );
+      })()}
 
       {/* ── Add / Edit modal ── */}
       <ERPModal isOpen={showForm} onClose={() => setShowForm(false)}
@@ -1003,8 +975,14 @@ function StaffTab() {
         </div>
       </ERPModal>
 
-      {/* ── Detail modal — live profile, daily progress, work, docs ── */}
-      <ERPModal isOpen={!!detail} onClose={() => setDetailId(null)} title="Staff Profile" width={760}>
+      {/* ── Glass Slide-Over Detail Panel — profile, attendance, progress, work, docs ── */}
+      <ERPSlideDrawer
+        isOpen={!!detail}
+        onClose={() => setDetailId(null)}
+        title={detail?.name || 'Staff Profile'}
+        subtitle={detail ? `${detail.staffId || detail.id} · ${detail.role || '—'}` : ''}
+        width={680}
+      >
         {detail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Identity */}
@@ -1049,11 +1027,12 @@ function StaffTab() {
               background: 'rgba(10,24,56,0.65)', border: `1px solid ${C.border}`,
             }}>
               {[
-                { id: 'updates', label: 'Daily Progress', icon: <Activity size={12} /> },
-                { id: 'work',    label: `Work${workOpen.length ? ` (${workOpen.length})` : ''}`, icon: <Briefcase size={12} /> },
-                { id: 'progress', label: `Work Progress${staffProgress.length ? ` (${staffProgress.length})` : ''}`, icon: <ListChecks size={12} /> },
-                { id: 'profile', label: 'Profile', icon: <User size={12} /> },
-                { id: 'docs',    label: `Documents (${(detail.docs || []).length})`, icon: <FileText size={12} /> },
+                { id: 'updates',    label: 'Daily Progress', icon: <Activity size={12} /> },
+                { id: 'attendance', label: `Attendance (${staffAttendance.length})`, icon: <Clock size={12} /> },
+                { id: 'work',       label: `Work${workOpen.length ? ` (${workOpen.length})` : ''}`, icon: <Briefcase size={12} /> },
+                { id: 'progress',   label: `Work Progress${staffProgress.length ? ` (${staffProgress.length})` : ''}`, icon: <ListChecks size={12} /> },
+                { id: 'profile',    label: 'Profile', icon: <User size={12} /> },
+                { id: 'docs',       label: `Documents (${(detail.docs || []).length})`, icon: <FileText size={12} /> },
               ].map(t => (
                 <button key={t.id} type="button" onClick={() => setActiveProfileTab(t.id)} style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 9,
@@ -1065,6 +1044,55 @@ function StaffTab() {
                 }}>{t.icon} {t.label}</button>
               ))}
             </div>
+
+            {/* ── Per-Person Attendance tab ── */}
+            {activeProfileTab === 'attendance' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                  <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(24,199,122,0.1)', border: '1px solid rgba(24,199,122,0.28)' }}>
+                    <div style={{ fontSize: 10, color: C.muted }}>Days Logged</div>
+                    <div style={{ fontSize: 18, fontWeight: 900, color: C.green }}>{staffAttendance.length}</div>
+                  </div>
+                  <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(0,102,255,0.1)', border: '1px solid rgba(0,102,255,0.28)' }}>
+                    <div style={{ fontSize: 10, color: C.muted }}>Total Hours</div>
+                    <div style={{ fontSize: 18, fontWeight: 900, color: C.cyan }}>
+                      {fmtHours(staffAttendance.reduce((sum, a) => sum + (Number(a.hoursMins) || 0), 0))}
+                    </div>
+                  </div>
+                  <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(245,185,66,0.1)', border: '1px solid rgba(245,185,66,0.28)' }}>
+                    <div style={{ fontSize: 10, color: C.muted }}>Latest Status</div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: C.amber, marginTop: 3 }}>
+                      {staffAttendance[0]?.status || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {staffAttendance.length === 0 ? (
+                  <ERPEmpty icon="🕒" title="No attendance records yet" sub="Check-in and check-out logs for this staff member will appear here." />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+                    {staffAttendance.slice(0, 30).map(a => (
+                      <div key={a.id} style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                        padding: '10px 12px', borderRadius: 12,
+                        background: 'rgba(4,13,31,0.52)', border: `1px solid ${C.border}`,
+                      }}>
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>
+                            {fmtDate(a.date) || a.date} · <span style={{ color: C.muted, fontWeight: 500 }}>{getDayName(a.date)}</span>
+                          </div>
+                          <div style={{ fontSize: 10.5, color: C.muted, marginTop: 2 }}>
+                            In: <strong style={{ color: C.subtle }}>{a.checkInTime || '—'}</strong> · Out: <strong style={{ color: C.subtle }}>{a.checkOutTime || 'Active'}</strong>
+                            {a.hoursMins ? ` · ${fmtHours(a.hoursMins)}` : ''}
+                          </div>
+                        </div>
+                        <ERPBadge status={a.status || 'Present'} size="sm" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* ── Daily progress tab ── */}
             {activeProfileTab === 'updates' && (
@@ -1561,7 +1589,7 @@ function StaffTab() {
             </div>
           </div>
         )}
-      </ERPModal>
+      </ERPSlideDrawer>
 
 
       {/* ── Confirm modal (delete / reset pw / doc delete) ── */}

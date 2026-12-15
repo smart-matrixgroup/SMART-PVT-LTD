@@ -504,3 +504,75 @@ export function ERPProgress({ value=0, color=C.blue }) {
     </div>
   );
 }
+
+// ── Frosted Glass Slide-Over Drawer (Image 5 + Video UX) ───────────
+export function ERPSlideDrawer({ isOpen, onClose, title, subtitle, width = 500, children, headerAction }) {
+  if (!isOpen) return null;
+  return createPortal(
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 1000,
+        background: 'rgba(2, 8, 22, 0.62)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
+        display: 'flex', justifyContent: 'flex-end',
+        padding: 12,
+      }}>
+      <style>{`
+        @keyframes erpDrawerSlideIn {
+          from { opacity: 0; transform: translateX(36px) scale(0.985); }
+          to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+      `}</style>
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          width: `min(${width}px, calc(100vw - 24px))`,
+          height: '100%',
+          background: 'linear-gradient(155deg, rgba(16,38,84,0.88) 0%, rgba(7,18,44,0.94) 55%, rgba(9,24,58,0.90) 100%)',
+          border: '1px solid rgba(96,165,250,0.28)',
+          boxShadow: 'inset 1.5px 1.5px 0 rgba(186,230,253,0.34), -16px 0 48px rgba(0,0,0,0.65)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          borderRadius: 20,
+          display: 'flex', flexDirection: 'column',
+          overflow: 'hidden', position: 'relative',
+          animation: 'erpDrawerSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}>
+        {/* Luminous top-edge highlight (Image 5) */}
+        <div style={{
+          position: 'absolute', top: 0, left: 0, right: 0, height: 1.5,
+          background: 'linear-gradient(90deg, rgba(186,230,253,0.7), rgba(0,217,255,0.45) 45%, transparent 90%)',
+          pointerEvents: 'none',
+        }} />
+        {/* Header */}
+        <div style={{
+          padding: '16px 20px',
+          borderBottom: '1px solid rgba(56,115,210,0.22)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+          flexShrink: 0,
+        }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+            {subtitle && <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{subtitle}</div>}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            {headerAction}
+            <button type="button" onClick={onClose} style={{
+              width: 30, height: 30, borderRadius: 9,
+              background: 'rgba(32,52,93,0.5)', border: '1px solid rgba(96,165,250,0.2)',
+              color: '#C4D6ED', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 13, fontWeight: 700,
+            }}>✕</button>
+          </div>
+        </div>
+        {/* Scrollable body */}
+        <div style={{ overflowY: 'auto', flex: 1, padding: '18px 20px' }}>
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

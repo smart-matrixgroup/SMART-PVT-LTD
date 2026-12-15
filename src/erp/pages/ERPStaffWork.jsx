@@ -13,12 +13,13 @@ import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
   ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPInput, ERPSelect,
-  ERPEmpty, ERPAvatar, ERPProgress, C,
+  ERPEmpty, ERPAvatar, ERPProgress, ERPStatCard, C,
 } from '../components/ERPui';
 import { rulesNotice } from '../rulesNotice';
 import { getConversationId } from '../messagingUtils';
 import { PRIORITIES, ASSIGNMENT_STATUSES, toMs, dateKeyOf, todayKey, splitStaffByFit, loadDevStages } from '../../staff/staffUtils';
 import { fmtDate } from '../money';
+import { formatAdminName } from '../utils/adminDisplay';
 import StageReviewPanel from '../components/StageReviewPanel';
 import { Plus, Pencil, Trash2, AlertTriangle, Search, Users, MessageSquare } from 'lucide-react';
 
@@ -272,20 +273,11 @@ export default function ERPStaffWork() {
       )}
 
       {view === 'assignments' && (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
-        {[
-          { label: 'Assigned', val: stats.assigned, color: C.violet, icon: '📥' },
-          { label: 'Accepted', val: stats.accepted, color: C.cyan, icon: '🤝' },
-          { label: 'In Progress', val: stats.progress, color: C.blue, icon: '⚙️' },
-          { label: 'Completed', val: stats.done, color: C.green, icon: '✅' },
-          { label: 'Overdue', val: stats.overdue, color: C.red, icon: '🔥' },
-        ].map(s => (
-          <div key={s.label} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 18px' }}>
-            <div style={{ fontSize: 18, marginBottom: 4 }}>{s.icon}</div>
-            <div style={{ fontSize: 18, fontWeight: 900, color: s.color }}>{s.val}</div>
-            <div style={{ fontSize: 11, color: C.muted }}>{s.label}</div>
-          </div>
-        ))}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: 12 }}>
+        <ERPStatCard icon="📥" value={stats.assigned + stats.accepted} label="Assigned" color={C.violet} change={`${stats.accepted} accepted`} />
+        <ERPStatCard icon="⚙️" value={stats.progress} label="In Progress" color={C.blue} change="Active tasks" />
+        <ERPStatCard icon="✅" value={stats.done} label="Completed" color={C.green} change="Finished" />
+        <ERPStatCard icon="🔥" value={stats.overdue} label="Overdue" color={C.red} changeUp={false} change="Past deadline" />
       </div>
       )}
 
@@ -344,7 +336,7 @@ export default function ERPStaffWork() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  {['Work / Project', 'Client', 'Assigned To', 'Priority', 'Start', 'Deadline', 'Progress', 'Status', ''].map(h => (
+                  {['Work / Project', 'Client', 'Assigned To', 'Assigned By / When', 'Priority', 'Deadline', 'Progress', 'Status', ''].map(h => (
                     <th key={h} style={{ padding: '10px 14px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
                       letterSpacing: '0.8px', color: C.muted, textAlign: 'left', background: 'rgba(10,24,56,0.5)',
                       borderBottom: `1px solid ${C.border}` }}>{h}</th>
@@ -382,13 +374,18 @@ export default function ERPStaffWork() {
                         </div>
                       </td>
                       <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: C.subtle }}>
+                          {formatAdminName(a.assignedBy) || 'Admin'}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.muted }}>
+                          {a.createdAt?.toDate ? a.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : (fmtDate(a.startDate) || '—')}
+                        </div>
+                      </td>
+                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
                         <span style={{ fontSize: 11, fontWeight: 700, color:
                           a.priority === 'Critical' ? C.red : a.priority === 'High' ? C.amber : a.priority === 'Low' ? C.muted : C.subtle }}>
                           {a.priority}
                         </span>
-                      </td>
-                      <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
-                        <span style={{ fontSize: 11, color: C.muted }}>{fmtDate(a.startDate) || '—'}</span>
                       </td>
                       <td style={{ padding: '11px 14px', borderTop: `1px solid ${C.border}20` }}>
                         <span style={{ fontSize: 11, color: overdue ? C.red : C.muted, fontWeight: overdue ? 700 : 400 }}>

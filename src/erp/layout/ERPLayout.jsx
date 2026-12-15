@@ -236,25 +236,50 @@ export default function ERPLayout() {
         position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
         background: `
           radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0,102,255,0.18), transparent),
-          radial-gradient(ellipse 50% 40% at 85% 85%, rgba(0,217,255,0.06), transparent),
+          radial-gradient(ellipse 50% 40% at 85% 85%, rgba(0,217,255,0.08), transparent),
           linear-gradient(180deg, #040D1F 0%, #060F20 100%)
         `,
       }} />
+      {/* Animated floating aurora blobs (replaces static grid boxes) */}
       <div style={{
-        position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-        backgroundImage: `
-          linear-gradient(rgba(32,52,93,0.3) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(32,52,93,0.3) 1px, transparent 1px)
-        `,
-        backgroundSize: '40px 40px',
-        maskImage: 'radial-gradient(ellipse 100% 100% at 50% 0%, black 30%, transparent 75%)',
-        WebkitMaskImage: 'radial-gradient(ellipse 100% 100% at 50% 0%, black 30%, transparent 75%)',
+        position: 'fixed', width: 560, height: 560, borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(0,102,255,0.14) 0%, transparent 70%)',
+        filter: 'blur(70px)', top: -180, right: -120, pointerEvents: 'none', zIndex: 0,
+        animation: 'erpAuroraA 16s ease-in-out infinite',
       }} />
-      {/* Glow orbs */}
-      <div style={{ position:'fixed', width:500, height:500, borderRadius:'50%', background:'rgba(0,102,255,0.06)', filter:'blur(100px)', top:-150, right:-100, pointerEvents:'none', zIndex:0 }} />
-      <div style={{ position:'fixed', width:350, height:350, borderRadius:'50%', background:'rgba(0,217,255,0.04)', filter:'blur(80px)', bottom:50, left:50, pointerEvents:'none', zIndex:0 }} />
+      <div style={{
+        position: 'fixed', width: 440, height: 440, borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(0,217,255,0.11) 0%, transparent 70%)',
+        filter: 'blur(65px)', bottom: -80, left: 60, pointerEvents: 'none', zIndex: 0,
+        animation: 'erpAuroraB 20s ease-in-out infinite',
+      }} />
+      <div style={{
+        position: 'fixed', width: 360, height: 360, borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(139,92,246,0.09) 0%, transparent 70%)',
+        filter: 'blur(70px)', top: '42%', left: '46%', pointerEvents: 'none', zIndex: 0,
+        animation: 'erpAuroraC 24s ease-in-out infinite',
+      }} />
 
       <style>{`
+        @keyframes erpAuroraA {
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+          50% { transform: translate3d(-45px, 35px, 0) scale(1.08); }
+        }
+        @keyframes erpAuroraB {
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+          50% { transform: translate3d(55px, -30px, 0) scale(1.1); }
+        }
+        @keyframes erpAuroraC {
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.7; }
+          50% { transform: translate3d(-35px, -25px, 0) scale(1.14); opacity: 1; }
+        }
+        .erp-glass-rim {
+          background: linear-gradient(155deg, rgba(14,32,72,0.78) 0%, rgba(7,18,44,0.88) 65%, rgba(10,26,62,0.82) 100%);
+          border: 1px solid rgba(96,165,250,0.22);
+          box-shadow: inset 1px 1px 0 rgba(186,230,253,0.28), 0 12px 32px rgba(2,8,23,0.45);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+        }
         .erp-mobile-only { display: none !important; }
         .erp-desktop-only { display: block; }
         @media (max-width: 767px) {

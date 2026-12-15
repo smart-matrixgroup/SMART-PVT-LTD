@@ -5,7 +5,7 @@ import {
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { setDoc } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
-import { ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPInput, ERPSelect, ERPTextarea, ERPEmpty, ERPAvatar, C } from '../components/ERPui';
+import { ERPPanel, ERPPanelHeader, ERPBadge, ERPBtn, ERPModal, ERPSlideDrawer, ERPInput, ERPSelect, ERPTextarea, ERPEmpty, ERPAvatar, C } from '../components/ERPui';
 import { syncFinanceIncome } from '../finance/financeSync';
 import PrivateFileLink from '../components/PrivateFileLink';
 import { Plus, CheckCircle2, FileText, ExternalLink, ReceiptText, XCircle, Printer, Search, Download, Share2, Trash2, AlertTriangle, Pencil } from 'lucide-react';
@@ -1460,9 +1460,29 @@ export default function ERPInvoices() {
         )}
       </ERPPanel>
 
-      {/* Create Modal */}
-      <ERPModal isOpen={showCreate} onClose={() => setShowCreate(false)} title="Create Invoice" width={560}>
+      {/* Create Invoice — Frosted Glass Slide-Over Drawer (Video 4 UX) */}
+      <ERPSlideDrawer
+        isOpen={showCreate}
+        onClose={() => setShowCreate(false)}
+        title="Create Invoice"
+        subtitle="Bill Summary · Select quotation or client to generate invoice"
+        width={520}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Live Bill Preview Card */}
+          <div style={{
+            padding: '14px 16px', borderRadius: 14,
+            background: 'linear-gradient(135deg, rgba(0,102,255,0.16), rgba(0,217,255,0.06))',
+            border: '1px solid rgba(96,165,250,0.35)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+          }}>
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.cyan, textTransform: 'uppercase', letterSpacing: 0.7 }}>Invoice Amount</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginTop: 2 }}>{money(form.amount || 0)}</div>
+              <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{form.paymentMethod} · {PAYMENT_TYPES.find(t => t.value === form.paymentType)?.label || form.paymentType}</div>
+            </div>
+            <ERPBadge status="Pending" size="md" />
+          </div>
           <ERPSelect label="Quotation (optional)" value={form.quotationId}
             onChange={e => pickQuote(e.target.value)}
             placeholder="No quotation — standalone invoice"
@@ -1558,7 +1578,7 @@ export default function ERPInvoices() {
             </ERPBtn>
           </div>
         </div>
-      </ERPModal>
+      </ERPSlideDrawer>
 
       {/* Delete a saved receipt permanently */}
       <ERPModal isOpen={!!delReceipt} onClose={() => setDelReceipt(null)} title="Delete Receipt" width={460}>
@@ -1636,33 +1656,80 @@ export default function ERPInvoices() {
         })()}
       </ERPModal>
 
-      {/* Confirm mark paid */}
-      <ERPModal isOpen={!!markPaidId} onClose={() => setMarkPaidId(null)} title="Confirm Payment" width={420}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 34 }}>💰</div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginTop: 4 }}>Mark {pendingInvoice?.invoiceNo || 'invoice'} as Paid?</div>
-            <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>This will mark the invoice Paid and save a numbered receipt automatically in Saved Receipts.</div>
+      {/* Confirm Payment — Glass Slide-Over Checkout Drawer (Video 4 UX) */}
+      <ERPSlideDrawer
+        isOpen={!!markPaidId}
+        onClose={() => setMarkPaidId(null)}
+        title={`Payment — ${pendingInvoice?.invoiceNo || 'Invoice'}`}
+        subtitle="Confirm payment method & generate numbered receipt"
+        width={460}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Bill summary card */}
+          <div style={{
+            padding: '16px', borderRadius: 14,
+            background: 'linear-gradient(135deg, rgba(24,199,122,0.14), rgba(0,102,255,0.1))',
+            border: '1px solid rgba(24,199,122,0.35)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: C.muted }}>TOTAL PAYMENT</span>
+              <ERPBadge status="Pending" size="sm" />
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fff' }}>{money(pendingInvoice?.amountValue || pendingInvoice?.amount || 0)}</div>
+            <div style={{ fontSize: 11.5, color: C.subtle, marginTop: 6 }}>
+              {pendingInvoice?.clientName || 'Client'} · {pendingInvoice?.description || pendingInvoice?.milestone || 'Invoice payment'}
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <ERPSelect label="Payment Method" value={markPaidMethod}
-              onChange={e => setMarkPaidMethod(e.target.value)}
-              options={PAYMENT_METHODS} />
-            <ERPSelect label="Payment Type" value={markPaidType}
-              onChange={e => setMarkPaidType(e.target.value)}
-              options={PAYMENT_TYPES} />
+
+          {/* Payment Method pills */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.subtle, marginBottom: 8 }}>Select Payment Method</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {PAYMENT_METHODS.map(m => {
+                const active = markPaidMethod === m;
+                return (
+                  <button key={m} type="button" onClick={() => setMarkPaidMethod(m)} style={{
+                    padding: '9px 12px', borderRadius: 11, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                    textAlign: 'left',
+                    background: active ? 'linear-gradient(135deg, rgba(0,102,255,0.35), rgba(0,217,255,0.2))' : 'rgba(4,13,31,0.55)',
+                    border: active ? '1px solid rgba(0,217,255,0.65)' : `1px solid ${C.border}`,
+                    color: active ? '#fff' : C.muted,
+                  }}>{m}</button>
+                );
+              })}
+            </div>
           </div>
+
+          {/* Payment Type pills */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.subtle, marginBottom: 8 }}>Payment Type</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {PAYMENT_TYPES.map(t => {
+                const active = markPaidType === t.value;
+                return (
+                  <button key={t.value} type="button" onClick={() => setMarkPaidType(t.value)} style={{
+                    padding: '8px 10px', borderRadius: 10, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                    background: active ? 'linear-gradient(135deg,#0066FF,#1787FF)' : 'rgba(4,13,31,0.55)',
+                    border: active ? 'none' : `1px solid ${C.border}`,
+                    color: active ? '#fff' : C.muted,
+                  }}>{t.label}</button>
+                );
+              })}
+            </div>
+          </div>
+
           <ERPInput label="Reference / Note (optional)" value={markPaidRef}
             onChange={e => setMarkPaidRef(e.target.value)}
             placeholder={pendingInvoice?.invoiceNo || 'e.g. Bank slip #1234'} />
-          <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+
+          <div style={{ display: 'flex', gap: 10, width: '100%', paddingTop: 6 }}>
             <ERPBtn variant="secondary" onClick={() => setMarkPaidId(null)} style={{ flex: 1, justifyContent: 'center' }}>Cancel</ERPBtn>
             <ERPBtn variant="success" disabled={busy} onClick={() => handleMarkPaid(pendingInvoice)} style={{ flex: 1, justifyContent: 'center' }}>
-              <CheckCircle2 size={13} /> Confirm Paid
+              <CheckCircle2 size={13} /> {busy ? 'Processing…' : 'Confirm & Receipt'}
             </ERPBtn>
           </div>
         </div>
-      </ERPModal>
+      </ERPSlideDrawer>
 
       {/* ── Printable receipt — the saved copy of any payment ── */}
       <ERPModal isOpen={!!receipt} onClose={() => setReceipt(null)} title={`Receipt ${receipt?.receiptNo || ''}`} width={560}>

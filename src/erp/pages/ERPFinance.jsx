@@ -13,7 +13,7 @@ import {
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
-  ERPPanel, ERPPanelHeader, ERPBtn, ERPModal, ERPInput, ERPTextarea,
+  ERPPanel, ERPPanelHeader, ERPBtn, ERPModal, ERPSlideDrawer, ERPInput, ERPTextarea,
   ERPSelect, ERPEmpty, C
 } from '../components/ERPui';
 import {
@@ -1435,88 +1435,118 @@ export default function ERPFinance() {
         </ERPPanel>
       )}
 
-      {/* Add / Edit Manual Income Modal */}
-      {openIncome && (
-        <ERPModal isOpen title={editingIncomeId ? 'Edit Income Record' : 'Add Manual Income'} onClose={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }} width={520}>
-          <form onSubmit={handleAddIncome} style={{ display:'flex', flexDirection:'column', gap:12 }}>
-            {formError && (
-              <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
-                {formError}
-              </div>
-            )}
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-              <ERPInput label="Date" type="date" required value={incomeForm.date} onChange={e => setIncomeForm(p => ({...p, date:e.target.value}))} />
-              <ERPInput label="Amount (LKR)" type="number" required min={1} value={incomeForm.amount} onChange={e => setIncomeForm(p => ({...p, amount:e.target.value}))} />
-            </div>
-            <ERPInput label="Source / Client (Who paid)" placeholder="e.g. Trust investment, Refund, Client name" required value={incomeForm.source} onChange={e => setIncomeForm(p => ({...p, source:e.target.value}))} />
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-              <ERPSelect label="Category" value={incomeForm.category} onChange={e => setIncomeForm(p => ({...p, category:e.target.value}))} options={[{value:'',label:'Select…'}, ...INCOME_CATEGORIES.map(c => ({value:c,label:c}))]} />
-              <ERPSelect label="Payment Method" value={incomeForm.method} onChange={e => setIncomeForm(p => ({...p, method:e.target.value}))} options={PAYMENT_METHODS.map(m => ({value:m,label:m}))} />
-            </div>
-            <ERPInput label="Received By" placeholder="e.g. Admin" value={incomeForm.receivedBy} onChange={e => setIncomeForm(p => ({...p, receivedBy:e.target.value}))} />
-            <ERPTextarea label="Remark" placeholder="Purpose / extra details" value={incomeForm.remark} onChange={e => setIncomeForm(p => ({...p, remark:e.target.value}))} />
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
-              <ERPBtn type="button" variant="secondary" onClick={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }}>Cancel</ERPBtn>
-              <ERPBtn type="submit" variant="success" disabled={saving}>{saving ? 'Saving…' : (editingIncomeId ? 'Update Income' : 'Save Income')}</ERPBtn>
-            </div>
-          </form>
-        </ERPModal>
-      )}
-
-      {/* Add / Edit Expense Modal */}
-      {openExpense && (
-        <ERPModal isOpen title={editingExpenseId ? 'Edit Expense Record' : 'Add Expense'} onClose={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }} width={540}>
-          <form onSubmit={handleAddExpense} style={{ display:'flex', flexDirection:'column', gap:12 }}>
-            {formError && (
-              <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
-                {formError}
-              </div>
-            )}
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-              <ERPInput label="Date" type="date" required value={expenseForm.date} onChange={e => setExpenseForm(p => ({...p, date:e.target.value}))} />
-              <div>
-                <label style={{ display:'block', fontSize:11, fontWeight:600, color:C.subtle, marginBottom:6 }}>
-                  Category <span style={{ color:C.red }}>*</span>
-                </label>
-                <input
-                  list="expense-cats"
-                  value={expenseForm.category}
-                  onChange={e => setExpenseForm(p => ({...p, category:e.target.value}))}
-                  placeholder="Type or pick a category"
-                  required
+      {/* Add / Edit Manual Income — Frosted Glass Slide-Over Drawer (Video 4 UX) */}
+      <ERPSlideDrawer
+        isOpen={!!openIncome}
+        title={editingIncomeId ? 'Edit Income Record' : 'Add Manual Income'}
+        subtitle="Live Income Tracker · Record investment, refund, or client payment"
+        onClose={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }}
+        width={480}
+      >
+        <form onSubmit={handleAddIncome} style={{ display:'flex', flexDirection:'column', gap:14 }}>
+          <div style={{
+            padding:'14px 16px', borderRadius:14,
+            background:'linear-gradient(135deg, rgba(24,199,122,0.16), rgba(0,102,255,0.08))',
+            border:'1px solid rgba(24,199,122,0.35)',
+          }}>
+            <div style={{ fontSize:10, fontWeight:700, color:C.green, textTransform:'uppercase', letterSpacing:0.7 }}>Income Amount</div>
+            <div style={{ fontSize:24, fontWeight:900, color:'#fff', marginTop:2 }}>{money(incomeForm.amount || 0)}</div>
+            <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:10 }}>
+              {[5000, 10000, 25000, 50000].map(preset => (
+                <button key={preset} type="button" onClick={() => setIncomeForm(p => ({ ...p, amount: String(preset) }))}
                   style={{
-                    width:'100%', background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`,
-                    borderRadius:10, padding:'9px 14px', color:C.text, fontSize:12, outline:'none', boxSizing:'border-box'
-                  }}
-                />
-                <datalist id="expense-cats">
-                  {categories.map(c => <option key={c} value={c} />)}
-                </datalist>
-              </div>
+                    padding:'4px 10px', borderRadius:8, fontSize:10.5, fontWeight:700, cursor:'pointer',
+                    background: Number(incomeForm.amount) === preset ? '#18C77A' : 'rgba(4,13,31,0.55)',
+                    color: Number(incomeForm.amount) === preset ? '#041224' : C.subtle,
+                    border:`1px solid ${C.border}`,
+                  }}>LKR {preset.toLocaleString()}</button>
+              ))}
             </div>
-            <ERPInput label="Item / Description" placeholder="e.g. A4 notebooks, WiFi router, Domain" required value={expenseForm.item} onChange={e => setExpenseForm(p => ({...p, item:e.target.value}))} />
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-              <ERPInput label="Paid By (Who spent)" placeholder="e.g. Admin, Director, Staff" value={expenseForm.paidBy} onChange={e => setExpenseForm(p => ({...p, paidBy:e.target.value}))} />
-              <ERPInput label="Paid To / Where (Vendor)" placeholder="e.g. Namecheap, Anthropic, Dialog" value={expenseForm.paidTo} onChange={e => setExpenseForm(p => ({...p, paidTo:e.target.value}))} />
+          </div>
+          {formError && (
+            <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
+              {formError}
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:10 }}>
-              <ERPInput label="Quantity" type="number" min={0} value={expenseForm.quantity} onChange={e => setExpenseForm(p => ({...p, quantity:e.target.value}))} />
-              <ERPInput label="Unit Price (LKR)" type="number" min={0} value={expenseForm.unitPrice} onChange={e => setExpenseForm(p => ({...p, unitPrice:e.target.value}))} />
-              <ERPInput label="Amount (LKR)" type="number" min={1} required value={expenseAmount() || expenseForm.amount} onChange={e => setExpenseForm(p => ({...p, amount:e.target.value, quantity:'', unitPrice:''}))} />
+          )}
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <ERPInput label="Date" type="date" required value={incomeForm.date} onChange={e => setIncomeForm(p => ({...p, date:e.target.value}))} />
+            <ERPInput label="Amount (LKR)" type="number" required min={1} value={incomeForm.amount} onChange={e => setIncomeForm(p => ({...p, amount:e.target.value}))} />
+          </div>
+          <ERPInput label="Source / Client (Who paid)" placeholder="e.g. Trust investment, Refund, Client name" required value={incomeForm.source} onChange={e => setIncomeForm(p => ({...p, source:e.target.value}))} />
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <ERPSelect label="Category" value={incomeForm.category} onChange={e => setIncomeForm(p => ({...p, category:e.target.value}))} options={[{value:'',label:'Select…'}, ...INCOME_CATEGORIES.map(c => ({value:c,label:c}))]} />
+            <ERPSelect label="Payment Method" value={incomeForm.method} onChange={e => setIncomeForm(p => ({...p, method:e.target.value}))} options={PAYMENT_METHODS.map(m => ({value:m,label:m}))} />
+          </div>
+          <ERPInput label="Received By" placeholder="e.g. Admin" value={incomeForm.receivedBy} onChange={e => setIncomeForm(p => ({...p, receivedBy:e.target.value}))} />
+          <ERPTextarea label="Remark" placeholder="Purpose / extra details" value={incomeForm.remark} onChange={e => setIncomeForm(p => ({...p, remark:e.target.value}))} />
+          <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
+            <ERPBtn type="button" variant="secondary" onClick={() => { setOpenIncome(false); resetIncomeForm(); setFormError(''); }}>Cancel</ERPBtn>
+            <ERPBtn type="submit" variant="success" disabled={saving}>{saving ? 'Saving…' : (editingIncomeId ? 'Update Income' : 'Save Income')}</ERPBtn>
+          </div>
+        </form>
+      </ERPSlideDrawer>
+
+      {/* Add / Edit Expense — Frosted Glass Slide-Over Drawer (Video 4 UX) */}
+      <ERPSlideDrawer
+        isOpen={!!openExpense}
+        title={editingExpenseId ? 'Edit Expense Record' : 'Add Expense'}
+        subtitle="Expense Tracker · Record operational or project spend"
+        onClose={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }}
+        width={500}
+      >
+        <form onSubmit={handleAddExpense} style={{ display:'flex', flexDirection:'column', gap:14 }}>
+          <div style={{
+            padding:'14px 16px', borderRadius:14,
+            background:'linear-gradient(135deg, rgba(240,90,103,0.16), rgba(0,102,255,0.08))',
+            border:'1px solid rgba(240,90,103,0.35)',
+          }}>
+            <div style={{ fontSize:10, fontWeight:700, color:C.red, textTransform:'uppercase', letterSpacing:0.7 }}>Expense Amount</div>
+            <div style={{ fontSize:24, fontWeight:900, color:'#fff', marginTop:2 }}>{money(expenseAmount() || expenseForm.amount || 0)}</div>
+          </div>
+          {formError && (
+            <div style={{ padding:'9px 12px', borderRadius:8, background:'rgba(240,90,103,0.1)', border:'1px solid rgba(240,90,103,0.3)', color:C.red, fontSize:12 }}>
+              {formError}
             </div>
-            {expenseAmount() > 0 && (
-              <div style={{ fontSize:11, color:C.cyan, fontWeight:700 }}>
-                Total amount to save: <HighlightMoney color={C.red}>{money(expenseAmount())}</HighlightMoney>
-              </div>
-            )}
-            <ERPTextarea label="Remark" placeholder="Who used it / purpose" value={expenseForm.remark} onChange={e => setExpenseForm(p => ({...p, remark:e.target.value}))} />
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
-              <ERPBtn type="button" variant="secondary" onClick={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }}>Cancel</ERPBtn>
-              <ERPBtn type="submit" variant="danger" disabled={saving}>{saving ? 'Saving…' : (editingExpenseId ? 'Update Expense' : 'Save Expense')}</ERPBtn>
+          )}
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <ERPInput label="Date" type="date" required value={expenseForm.date} onChange={e => setExpenseForm(p => ({...p, date:e.target.value}))} />
+            <div>
+              <label style={{ display:'block', fontSize:11, fontWeight:600, color:C.subtle, marginBottom:6 }}>
+                Category <span style={{ color:C.red }}>*</span>
+              </label>
+              <input
+                list="expense-cats"
+                value={expenseForm.category}
+                onChange={e => setExpenseForm(p => ({...p, category:e.target.value}))}
+                placeholder="Type or pick a category"
+                required
+                style={{
+                  width:'100%', background:'rgba(10,24,56,0.8)', border:`1px solid ${C.border}`,
+                  borderRadius:10, padding:'9px 14px', color:C.text, fontSize:12, outline:'none', boxSizing:'border-box'
+                }}
+              />
+              <datalist id="expense-cats">
+                {categories.map(c => <option key={c} value={c} />)}
+              </datalist>
             </div>
-          </form>
-        </ERPModal>
-      )}
+          </div>
+          <ERPInput label="Item / Description" placeholder="e.g. A4 notebooks, WiFi router, Domain" required value={expenseForm.item} onChange={e => setExpenseForm(p => ({...p, item:e.target.value}))} />
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <ERPInput label="Paid By (Who spent)" placeholder="e.g. Admin, Director, Staff" value={expenseForm.paidBy} onChange={e => setExpenseForm(p => ({...p, paidBy:e.target.value}))} />
+            <ERPInput label="Paid To / Where (Vendor)" placeholder="e.g. Namecheap, Anthropic, Dialog" value={expenseForm.paidTo} onChange={e => setExpenseForm(p => ({...p, paidTo:e.target.value}))} />
+          </div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:10 }}>
+            <ERPInput label="Quantity" type="number" min={0} value={expenseForm.quantity} onChange={e => setExpenseForm(p => ({...p, quantity:e.target.value}))} />
+            <ERPInput label="Unit Price (LKR)" type="number" min={0} value={expenseForm.unitPrice} onChange={e => setExpenseForm(p => ({...p, unitPrice:e.target.value}))} />
+            <ERPInput label="Amount (LKR)" type="number" min={1} required value={expenseAmount() || expenseForm.amount} onChange={e => setExpenseForm(p => ({...p, amount:e.target.value, quantity:'', unitPrice:''}))} />
+          </div>
+          <ERPTextarea label="Remark" placeholder="Who used it / purpose" value={expenseForm.remark} onChange={e => setExpenseForm(p => ({...p, remark:e.target.value}))} />
+          <div style={{ display:'flex', justifyContent:'flex-end', gap:10, marginTop:4 }}>
+            <ERPBtn type="button" variant="secondary" onClick={() => { setOpenExpense(false); resetExpenseForm(); setFormError(''); }}>Cancel</ERPBtn>
+            <ERPBtn type="submit" variant="danger" disabled={saving}>{saving ? 'Saving…' : (editingExpenseId ? 'Update Expense' : 'Save Expense')}</ERPBtn>
+          </div>
+        </form>
+      </ERPSlideDrawer>
 
       {/* Delete confirm */}
       {deleteItem && (
