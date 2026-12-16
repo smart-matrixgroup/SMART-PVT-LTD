@@ -37,7 +37,7 @@ import {
   ShieldCheck, AlertTriangle, CheckCircle2, Camera, Clock, Calendar,
   Coffee, Check, Hourglass, Search, ChevronDown, ChevronUp, User,
   Briefcase, DollarSign, Activity, Sparkles, FolderKanban, CheckSquare,
-  X, RefreshCw, MapPin, ListChecks, Mail, MailX, Ban
+  X, RefreshCw, MapPin, ListChecks, Mail, MailX, Ban, Phone
 } from 'lucide-react';
 import ERPStaffWork        from './ERPStaffWork';
 import ERPStaffAttendance  from './ERPStaffAttendance';
