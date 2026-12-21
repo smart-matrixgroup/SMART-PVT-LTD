@@ -2,8 +2,9 @@ name: Daily WhatsApp Attendance & Work Report
 
 on:
   schedule:
-    # 6:00 PM Asia/Colombo (UTC+5:30) = 12:30 UTC, Mon-Sat
-    - cron: '30 12 * * 1-6'
+    # Backup cron: 7:30 PM Asia/Colombo (UTC+5:30) = 14:00 UTC, Mon-Sat
+    # (Primary exact-time trigger is via cron-job.org -> workflow_dispatch)
+    - cron: '0 14 * * 1-6'
   workflow_dispatch:
 
 jobs:

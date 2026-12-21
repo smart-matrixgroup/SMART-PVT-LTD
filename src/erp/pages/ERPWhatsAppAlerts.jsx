@@ -193,8 +193,8 @@ export default function ERPWhatsAppAlerts() {
       setNotice({
         kind: 'ok',
         msg: payload.enabled
-          ? 'Daily 6:00 PM WhatsApp Report Bot is ENABLED (auto-sends Mon–Sat).'
-          : 'Daily 6:00 PM WhatsApp Report Bot is PAUSED (GitHub Actions will skip sending until re-enabled).',
+          ? 'Daily 7:30 PM WhatsApp Report Bot is ENABLED (auto-sends Mon–Sat).'
+          : 'Daily 7:30 PM WhatsApp Report Bot is PAUSED (auto-send will skip until re-enabled).',
       });
     } catch (e) {
       setNotice({ kind: 'bad', msg: e.code === 'permission-denied' ? rulesNotice('Saving Daily Report Bot settings') : e.message });
@@ -268,10 +268,10 @@ export default function ERPWhatsAppAlerts() {
         </div>
       )}
 
-      {/* ── Daily 6:00 PM Report Bot Control (GitHub Actions) ── */}
+      {/* ── Daily 7:30 PM Report Bot Control (GitHub Actions / Cron-Job) ── */}
       <ERPPanel>
         <ERPPanelHeader
-          title="Daily 6:00 PM Report Bot (GitHub Actions)"
+          title="Daily 7:30 PM Report Bot (Auto Cloud)"
           icon={<MessageCircle size={15} />}
           action={(
             <button
@@ -291,13 +291,13 @@ export default function ERPWhatsAppAlerts() {
                 background: reportBot.enabled ? C.green : C.red,
                 boxShadow: `0 0 8px ${reportBot.enabled ? C.green : C.red}`,
               }} />
-              {reportBot.enabled ? 'ON — Auto 6:00 PM' : 'PAUSED — Off'}
+              {reportBot.enabled ? 'ON — Auto 7:30 PM' : 'PAUSED — Off'}
             </button>
           )}
         />
         <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 11, color: C.muted, lineHeight: 1.5 }}>
-            Controls the automated 5:30 PM auto-checkout &amp; 6:00 PM combined Attendance + Work Report PDF sent via GitHub Actions (Mon–Sat, even when laptop is off).
+            Controls the automated 5:30 PM auto-checkout &amp; 7:30 PM combined Attendance + Work Report PDF sent via Cloud Cron + GitHub Actions (Mon–Sat, even when laptop is off).
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
             <div>
