@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>DS Business Registration Portal – Prototype</title>
+<meta name="claude:search" content="A clickable prototype of a digital business registration system for a Divisional Secretariat office. Applicants fill a step-by-step registration form in English, Tamil or Sinhala, upload documents and track status; office staff check documents, record the Grama Niladhari field report, approve, and issue a QR-verifiable certificate. Includes a searchable business register, simple reports and an overview of the workflow. Uses demo data only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+--bg:#fbf8f3;--sf:#ffffff;--sf2:#f6f1e8;
+--ink:#1d1a16;--mut:#6b645a;--line:#e9e1d3;
+--pri:#6e1530;--priInk:#ffffff;--priSoft:#f6e9ec;
+--gold:#b08d57;--gold2:#d9bf8c;--goldS:#f7efe0;
+--acc:#b08d57;--ok:#1f7a4d;--okS:#e6f3ec;--warn:#8a5a00;--warnS:#fbf0dc;
+--bad:#a8261b;--badS:#fbe9e6;--info:#2a5aa8;--infoS:#e9f0fb;
+--r:16px;--e:cubic-bezier(.16,1,.3,1);
+--sh1:0 1px 2px rgb(60 40 20/.04),0 4px 14px rgb(60 40 20/.05);
+--sh2:0 2px 6px rgb(60 40 20/.05),0 18px 40px -12px rgb(60 40 20/.18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Tamil","Noto Sans Sinhala",system-ui,sans-serif;overflow-x:clip}
+:lang(ta) body,.ta{font-family:"Noto Sans Tamil",Inter,sans-serif;line-height:1.7}
+.si{font-family:"Noto Sans Sinhala",Inter,sans-serif;line-height:1.7}
+h1,h2,h3{line-height:1.15;margin:0 0 8px}
+h1{font-size:clamp(30px,4.6vw,48px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:24px}h3{font-size:18px}
+p{margin:0 0 12px}
+a{color:var(--pri)}
+button,input,select,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+header{position:sticky;top:0;z-index:20;background:var(--pri);color:var(--priInk)}
+.bar{max-width:1240px;margin:auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{display:flex;gap:10px;align-items:center;font-weight:700;font-size:16px;margin-inline-end:auto}
+.logo i{width:34px;height:34px;border-radius:9px;background:var(--acc);display:grid;place-items:center;color:#3a1a00;font-style:normal;font-weight:800}
+.logo small{display:block;font-weight:500;opacity:.8;font-size:12px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:transparent;border:0;color:inherit;opacity:.82;padding:10px 14px;border-radius:999px;cursor:pointer;min-height:44px;white-space:nowrap;font-weight:500}
+nav button[aria-current=true]{background:color-mix(in srgb,var(--priInk) 18%,transparent);opacity:1}
+.demo{background:var(--acc);color:#3a1a00;text-align:center;font-size:13px;padding:4px 12px;font-weight:600}
+main{max-width:1240px;margin:auto;padding:24px 16px 64px}
+.view{display:none;animation:in .25s var(--e)}.view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--sf);cursor:pointer;font-weight:600;transition:transform .12s var(--e),background .15s}
+.btn:active{transform:scale(.97)}
+.btn.p{background:var(--pri);border-color:var(--pri);color:var(--priInk)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.sp{margin-inline-start:auto}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.f{margin-bottom:14px}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sf);font-size:16px}
+textarea{min-height:80px}
+.hint{font-size:13px;color:var(--mut)}
+.err{font-size:13px;color:var(--bad);margin-top:4px}
+.mut{color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-Submitted{background:var(--infoS);color:var(--info)}.s-WithGN{background:var(--warnS);color:var(--warn)}
+.s-ReadyforDS{background:var(--priSoft);color:var(--pri)}.s-Approved{background:var(--okS);color:var(--ok)}
+.s-Returned,.s-Rejected{background:var(--badS);color:var(--bad)}
+/* hero */
+.hero{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:center;margin-bottom:32px}
+.lead{font-size:18px;color:var(--mut);max-width:60ch}
+.flow{display:grid;gap:10px}
+.fstep{display:flex;gap:14px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;animation:in .4s var(--e) both}
+.fstep b{width:36px;height:36px;flex:none;border-radius:50%;background:var(--pri);color:var(--priInk);display:grid;place-items:center;font-size:14px}
+.fstep small{display:block;color:var(--mut);font-size:13px}
+.band{background:var(--pri);color:var(--priInk);border-radius:16px;padding:28px;margin:32px 0}
+.band .n{font-size:40px;font-weight:700;line-height:1}
+.cmp td,.cmp th{padding:12px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.tbl td,.tbl th{padding:12px 10px;border-bottom:1px solid var(--line);text-align:start}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover{background:var(--sf2)}
+.num{text-align:end;font-variant-numeric:tabular-nums}
+/* wizard */
+.steps{display:flex;gap:8px;margin:0 0 20px;flex-wrap:wrap}
+.steps span{flex:1 1 120px;font-size:13px;font-weight:600;color:var(--mut);border-top:4px solid var(--line);padding-top:8px}
+.steps span.on{color:var(--pri);border-color:var(--pri)}.steps span.done{color:var(--ok);border-color:var(--ok)}
+.choice{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-bottom:16px}
+.choice label{border:2px solid var(--line);border-radius:var(--r);padding:14px;cursor:pointer;font-weight:500;margin:0}
+.choice input{width:auto;min-height:0;margin-inline-end:8px}
+.choice label:has(input:checked){border-color:var(--pri);background:var(--priSoft)}
+.doc{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.doc .nm{flex:1 1 200px}
+.doc input[type=file]{display:none}
+.tick{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--sf2);color:var(--mut)}
+.tick.y{background:var(--okS);color:var(--ok)}
+.owner{border:1px dashed var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.sticky{position:sticky;bottom:0;background:var(--sf);border-top:1px solid var(--line);padding:12px 0;margin-top:16px}
+.lang{display:flex;gap:6px}
+.lang button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--sf);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.big{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.big button{text-align:start;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:22px;cursor:pointer;transition:transform .15s var(--e),border-color .15s}
+.big button:hover{transform:translateY(-2px);border-color:var(--pri)}
+.big b{display:block;font-size:19px;margin-bottom:4px}
+.tl{list-style:none;padding:0;margin:0}
+.tl li{position:relative;padding:0 0 18px 34px}
+.tl li::before{content:"";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--sf2);border:2px solid var(--line)}
+.tl li.d::before{background:var(--ok);border-color:var(--ok)}
+.tl li.c::before{background:var(--acc);border-color:var(--acc)}
+.tl li::after{content:"";position:absolute;left:10px;top:24px;bottom:2px;width:2px;background:var(--line)}
+.tl li:last-child::after{display:none}
+/* staff */
+.staff{display:grid;gap:20px;grid-template-columns:220px minmax(0,1fr)}
+@media(max-width:860px){.staff{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:6px}
+@media(max-width:860px){.side{flex-direction:row;overflow-x:auto}}
+.side button{text-align:start;background:transparent;border:0;padding:10px 12px;border-radius:8px;cursor:pointer;min-height:44px;font-weight:500;white-space:nowrap}
+.side button[aria-current=true]{background:var(--priSoft);color:var(--pri);font-weight:700}
+.kpi .n{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.bars div{display:grid;grid-template-columns:minmax(0,140px) minmax(0,1fr) 40px;gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
+.bars i{display:block;height:12px;border-radius:6px;background:var(--pri);transform-origin:left;animation:grow .6s var(--e) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:var(--sf);border-radius:999px;padding:6px 12px;min-height:40px;cursor:pointer;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.kv{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr);gap:6px 12px;font-size:15px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:500}
+.note{background:var(--warnS);color:var(--ink);border-radius:10px;padding:12px 14px;font-size:14px}
+.okbox{background:var(--okS);border-radius:10px;padding:14px}
+.badbox{background:var(--badS);border-radius:10px;padding:14px}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(760px,94vw);width:100%;background:var(--sf);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.5);backdrop-filter:blur(3px)}
+.dh{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.db{padding:18px;max-height:75vh;overflow:auto}
+.cert{background:#fffdf7;color:#1a1a1a;border:10px double #7a1235;padding:26px;text-align:center;border-radius:6px}
+.cert h2{color:#7a1235;font-size:22px;margin-bottom:2px}
+.cert .bn{font-size:26px;font-weight:700;margin:14px 0 6px}
+.cert table{max-width:460px;margin:10px auto;text-align:start;font-size:14px}.cert td{padding:4px 6px;border-bottom:1px solid #e8e2d2}
+.cert .q{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:18px;flex-wrap:wrap}
+.cert .wm{font-size:12px;color:#8a6d00;font-weight:700}
+#qr svg,#qr img{width:110px;height:110px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:99;font-weight:500;animation:in .2s var(--e);max-width:92vw}
+footer{border-top:1px solid var(--line);padding:20px 16px;text-align:center;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.tbl.stack thead{display:none}.tbl.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.tbl.stack td{border:0;padding:2px 0}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}}
+
+/* ===== Luxury light theme ===== */
+body{background:radial-gradient(1200px 600px at 85% -10%,#f3e6cf 0,transparent 60%),radial-gradient(900px 500px at -10% 10%,#f6e9ec 0,transparent 55%),var(--bg);background-attachment:fixed}
+h1,h2,.big b,.kpi .n,.band .n,.cert h2,.cert .bn{font-family:"Playfair Display",Georgia,serif;letter-spacing:-.01em}
+h1{font-weight:600;font-size:clamp(34px,5vw,56px);line-height:1.06}
+h1 em{font-style:italic;color:var(--pri);background:linear-gradient(90deg,var(--pri),var(--gold),var(--pri));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s linear infinite}
+@keyframes sheen{to{background-position:-200% 0}}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px)}
+header{background:rgb(255 255 255/.78);color:var(--ink);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
+.logo i{background:linear-gradient(135deg,var(--pri),#9b2848);color:#f3dfb4;box-shadow:0 6px 16px -6px rgb(110 21 48/.6);font-family:"Playfair Display",serif}
+.logo small{color:var(--mut);opacity:1}
+nav button{color:var(--mut);opacity:1;transition:color .2s,background .2s}
+nav button:hover{color:var(--ink)}
+nav button[aria-current=true]{background:var(--ink);color:#fff}
+.demo{background:linear-gradient(90deg,var(--goldS),#fff7e8,var(--goldS));color:#7a5a24;border-top:1px solid #efe2c8;font-weight:500;letter-spacing:.01em}
+.card{border-color:var(--line);box-shadow:var(--sh1);transition:box-shadow .3s var(--e),transform .3s var(--e)}
+.btn{border-radius:999px;padding:10px 22px;box-shadow:var(--sh1);position:relative;overflow:hidden}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--sh2)}
+.btn.p{background:linear-gradient(135deg,#7d1a38,var(--pri));border-color:transparent}
+.btn.p::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgb(255 230 180/.45) 50%,transparent 70%);transform:translateX(-120%);transition:transform .8s var(--e)}
+.btn.p:hover::after{transform:translateX(120%)}
+.btn.ok{background:linear-gradient(135deg,#24895a,var(--ok))}
+.btn.gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1d08;border-color:transparent}
+.hero{padding:24px 0 8px;min-height:min(78vh,640px)}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:600;color:#7a5a24;background:var(--goldS);border:1px solid #efe2c8;padding:6px 14px;border-radius:999px;margin-bottom:18px}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgb(176 141 87/.2);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgb(176 141 87/0)}}
+.lead{font-size:19px}
+.trust{display:flex;gap:22px;flex-wrap:wrap;margin-top:26px;font-size:14px;color:var(--mut)}
+.trust b{display:block;font-family:"Playfair Display",serif;font-size:24px;color:var(--ink)}
+.stage{position:relative;min-height:440px}
+.stage .cmock{position:absolute;inset:6% 6% auto 10%;background:#fffdf8;border-radius:18px;padding:26px;box-shadow:0 30px 60px -20px rgb(60 30 10/.35),0 0 0 1px #efe2c8;transform:rotate(-3deg);animation:float 7s ease-in-out infinite}
+.stage .cmock::before{content:"";position:absolute;inset:10px;border:1.5px solid var(--gold2);border-radius:12px;pointer-events:none}
+.cmock .seal{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6e2b5,var(--gold) 60%,#8a6a36);display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;box-shadow:0 6px 14px -4px rgb(138 106 54/.6);margin:0 auto 10px}
+.cmock .t{text-align:center;font-family:"Playfair Display",serif;color:var(--pri);font-size:19px;font-weight:600}
+.cmock .bn{text-align:center;font-family:"Playfair Display",serif;font-size:26px;margin:10px 0 14px}
+.cmock .ln{height:8px;border-radius:4px;background:#efe7d8;margin:8px auto}
+.cmock .qrm{width:62px;height:62px;margin:14px 0 0 auto;background:repeating-conic-gradient(#1d1a16 0 25%,#fff 0 50%) 0 0/10px 10px;border:4px solid #fff;outline:1px solid #e6dccb;border-radius:4px}
+.stage .chip{position:absolute;background:#fff;border-radius:14px;padding:12px 16px;box-shadow:var(--sh2);display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;border:1px solid var(--line)}
+.stage .chip i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px}
+.stage .c1{left:0;bottom:16%;animation:float 6s ease-in-out -2s infinite}.stage .c1 i{background:var(--okS);color:var(--ok)}
+.stage .c2{right:0;top:2%;animation:float 8s ease-in-out -4s infinite}.stage .c2 i{background:var(--goldS);color:#7a5a24}
+.stage .c3{right:4%;bottom:2%;animation:float 7s ease-in-out -1s infinite}.stage .c3 i{background:var(--priSoft);color:var(--pri)}
+@keyframes float{50%{translate:0 -10px}}
+.sec{margin:56px 0 18px}.sec p{color:var(--mut);max-width:62ch}
+.flowrow{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));counter-reset:f}
+.fstep{flex-direction:column;align-items:flex-start;gap:10px;padding:20px;border-radius:var(--r);box-shadow:var(--sh1);position:relative;overflow:hidden}
+.fstep::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--gold),var(--pri));transform:scaleX(0);transform-origin:left;transition:transform .9s var(--e)}
+.fstep.in::after{transform:scaleX(1)}
+.fstep b{background:var(--goldS);color:#7a5a24;font-family:"Playfair Display",serif;font-size:16px;border:1px solid #efe2c8}
+.fstep:hover{transform:translateY(-4px);box-shadow:var(--sh2)}
+.band{background:linear-gradient(135deg,#2a0c17,#5a1228 55%,#6e1530);color:#fff;border-radius:24px;padding:36px;position:relative;overflow:hidden;box-shadow:var(--sh2)}
+.band::before{content:"";position:absolute;inset:-40% -10% auto auto;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgb(217 191 140/.35),transparent 65%)}
+.band .n{font-size:48px;color:#f3dfb4}
+.cmp tr td:last-child{color:var(--ink);font-weight:500}
+.cmp td:last-child::before{content:"✓";color:var(--ok);font-weight:700;margin-inline-end:8px}
+.cmp td:nth-child(2){text-decoration:line-through;text-decoration-color:rgb(168 38 27/.35)}
+.big button{border-radius:22px;padding:26px;box-shadow:var(--sh1);position:relative;overflow:hidden}
+.big button::before{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,var(--goldS),transparent 70%);transition:transform .5s var(--e)}
+.big button:hover{box-shadow:var(--sh2);transform:translateY(-4px)}
+.big button:hover::before{transform:scale(1.6)}
+.big .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;margin-bottom:14px;background:var(--priSoft);color:var(--pri);font-size:20px;font-weight:700}
+.big b{font-size:22px}
+.steps span{border-top-width:3px;border-radius:2px;transition:color .3s,border-color .3s}
+.steps span.on{border-color:var(--gold);color:var(--ink)}
+.choice label{border-width:1.5px;transition:border-color .2s,background .2s,transform .2s var(--e)}
+.choice label:hover{transform:translateY(-1px)}
+.choice label:has(input:checked){border-color:var(--gold);background:var(--goldS)}
+input,select,textarea{border-radius:12px;background:#fff;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgb(176 141 87/.15);outline:none}
+.side button[aria-current=true]{background:var(--ink);color:#fff}
+.side{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:8px;box-shadow:var(--sh1);align-self:start}
+.kpi .n{font-size:40px;font-weight:600}
+.kpi{position:relative;overflow:hidden}.kpi::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:40%;background:linear-gradient(90deg,var(--gold),transparent)}
+.bars i{background:linear-gradient(90deg,var(--pri),#a33a5a);height:10px}
+.chips button[aria-pressed=true],.lang button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+dialog{border-radius:22px;box-shadow:0 40px 80px -20px rgb(40 20 10/.4);animation:pop .35s var(--e)}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.98)}}
+.cert{border:0;background:#fffdf8;box-shadow:inset 0 0 0 2px var(--gold2),inset 0 0 0 10px #fffdf8,inset 0 0 0 11px var(--gold2);padding:34px;border-radius:12px}
+.toast{background:#1d1a16;border:1px solid #3a3226;box-shadow:var(--sh2)}
+footer{background:#fff;border-top:1px solid var(--line)}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .8s var(--e),transform .8s var(--e)}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}h1 em{animation:none;color:var(--pri);background:none}}
+@media(max-width:600px){.stage{min-height:380px}.band{padding:24px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<div class="logo"><i>DS</i><div>DS Business Registration Portal<small>Prototype · Divisional Secretariat, Town &amp; Gravets (pilot)</small></div></div>
+<nav id="nav">
+<button data-v="overview" aria-current="true">Overview</button>
+<button data-v="public">Applicant portal</button>
+<button data-v="staff">DS office staff</button>
+<button data-v="verify">Verify certificate</button>
+</nav></div>
+<div class="demo">Prototype with demo data only. Not an official government system.</div>
+</header>
+
+<main>
+<!-- OVERVIEW -->
+<section class="view on" id="v-overview">
+<div class="hero">
+<div class="rv">
+<span class="eyebrow">Digital Divisional Secretariat · Prototype</span>
+<h1>Business registration, <em>reimagined</em> for the Divisional Secretariat</h1>
+<p class="lead">Applicants apply from their phone in Tamil, Sinhala or English. Officers check, report and approve on one screen. Every business receives a certificate that anyone can verify with a QR code.</p>
+<div class="row" style="margin-top:22px"><button class="btn p" data-go="public">Start as an applicant</button><button class="btn" data-go="staff">Open the DS office view</button></div>
+<div class="trust" id="trust"></div>
+</div>
+<div class="stage rv" aria-hidden="true">
+<div class="cmock"><div class="seal">DS</div><div class="t">Certificate of Business Registration</div><div class="bn">Trinco Hardware Centre</div><div class="ln" style="width:80%"></div><div class="ln" style="width:65%"></div><div class="ln" style="width:72%"></div><div class="qrm"></div></div>
+<div class="chip c2"><i>&#9733;</i>3 languages</div>
+<div class="chip c1"><i>&#10003;</i>Approved by the Divisional Secretary</div>
+<div class="chip c3"><i>&#9673;</i>QR verified</div>
+</div>
+</div>
+
+<div class="sec rv"><h2>Six clear steps, from application to certificate</h2><p>Every step is tracked and recorded, so nobody has to ask where a file is.</p></div>
+<div class="flowrow" id="flow"></div>
+
+<div class="band grid g4 rv" id="bandStats" style="margin-top:48px"></div>
+
+<div class="sec rv"><h2>Paper process today, and with the portal</h2></div>
+<div class="card scroll rv"><table class="cmp"><thead><tr><th>Step</th><th>Today (paper)</th><th>With the portal</th></tr></thead><tbody id="cmp"></tbody></table></div>
+
+<div class="sec rv"><h2>Built for every person in the process</h2></div>
+<div class="grid g3" id="roles"></div>
+<div class="card rv" style="margin-top:40px;text-align:center;padding:36px;background:linear-gradient(135deg,#fffdf8,var(--goldS))"><h2>See it working</h2><p class="mut">Apply as a business owner, then switch roles to approve it as the Divisional Secretary.</p><div class="row" style="justify-content:center"><button class="btn p" data-go="public">Try the applicant portal</button><button class="btn gold" data-go="staff">Try the office side</button></div></div>
+</section>
+
+<!-- PUBLIC -->
+<section class="view" id="v-public">
+<div class="row" style="margin-bottom:20px"><h2 id="pTitle" style="margin:0"></h2><div class="lang sp" id="lang"></div></div>
+<div id="pBody"></div>
+</section>
+
+<!-- STAFF -->
+<section class="view" id="v-staff">
+<div class="row" style="margin-bottom:16px">
+<h2 style="margin:0">DS office</h2>
+<div class="sp row"><label for="role" style="margin:0">Signed in as</label>
+<select id="role" style="width:auto"><option value="so">Subject Officer (counter)</option><option value="gn">Grama Niladhari</option><option value="ds">Divisional Secretary</option></select></div>
+</div>
+<div class="staff">
+<div class="side" id="side"></div>
+<div id="sBody"></div>
+</div>
+</section>
+
+<!-- VERIFY -->
+<section class="view" id="v-verify">
+<div class="card" style="max-width:640px;margin:auto">
+<h2>Verify a business registration certificate</h2>
+<p class="mut">Enter the registration number printed on the certificate, or scan its QR code with a phone.</p>
+<div class="row"><input id="vIn" placeholder="e.g. TG/BR/2026/0142" style="flex:1 1 220px"><button class="btn p" id="vBtn">Verify</button></div>
+<p class="hint" style="margin-top:8px">Try: <a href="#" data-try="TG/BR/2026/0142">TG/BR/2026/0142</a> · <a href="#" data-try="TG/BR/2024/0031">TG/BR/2024/0031</a></p>
+<div id="vOut" style="margin-top:16px"></div>
+</div>
+</section>
+</main>
+
+<dialog id="dlg"><div class="dh"><b id="dT"></b><button class="btn sp" id="dX" aria-label="Close">Close</button></div><div class="db" id="dB"></div></dialog>
+
+<footer>DS Business Registration Portal – Prototype · Developed by <a href="https://findoursmart.com">Smart Pvt Ltd</a> · Demo data only</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtD=s=>{if(!s)return'';const [y,m,d]=s.slice(0,10).split('-');return `${+d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]} ${y}`};
+const rs=n=>'Rs. '+Number(n).toLocaleString('en-LK',{minimumFractionDigits:2});
+const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)};
+
+/* ---------- configuration (would be set by the DS office) ---------- */
+const CFG={fee:{sole:1000,partnership:1500,renew:500},validityYears:1,
+ gn:['Uppuveli','Abayapura','Orr\'s Hill','Linganagar','Sivapuri','Varothayanagar','Arasady','Mudaliyar Kudiyiruppu'],
+ cats:['Retail shop','Grocery','Restaurant / food','Hardware','Textiles / tailoring','Salon / beauty','Mobile & electronics','Repair / service','Agriculture produce','Fisheries','Tourism / guest house','IT / professional services','Other']};
+const DOCS=[
+ {k:'nic',req:true,en:'NIC copy of each owner',ta:'ஒவ்வொரு உரிமையாளரின் அடையாள அட்டை நகல்',si:'සෑම හිමිකරුවෙකුගේම හැඳුනුම්පත් පිටපත'},
+ {k:'gnc',req:true,en:'Grama Niladhari certificate (residence)',ta:'கிராம சேவகர் சான்றிதழ் (வதிவிடம்)',si:'ග්‍රාම නිලධාරී සහතිකය (පදිංචිය)'},
+ {k:'prem',req:true,en:'Premises deed, lease or rent agreement',ta:'வணிக இட உறுதி / குத்தகை / வாடகை ஒப்பந்தம்',si:'ස්ථානයේ ඔප්පුව / බදු / කුලී ගිවිසුම'},
+ {k:'tl',req:true,en:'Local authority trade licence or business tax receipt',ta:'உள்ளூராட்சி வியாபார அனுமதி / வரி பற்றுச்சீட்டு',si:'පළාත් පාලන වෙළඳ බලපත්‍රය / බදු කුවිතාන්සිය'},
+ {k:'photo',req:true,en:'Passport-size photo of each owner',ta:'ஒவ்வொரு உரிமையாளரின் கடவுச்சீட்டு அளவு புகைப்படம்',si:'සෑම හිමිකරුවෙකුගේම ඡායාරූපය'},
+ {k:'pdeed',req:false,part:true,en:'Partnership agreement (partnerships)',ta:'கூட்டாண்மை ஒப்பந்தம் (கூட்டாண்மைக்கு)',si:'හවුල් ගිවිසුම (හවුල් ව්‍යාපාර)'},
+ {k:'other',req:false,en:'Other licence if the trade needs one (e.g. environment, health, liquor)',ta:'தொழிலுக்குத் தேவையான வேறு அனுமதி (சூழல், சுகாதாரம்…)',si:'අවශ්‍ය නම් වෙනත් බලපත්‍ර (පරිසර, සෞඛ්‍ය…)'}];
+const ST=['Submitted','With GN','Ready for DS','Approved'];
+
+/* ---------- i18n for applicant side (draft translations) ---------- */
+const T={
+en:{title:'Business registration',newReg:'Register a new business',newRegD:'Sole proprietor or partnership. About 10 minutes.',track:'Track my application',trackD:'See where your application is right now.',renew:'Renew a registration',renewD:'Renew before the expiry date to stay valid.',
+ s1:'Business',s2:'Owners',s3:'Documents',s4:'Review & fee',type:'Type of business',sole:'Sole proprietor',part:'Partnership',bname:'Business name',nature:'Nature of business (what you sell or do)',cat:'Category',addr:'Business address (principal place)',gn:'Grama Niladhari division',start:'Date business started',cap:'Capital invested (Rs.)',emp:'Number of employees',phone:'Mobile number',email:'Email (optional)',
+ owner:'Owner',partner:'Partner',fname:'Full name (as on NIC)',nic:'NIC number',raddr:'Residential address',occ:'Other occupation, if any',addP:'Add another partner',rm:'Remove',
+ up:'Upload',chg:'Change',req:'Required',opt:'If applicable',next:'Next',back:'Back',submit:'Submit application',fee:'Registration fee',pay:'How will you pay?',payC:'Pay at the DS office counter',payO:'Pay online now (demo)',
+ decl:'I confirm the details above are correct.',done:'Application received',ref:'Your reference number',keep:'Keep this number. You can track your application with it.',home:'Back to start',enterRef:'Reference number',check:'Check',regNo:'Registration number',valid:'Valid until',renewBtn:'Pay and renew',notFound:'No record found for that number.',
+ Submitted:'Submitted',WithGN:'Grama Niladhari visit',ReadyforDS:'Waiting for DS approval',Approved:'Approved, certificate ready',Returned:'Returned for correction',Rejected:'Rejected',fill:'Please fill this in',nicBad:'Enter a valid NIC (old 9 digits + V/X, or new 12 digits)',dup:'Similar business names already registered:'},
+ta:{title:'வணிகப் பதிவு',newReg:'புதிய வணிகத்தைப் பதிவு செய்',newRegD:'தனி உரிமையாளர் அல்லது கூட்டாண்மை. சுமார் 10 நிமிடம்.',track:'என் விண்ணப்பத்தைக் கண்காணி',trackD:'உங்கள் விண்ணப்பம் இப்போது எங்கே உள்ளது என்று பாருங்கள்.',renew:'பதிவைப் புதுப்பி',renewD:'காலாவதியாகும் முன் புதுப்பியுங்கள்.',
+ s1:'வணிகம்',s2:'உரிமையாளர்கள்',s3:'ஆவணங்கள்',s4:'சரிபார்ப்பு & கட்டணம்',type:'வணிக வகை',sole:'தனி உரிமையாளர்',part:'கூட்டாண்மை',bname:'வணிகப் பெயர்',nature:'வணிகத்தின் தன்மை (விற்பது / செய்வது)',cat:'பிரிவு',addr:'வணிக முகவரி (பிரதான இடம்)',gn:'கிராம சேவகர் பிரிவு',start:'வணிகம் தொடங்கிய திகதி',cap:'முதலீடு (ரூ.)',emp:'ஊழியர்களின் எண்ணிக்கை',phone:'கைபேசி எண்',email:'மின்னஞ்சல் (விருப்பம்)',
+ owner:'உரிமையாளர்',partner:'கூட்டாளர்',fname:'முழுப் பெயர் (அடையாள அட்டையில் உள்ளபடி)',nic:'தேசிய அடையாள அட்டை எண்',raddr:'வசிப்பிட முகவரி',occ:'வேறு தொழில் (இருந்தால்)',addP:'இன்னொரு கூட்டாளரைச் சேர்',rm:'நீக்கு',
+ up:'பதிவேற்று',chg:'மாற்று',req:'கட்டாயம்',opt:'தேவைப்பட்டால்',next:'அடுத்து',back:'பின்',submit:'விண்ணப்பத்தைச் சமர்ப்பி',fee:'பதிவுக் கட்டணம்',pay:'எப்படிச் செலுத்துவீர்கள்?',payC:'பிரதேச செயலக கருமபீடத்தில் செலுத்து',payO:'இப்போது இணையத்தில் செலுத்து (மாதிரி)',
+ decl:'மேலே உள்ள விவரங்கள் சரியானவை என உறுதிப்படுத்துகிறேன்.',done:'விண்ணப்பம் பெறப்பட்டது',ref:'உங்கள் குறிப்பு எண்',keep:'இந்த எண்ணை வைத்திருங்கள். இதன் மூலம் கண்காணிக்கலாம்.',home:'முதல் பக்கம்',enterRef:'குறிப்பு எண்',check:'பார்',regNo:'பதிவு எண்',valid:'செல்லுபடி திகதி',renewBtn:'செலுத்திப் புதுப்பி',notFound:'அந்த எண்ணுக்குப் பதிவு இல்லை.',
+ Submitted:'சமர்ப்பிக்கப்பட்டது',WithGN:'கிராம சேவகர் பார்வை',ReadyforDS:'பிரதேச செயலாளர் அனுமதிக்காக',Approved:'அங்கீகரிக்கப்பட்டது, சான்றிதழ் தயார்',Returned:'திருத்தத்திற்குத் திருப்பப்பட்டது',Rejected:'நிராகரிக்கப்பட்டது',fill:'இதை நிரப்பவும்',nicBad:'சரியான அடையாள அட்டை எண்ணை உள்ளிடவும்',dup:'இதே போன்ற பெயர்கள் ஏற்கனவே பதிவில் உள்ளன:'},
+si:{title:'ව්‍යාපාර ලියාපදිංචිය',newReg:'නව ව්‍යාපාරයක් ලියාපදිංචි කරන්න',newRegD:'තනි හිමිකරු හෝ හවුල් ව්‍යාපාරය. මිනිත්තු 10 ක් පමණ.',track:'මගේ අයදුම්පත සොයන්න',trackD:'ඔබගේ අයදුම්පත දැන් කොතැනද බලන්න.',renew:'ලියාපදිංචිය අලුත් කරන්න',renewD:'කල් ඉකුත් වීමට පෙර අලුත් කරන්න.',
+ s1:'ව්‍යාපාරය',s2:'හිමිකරුවන්',s3:'ලේඛන',s4:'සමාලෝචනය සහ ගාස්තුව',type:'ව්‍යාපාර වර්ගය',sole:'තනි හිමිකරු',part:'හවුල් ව්‍යාපාරය',bname:'ව්‍යාපාර නාමය',nature:'ව්‍යාපාරයේ ස්වභාවය',cat:'කාණ්ඩය',addr:'ව්‍යාපාර ලිපිනය (ප්‍රධාන ස්ථානය)',gn:'ග්‍රාම නිලධාරී වසම',start:'ආරම්භ කළ දිනය',cap:'ප්‍රාග්ධනය (රු.)',emp:'සේවක සංඛ්‍යාව',phone:'ජංගම දුරකථන අංකය',email:'විද්‍යුත් තැපෑල (අත්‍යවශ්‍ය නැත)',
+ owner:'හිමිකරු',partner:'හවුල්කරු',fname:'සම්පූර්ණ නම (හැඳුනුම්පතේ පරිදි)',nic:'ජාතික හැඳුනුම්පත් අංකය',raddr:'පදිංචි ලිපිනය',occ:'වෙනත් රැකියාව (ඇත්නම්)',addP:'තවත් හවුල්කරුවෙකු එක් කරන්න',rm:'ඉවත් කරන්න',
+ up:'උඩුගත කරන්න',chg:'වෙනස් කරන්න',req:'අනිවාර්යයි',opt:'අදාළ නම්',next:'ඊළඟ',back:'ආපසු',submit:'අයදුම්පත ඉදිරිපත් කරන්න',fee:'ලියාපදිංචි ගාස්තුව',pay:'ඔබ ගෙවන්නේ කෙසේද?',payC:'ප්‍රාදේශීය ලේකම් කාර්යාල කවුන්ටරයේ',payO:'දැන් මාර්ගගතව ගෙවන්න (නිදර්ශන)',
+ decl:'ඉහත විස්තර නිවැරදි බව තහවුරු කරමි.',done:'අයදුම්පත ලැබුණි',ref:'ඔබගේ යොමු අංකය',keep:'මෙම අංකය තබා ගන්න. එමගින් අයදුම්පත සොයා බැලිය හැක.',home:'මුලට',enterRef:'යොමු අංකය',check:'බලන්න',regNo:'ලියාපදිංචි අංකය',valid:'වලංගු දිනය',renewBtn:'ගෙවා අලුත් කරන්න',notFound:'එම අංකයට වාර්තාවක් නැත.',
+ Submitted:'ඉදිරිපත් කළා',WithGN:'ග්‍රාම නිලධාරී පරීක්ෂාව',ReadyforDS:'ප්‍රාදේශීය ලේකම් අනුමැතියට',Approved:'අනුමතයි, සහතිකය සූදානම්',Returned:'නිවැරදි කිරීමට ආපසු',Rejected:'ප්‍රතික්ෂේපිතයි',fill:'මෙය පුරවන්න',nicBad:'නිවැරදි හැඳුනුම්පත් අංකයක් ඇතුළත් කරන්න',dup:'සමාන නම් දැනටමත් ලියාපදිංචි වී ඇත:'}};
+let L='en';const t=k=>T[L][k]??T.en[k]??k;
+
+/* ---------- demo data ---------- */
+const mk=(i,o)=>Object.assign({ref:'APP-2026-'+String(1040+i).padStart(5,'0'),type:'sole',employees:2,capital:300000,phone:'077 123 45'+String(10+i),email:'',docs:{nic:1,gnc:1,prem:1,tl:1,photo:1},ver:{},history:[],gnReport:null,paid:true,payMode:'counter'},o);
+const SEED=()=>[
+ mk(1,{name:'Sea Breeze Bakery',nature:'Bakery products and short eats',cat:'Restaurant / food',addr:'No. 12, Main Street, Trincomalee',gn:'Orr\'s Hill',start:'2026-11-02',owners:[{name:'K. Tharshini (demo)',nic:'199258301234',addr:'45, Orr\'s Hill Road',occ:''}],status:'Submitted',sub:'2026-12-26'}),
+ mk(2,{name:'Uppuveli Dive & Tours',nature:'Diving trips and tour bookings',cat:'Tourism / guest house',addr:'Beach Road, Uppuveli',gn:'Uppuveli',start:'2026-10-15',type:'partnership',owners:[{name:'M. Rizwan (demo)',nic:'198812345678',addr:'Uppuveli'},{name:'S. Perera (demo)',nic:'901234567V',addr:'Abayapura'}],docs:{nic:1,gnc:1,prem:1,tl:1,photo:1,pdeed:1},status:'Submitted',sub:'2026-12-27'}),
+ mk(3,{name:'Lanka Mobile Point',nature:'Mobile phones, accessories, repairs',cat:'Mobile & electronics',addr:'22, Central Road, Trincomalee',gn:'Linganagar',start:'2026-09-01',owners:[{name:'A. Niroshan (demo)',nic:'199533301122',addr:'Linganagar'}],status:'With GN',sub:'2026-12-20',ver:{nic:1,gnc:1,prem:1,tl:1,photo:1}}),
+ mk(4,{name:'Amma Textiles',nature:'Sarees and ready-made clothes',cat:'Textiles / tailoring',addr:'8, Dockyard Road',gn:'Sivapuri',start:'2026-08-20',owners:[{name:'R. Kalaiselvi (demo)',nic:'197845601987',addr:'Sivapuri'}],status:'Ready for DS',sub:'2026-12-15',ver:{nic:1,gnc:1,prem:1,tl:1,photo:1},gnReport:{exists:'Yes',match:'Yes',obj:'None',rem:'Shop running, name board up.',by:'GN Sivapuri (demo)',d:'2026-12-22'}}),
+ mk(5,{name:'Green Leaf Grocery',nature:'Groceries and vegetables',cat:'Grocery',addr:'3rd Cross Street',gn:'Arasady',start:'2026-07-01',owners:[{name:'P. Sanjay (demo)',nic:'200012304567',addr:'Arasady'}],status:'Returned',sub:'2026-12-10',ret:'Trade licence copy is not clear. Please upload a clearer copy.'}),
+ mk(6,{name:'Trinco Hardware Centre',nature:'Building materials and hardware',cat:'Hardware',addr:'55, Kandy Road',gn:'Varothayanagar',start:'2024-03-10',owners:[{name:'S. Mohan (demo)',nic:'197512309876',addr:'Varothayanagar'}],status:'Approved',sub:'2026-01-05',regNo:'TG/BR/2026/0142',issued:'2026-01-20',exp:'2027-01-19'}),
+ mk(7,{name:'Star Beauty Salon',nature:'Hair and beauty services',cat:'Salon / beauty',addr:'14, Inner Harbour Road',gn:'Abayapura',start:'2023-05-01',owners:[{name:'N. Dilani (demo)',nic:'199367812345',addr:'Abayapura'}],status:'Approved',sub:'2024-01-03',regNo:'TG/BR/2024/0031',issued:'2024-01-15',exp:'2025-01-14'}),
+ mk(8,{name:'Harbour View Restaurant',nature:'Restaurant and take-away',cat:'Restaurant / food',addr:'Fort Frederick Road',gn:'Orr\'s Hill',start:'2025-02-01',owners:[{name:'J. Fernando (demo)',nic:'198523409876',addr:'Orr\'s Hill'}],status:'Approved',sub:'2026-03-02',regNo:'TG/BR/2026/0057',issued:'2026-03-12',exp:'2027-03-11'}),
+ mk(9,{name:'Smart Fix Electronics',nature:'TV and appliance repairs',cat:'Repair / service',addr:'7, Post Office Road',gn:'Linganagar',start:'2025-06-01',owners:[{name:'V. Kumaran (demo)',nic:'199012398765',addr:'Linganagar'}],status:'Approved',sub:'2026-06-01',regNo:'TG/BR/2026/0098',issued:'2026-06-10',exp:'2027-06-09'}),
+ mk(10,{name:'Sea Breeze Fish Stall',nature:'Fresh fish sales',cat:'Fisheries',addr:'Market Complex, Stall 4',gn:'Mudaliyar Kudiyiruppu',start:'2025-09-01',owners:[{name:'I. Hassan (demo)',nic:'198734509871',addr:'Mudaliyar Kudiyiruppu'}],status:'Approved',sub:'2026-09-03',regNo:'TG/BR/2026/0121',issued:'2026-09-15',exp:'2027-09-14'}),
+ mk(11,{name:'Uppuveli Guest Rooms',nature:'Guest house, 4 rooms',cat:'Tourism / guest house',addr:'Alles Garden, Uppuveli',gn:'Uppuveli',start:'2025-12-01',owners:[{name:'D. Wijesinghe (demo)',nic:'199145601234',addr:'Uppuveli'}],status:'Approved',sub:'2026-11-20',regNo:'TG/BR/2026/0139',issued:'2026-12-01',exp:'2027-11-30'})
+].map(a=>{a.history=[{d:a.sub,by:'Applicant',a:'Application submitted online'}];if(a.status!=='Submitted'&&a.status!=='Returned')a.history.push({d:a.sub,by:'Subject Officer',a:'Documents verified, sent to GN'});if(a.gnReport)a.history.push({d:a.gnReport.d,by:a.gnReport.by,a:'Field report submitted'});if(a.status==='Approved'){a.history.push({d:a.issued,by:'Divisional Secretary',a:'Approved, certificate '+a.regNo+' issued'})}if(a.status==='Returned')a.history.push({d:'2026-12-12',by:'Subject Officer',a:'Returned: '+a.ret});return a});
+
+const KEY='dsbr-proto-v1';let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.apps)S={apps:SEED(),seq:142};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- name similarity ---------- */
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!['the','and','pvt','ltd','&','centre','center','shop','stores'].includes(w));
+const similar=(name,skip)=>{const a=norm(name);if(!a.length)return[];return S.apps.filter(x=>x!==skip&&x.status==='Approved').map(x=>{const b=norm(x.name);const c=a.filter(w=>b.includes(w)).length;return{x,s:c/Math.max(a.length,b.length)}}).filter(o=>o.s>=.34).sort((p,q)=>q.s-p.s).slice(0,3)};
+
+/* ---------- navigation ---------- */
+const show=v=>{$$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='public')pub('home');if(v==='staff')staff(sv);if(v==='overview')overview();scrollTo({top:0})};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();show(g.dataset.go)}const tr=e.target.closest('[data-try]');if(tr){e.preventDefault();$('#vIn').value=tr.dataset.try;verify()}});
+
+/* ---------- overview ---------- */
+function overview(){
+ const F=[['Applicant applies online','Form in Tamil, Sinhala or English, documents uploaded from a phone'],['Counter check','Subject Officer ticks the document checklist or returns it with a reason'],['Grama Niladhari report','GN visits the premises and files the field report on the system'],['Name check','System flags similar business names already registered'],['Divisional Secretary approves','One click, with every document and report on one screen'],['QR certificate & register','Certificate issued, business added to the searchable register']];
+ $('#flow').innerHTML=F.map((f,i)=>`<div class="fstep rv" style="transition-delay:${i*70}ms"><b>${i+1}</b><div><strong>${f[0]}</strong><small>${f[1]}</small></div></div>`).join('');
+ const ap=S.apps.filter(a=>a.status==='Approved').length,pend=S.apps.filter(a=>!['Approved','Rejected'].includes(a.status)).length;
+ $('#bandStats').innerHTML=[[ap,'businesses in the demo register'],[pend,'applications in progress'],[3,'languages for applicants'],[6,'steps, all on one screen']].map(x=>`<div style="position:relative"><div class="n" data-c="${x[0]}">0</div><div style="opacity:.85">${x[1]}</div></div>`).join('');
+ $('#trust').innerHTML=[['24/7','apply any time'],['QR','verifiable certificates'],['1','searchable register']].map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('');
+ $('#cmp').innerHTML=[['Getting the form','Visit the office, collect a paper form','Apply online any time, from a phone'],['Documents','Photocopies, often missing, extra visits','Upload once; checklist shows what is missing'],['Status','Phone calls or visits to ask','Track with a reference number, SMS updates'],['GN report','Paper report sent by hand','GN files the report on the system'],['Duplicate names','Search through registers by hand','Automatic similar-name check'],['Finding a record','Search physical files','Search by name, NIC, GN division or number in seconds'],['Renewals','Owner must remember; office cannot follow up','Expiry list and reminders'],['Reports','Counted by hand','Live counts by GN division, category and month']].map(r=>`<tr><td><b>${r[0]}</b></td><td class="mut">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+ $('#roles').innerHTML=[['Applicant','Business owner or partner. Applies, uploads documents, pays, tracks and renews.'],['Subject Officer','Checks documents at the counter or online, sends to GN, returns incomplete files.'],['Grama Niladhari','Visits the premises and records the field report.'],['Divisional Secretary','Approves or rejects, sees dashboard and reports.'],['Public / banks','Verify a certificate by its number or QR code.']].map((r,i)=>`<div class="card rv" style="transition-delay:${i*60}ms"><h3>${r[0]}</h3><p class="mut" style="margin:0">${r[1]}</p></div>`).join('');
+ reveal();
+}
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const count=el=>{const to=+el.dataset.c;if(RM||!to){el.textContent=to;return}let t0=null;const step=t=>{if(t0===null)t0=t;const p=Math.min(1,(t-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');e.target.querySelectorAll('[data-c]').forEach(count);io.unobserve(e.target)}}),{threshold:.12}):null;
+function reveal(){$$('.rv:not(.in)').forEach(el=>{if(io)io.observe(el);else{el.classList.add('in');el.querySelectorAll('[data-c]').forEach(count)}})}
+
+/* ---------- applicant portal ---------- */
+let D=null,step=1;
+const blank=()=>({type:'sole',name:'',nature:'',cat:'',addr:'',gn:'',start:'',capital:'',employees:'',phone:'',email:'',owners:[{name:'',nic:'',addr:'',occ:''}],docs:{},payMode:'counter',decl:false});
+function langBar(){$('#lang').innerHTML=[['en','English'],['ta','தமிழ்'],['si','සිංහල']].map(([k,n])=>`<button data-l="${k}" aria-pressed="${k===L}" class="${k}">${n}</button>`).join('');$('#pTitle').textContent=t('title');$('#v-public').className='view on '+(L==='en'?'':L)}
+$('#lang').onclick=e=>{const b=e.target.closest('button');if(!b)return;L=b.dataset.l;pub(cur)};
+let cur='home';
+function pub(p){cur=p;langBar();const B=$('#pBody');
+ if(p==='home'){B.innerHTML=`<div class="big"><button data-p="new"><span class="ic">+</span><b>${t('newReg')}</b><span class="mut">${t('newRegD')}</span></button><button data-p="track"><span class="ic">&#8634;</span><b>${t('track')}</b><span class="mut">${t('trackD')}</span></button><button data-p="renew"><span class="ic">&#10227;</span><b>${t('renew')}</b><span class="mut">${t('renewD')}</span></button></div><p class="hint" style="margin-top:16px">Tamil and Sinhala text in this prototype are draft translations.</p>`;B.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;if(b.dataset.p==='new'){D=D||blank();step=1}pub(b.dataset.p)};return}
+ B.onclick=null;
+ if(p==='new')return wiz();
+ if(p==='track'){B.innerHTML=`<div class="card" style="max-width:640px"><label for="tr">${t('enterRef')}</label><div class="row"><input id="tr" placeholder="APP-2026-01044" style="flex:1 1 200px"><button class="btn p" id="trb">${t('check')}</button></div><p class="hint" style="margin-top:8px">Demo: APP-2026-01043, APP-2026-01044, APP-2026-01045</p><div id="tro"></div><div style="margin-top:16px"><button class="btn" id="hb">${t('back')}</button></div></div>`;$('#hb').onclick=()=>pub('home');const go=()=>{const a=S.apps.find(x=>x.ref.toLowerCase()===$('#tr').value.trim().toLowerCase());$('#tro').innerHTML=a?trackView(a):`<p class="err">${t('notFound')}</p>`;const rb=$('#resub');if(rb)rb.onclick=()=>{a.status='Submitted';a.docs.tl=1;a.history.push({d:today(),by:'Applicant',a:'Corrected document uploaded, resubmitted'});save();go();toast('Resubmitted')}};$('#trb').onclick=go;$('#tr').onkeydown=e=>{if(e.key==='Enter')go()};return}
+ if(p==='renew'){B.innerHTML=`<div class="card" style="max-width:640px"><label for="rn">${t('regNo')}</label><div class="row"><input id="rn" placeholder="TG/BR/2024/0031" style="flex:1 1 200px"><button class="btn p" id="rnb">${t('check')}</button></div><p class="hint" style="margin-top:8px">Demo: TG/BR/2024/0031 (expired), TG/BR/2026/0142</p><div id="rno"></div><div style="margin-top:16px"><button class="btn" id="hb">${t('back')}</button></div></div>`;$('#hb').onclick=()=>pub('home');const go=()=>{const a=S.apps.find(x=>x.regNo&&x.regNo.toLowerCase()===$('#rn').value.trim().toLowerCase());if(!a){$('#rno').innerHTML=`<p class="err">${t('notFound')}</p>`;return}const exp=a.exp<today();$('#rno').innerHTML=`<div class="${exp?'badbox':'okbox'}" style="margin-top:14px"><b>${esc(a.name)}</b><div>${t('valid')}: ${fmtD(a.exp)} ${exp?'(expired)':''}</div><div>${t('fee')}: ${rs(CFG.fee.renew)}</div><button class="btn p" id="rnp" style="margin-top:10px">${t('renewBtn')}</button></div>`;$('#rnp').onclick=()=>{const d=new Date(Math.max(new Date(a.exp),new Date()));d.setFullYear(d.getFullYear()+CFG.validityYears);a.exp=d.toISOString().slice(0,10);a.history.push({d:today(),by:'Applicant',a:'Renewed online, paid '+rs(CFG.fee.renew)});save();toast('Renewed (demo payment)');go()}};$('#rnb').onclick=go;return}
+}
+function trackView(a){const k=a.status.replace(/ /g,'');let idx=ST.indexOf(a.status);
+ const steps=ST.map((s,i)=>`<li class="${a.status==='Returned'?(i===0?'c':''):(i<idx||a.status==='Approved'?'d':i===idx?'c':'')}"><b>${t(s.replace(/ /g,''))}</b></li>`).join('');
+ return `<div style="margin-top:16px"><div class="row"><b>${esc(a.name)}</b><span class="pill s-${k} sp">${t(k)}</span></div>${a.status==='Returned'?`<div class="badbox" style="margin:12px 0">${esc(a.ret)}<div style="margin-top:8px"><button class="btn p" id="resub">Upload corrected document and resubmit</button></div></div>`:''}${a.status==='Approved'?`<div class="okbox" style="margin:12px 0">${t('regNo')}: <b>${esc(a.regNo)}</b> · ${t('valid')}: ${fmtD(a.exp)}</div>`:''}<ol class="tl" style="margin-top:14px">${steps}</ol></div>`}
+
+function wiz(){const B=$('#pBody');const st=['s1','s2','s3','s4'];
+ let h=`<div class="card" style="max-width:820px"><div class="steps">${st.map((s,i)=>`<span class="${i+1===step?'on':i+1<step?'done':''}">${i+1}. ${t(s)}</span>`).join('')}</div><form id="wf" novalidate>`;
+ const inp=(k,lab,o={})=>`<div class="f"><label for="w_${k}">${lab}</label>${o.sel?`<select id="w_${k}" data-k="${k}"><option value="">—</option>${o.sel.map(x=>`<option ${D[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`:o.ta?`<textarea id="w_${k}" data-k="${k}">${esc(D[k])}</textarea>`:`<input id="w_${k}" data-k="${k}" type="${o.type||'text'}" ${o.im?`inputmode="${o.im}"`:''} value="${esc(D[k])}">`}<div class="err" id="e_${k}"></div></div>`;
+ if(step===1){h+=`<label>${t('type')}</label><div class="choice"><label><input type="radio" name="ty" value="sole" ${D.type==='sole'?'checked':''}>${t('sole')}</label><label><input type="radio" name="ty" value="partnership" ${D.type==='partnership'?'checked':''}>${t('part')}</label></div>`+inp('name',t('bname'))+`<div id="dupw"></div>`+inp('nature',t('nature'))+`<div class="grid g2">${inp('cat',t('cat'),{sel:CFG.cats})}${inp('gn',t('gn'),{sel:CFG.gn})}</div>`+inp('addr',t('addr'),{ta:1})+`<div class="grid g2">${inp('start',t('start'),{type:'date'})}${inp('phone',t('phone'),{type:'tel',im:'tel'})}${inp('capital',t('cap'),{im:'numeric'})}${inp('employees',t('emp'),{im:'numeric'})}</div>`+inp('email',t('email'),{type:'email'})}
+ if(step===2){h+=D.owners.map((o,i)=>`<div class="owner"><div class="row" style="margin-bottom:8px"><b>${D.type==='sole'?t('owner'):t('partner')+' '+(i+1)}</b>${i>0?`<button type="button" class="btn bad sp" data-rm="${i}">${t('rm')}</button>`:''}</div><div class="grid g2">${['name','nic'].map(k=>`<div class="f"><label for="o${i}${k}">${t(k==='name'?'fname':'nic')}</label><input id="o${i}${k}" data-o="${i}" data-ok="${k}" value="${esc(o[k])}"><div class="err" id="eo${i}${k}"></div></div>`).join('')}</div><div class="f"><label for="o${i}addr">${t('raddr')}</label><input id="o${i}addr" data-o="${i}" data-ok="addr" value="${esc(o.addr)}"><div class="err" id="eo${i}addr"></div></div><div class="f"><label for="o${i}occ">${t('occ')}</label><input id="o${i}occ" data-o="${i}" data-ok="occ" value="${esc(o.occ)}"></div></div>`).join('')+(D.type==='partnership'?`<button type="button" class="btn" id="addp">+ ${t('addP')}</button>`:'')}
+ if(step===3){h+=DOCS.filter(d=>!d.part||D.type==='partnership').map(d=>{const f=D.docs[d.k];const r=d.req||(d.part&&D.type==='partnership');return`<div class="doc"><span class="tick ${f?'y':''}">${f?'✓':''}</span><div class="nm"><b>${esc(d[L]||d.en)}</b><div class="hint">${r?t('req'):t('opt')}${f?' · '+esc(f):''}</div></div><label class="btn" style="margin:0">${f?t('chg'):t('up')}<input type="file" data-doc="${d.k}" accept="image/*,.pdf"></label></div>`}).join('')+`<div class="err" id="e_docs"></div><p class="hint" style="margin-top:12px">Photos from a phone camera or PDF scans. Files stay in your browser in this prototype.</p>`}
+ if(step===4){const fee=CFG.fee[D.type==='sole'?'sole':'partnership'];h+=`<dl class="kv"><dt>${t('type')}</dt><dd>${t(D.type==='sole'?'sole':'part')}</dd><dt>${t('bname')}</dt><dd>${esc(D.name)}</dd><dt>${t('nature')}</dt><dd>${esc(D.nature)}</dd><dt>${t('gn')}</dt><dd>${esc(D.gn)}</dd><dt>${t('addr')}</dt><dd>${esc(D.addr)}</dd><dt>${t('s2')}</dt><dd>${D.owners.map(o=>esc(o.name)+' ('+esc(o.nic)+')').join('<br>')}</dd><dt>${t('s3')}</dt><dd>${Object.keys(D.docs).length} files</dd></dl><div class="card" style="margin-top:16px;background:var(--sf2)"><div class="row"><b>${t('fee')}</b><b class="sp num">${rs(fee)}</b></div><p class="hint" style="margin:4px 0 0">Sample fee. The DS office sets the real amount.</p></div><label style="margin-top:16px">${t('pay')}</label><div class="choice"><label><input type="radio" name="pm" value="counter" ${D.payMode==='counter'?'checked':''}>${t('payC')}</label><label><input type="radio" name="pm" value="online" ${D.payMode==='online'?'checked':''}>${t('payO')}</label></div><label style="font-weight:500;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="decl" style="width:22px;min-height:22px" ${D.decl?'checked':''}>${t('decl')}</label><div class="err" id="e_decl"></div>`}
+ h+=`<div class="row sticky">${step>1?`<button type="button" class="btn" id="wb">${t('back')}</button>`:`<button type="button" class="btn" id="wh">${t('home')}</button>`}<button class="btn p sp" id="wn">${step<4?t('next'):t('submit')}</button></div></form></div>`;
+ B.innerHTML=h;
+ const f=$('#wf');
+ f.oninput=e=>{const x=e.target;if(x.dataset.k)D[x.dataset.k]=x.value;if(x.dataset.o)D.owners[x.dataset.o][x.dataset.ok]=x.value;if(x.name==='ty'){D.type=x.value;if(D.type==='partnership'&&D.owners.length<2)D.owners.push({name:'',nic:'',addr:'',occ:''});if(D.type==='sole')D.owners=D.owners.slice(0,1)}if(x.name==='pm')D.payMode=x.value;if(x.id==='decl')D.decl=x.checked;if(x.dataset.k==='name')dupCheck()};
+ f.onchange=e=>{const x=e.target;if(x.dataset.doc&&x.files[0]){D.docs[x.dataset.doc]=x.files[0].name;wiz()}if(x.dataset.k)D[x.dataset.k]=x.value};
+ f.onclick=e=>{const r=e.target.closest('[data-rm]');if(r){D.owners.splice(+r.dataset.rm,1);wiz()}if(e.target.id==='addp'){D.owners.push({name:'',nic:'',addr:'',occ:''});wiz()}if(e.target.id==='wb'){step--;wiz()}if(e.target.id==='wh')pub('home')};
+ f.onsubmit=e=>{e.preventDefault();if(!valid())return;if(step<4){step++;wiz();scrollTo({top:0})}else submit()};
+ if(step===1)dupCheck();
+}
+function dupCheck(){const w=$('#dupw');if(!w)return;const m=D.name.trim().length>2?similar(D.name):[];w.innerHTML=m.length?`<div class="note" style="margin:-6px 0 14px">${t('dup')} ${m.map(o=>`<b>${esc(o.x.name)}</b>`).join(', ')}</div>`:''}
+function valid(){let ok=true;const er=(id,m)=>{const e=$('#'+id);if(e)e.textContent=m;if(m)ok=false};
+ const nicOk=s=>/^(\d{9}[vVxX]|\d{12})$/.test(s.trim());
+ if(step===1)['name','nature','cat','gn','addr','start','phone'].forEach(k=>er('e_'+k,D[k]&&String(D[k]).trim()?'':t('fill')));
+ if(step===2)D.owners.forEach((o,i)=>{er(`eo${i}name`,o.name.trim()?'':t('fill'));er(`eo${i}nic`,nicOk(o.nic)?'':t('nicBad'));er(`eo${i}addr`,o.addr.trim()?'':t('fill'))});
+ if(step===3){const miss=DOCS.filter(d=>(d.req||(d.part&&D.type==='partnership'))&&!D.docs[d.k]);er('e_docs',miss.length?t('fill')+': '+miss.map(d=>d[L]||d.en).join(', '):'')}
+ if(step===4)er('e_decl',D.decl?'':t('fill'));
+ if(!ok){const e=[...document.querySelectorAll('.err')].find(x=>x.textContent);e?.previousElementSibling?.focus?.()}
+ return ok}
+function submit(){const n=S.apps.length+1040+1;const a=Object.assign({},D,{ref:'APP-2026-'+String(n).padStart(5,'0'),status:'Submitted',sub:today(),ver:{},history:[{d:today(),by:'Applicant',a:'Application submitted online'+(D.payMode==='online'?', fee paid online':'')}],paid:D.payMode==='online',capital:+D.capital||0,employees:+D.employees||0});delete a.decl;S.apps.unshift(a);save();D=null;
+ $('#pBody').innerHTML=`<div class="card" style="max-width:640px;text-align:center"><div class="tick y" style="width:64px;height:64px;font-size:30px;margin:0 auto 12px">✓</div><h2>${t('done')}</h2><p class="mut">${t('ref')}</p><p style="font-size:28px;font-weight:700;font-variant-numeric:tabular-nums">${a.ref}</p><p class="mut">${t('keep')}</p><div class="row" style="justify-content:center"><button class="btn p" id="gt">${t('track')}</button><button class="btn" id="gs">See it in the DS office inbox</button></div></div>`;
+ $('#gt').onclick=()=>{pub('track');$('#tr').value=a.ref;$('#trb').click()};$('#gs').onclick=()=>{sv='inbox';show('staff')}}
+
+/* ---------- staff ---------- */
+let sv='dash',filt='All',q='';
+const role=()=>$('#role').value;
+const RN={so:'Subject Officer',gn:'Grama Niladhari',ds:'Divisional Secretary'};
+$('#role').onchange=()=>{staff(sv);toast('Signed in as '+RN[role()])};
+function staff(v){sv=v;const tabs=[['dash','Dashboard'],['inbox','Applications'],['reg','Business register'],['renew','Renewals due'],['rep','Reports'],['set','Settings']];
+ $('#side').innerHTML=tabs.map(([k,n])=>`<button data-s="${k}" aria-current="${k===v}">${n}${k==='inbox'?` <span class="pill s-Submitted" style="margin-inline-start:6px">${myQueue().length}</span>`:''}</button>`).join('');
+ $('#side').onclick=e=>{const b=e.target.closest('button');if(b)staff(b.dataset.s)};
+ ({dash,inbox,reg,renew:renewS,rep,set})[v]()}
+const myQueue=()=>S.apps.filter(a=>({so:['Submitted'],gn:['With GN'],ds:['Ready for DS']})[role()].includes(a.status));
+function dash(){const A=S.apps,c=s=>A.filter(a=>a.status===s).length;const exp=A.filter(a=>a.status==='Approved'&&a.exp<today()).length;
+ const k=[['Waiting at counter',c('Submitted')],['With Grama Niladhari',c('With GN')],['Waiting for DS approval',c('Ready for DS')],['Registered businesses',c('Approved')]];
+ $('#sBody').innerHTML=`<div class="card" style="margin-bottom:16px;background:var(--priSoft);border-color:transparent"><b>${myQueue().length} application${myQueue().length===1?'':'s'} waiting for you</b> as ${RN[role()]}. <a href="#" id="toInbox">Open applications</a></div><div class="grid g4" style="margin-bottom:16px">${k.map(x=>`<div class="card kpi"><div class="n">${x[1]}</div><div class="mut">${x[0]}</div></div>`).join('')}</div><div class="grid g2"><div class="card"><h3>Registered by GN division</h3><div class="bars">${bars(groupBy(A.filter(a=>a.status==='Approved'),'gn'))}</div></div><div class="card"><h3>Needs attention</h3><p>${exp} registration${exp===1?'':'s'} expired, not renewed.</p><p>${c('Returned')} application${c('Returned')===1?'':'s'} returned to applicants, waiting for corrections.</p><button class="btn" id="toRen">See renewals due</button></div></div>`;
+ $('#toInbox').onclick=e=>{e.preventDefault();staff('inbox')};$('#toRen').onclick=()=>staff('renew')}
+const groupBy=(arr,k)=>{const m={};arr.forEach(a=>m[a[k]]=(m[a[k]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+const bars=g=>{const mx=Math.max(1,...g.map(x=>x[1]));return g.map(([n,v],i)=>`<div><span>${esc(n)}</span><i style="width:${v/mx*100}%;animation-delay:${i*40}ms"></i><span class="num">${v}</span></div>`).join('')||'<p class="mut">No data</p>'};
+function inbox(){const F=['Mine','All','Submitted','With GN','Ready for DS','Returned','Approved'];
+ let list=S.apps.filter(a=>a.status!=='Approved'||filt==='Approved'||filt==='All');
+ if(filt==='Mine')list=myQueue();else if(filt!=='All')list=S.apps.filter(a=>a.status===filt);
+ if(q)list=list.filter(a=>(a.name+a.ref+a.owners.map(o=>o.name+o.nic).join()).toLowerCase().includes(q.toLowerCase()));
+ $('#sBody').innerHTML=`<div class="row" style="margin-bottom:12px"><input id="sq" placeholder="Search name, reference, owner or NIC" value="${esc(q)}" style="flex:1 1 260px"></div><div class="chips">${F.map(x=>`<button data-f="${x}" aria-pressed="${x===filt}">${x==='Mine'?'My queue ('+myQueue().length+')':x}</button>`).join('')}</div><div class="card" style="padding:4px 16px">${list.length?`<table class="tbl stack"><thead><tr><th>Reference</th><th>Business</th><th>GN division</th><th>Submitted</th><th>Status</th></tr></thead><tbody>${list.map(a=>`<tr class="click" data-r="${a.ref}" tabindex="0"><td class="num" style="text-align:start">${a.ref}</td><td><b>${esc(a.name)}</b><div class="hint">${esc(a.owners[0].name)}${a.owners.length>1?' +'+(a.owners.length-1):''}</div></td><td>${esc(a.gn)}</td><td>${fmtD(a.sub)}</td><td><span class="pill s-${a.status.replace(/ /g,'')}">${a.status}</span></td></tr>`).join('')}</tbody></table>`:`<p class="mut" style="padding:16px 0">No applications here. <a href="#" id="clr">Show all</a></p>`}</div>`;
+ $('#sq').oninput=e=>{q=e.target.value;clearTimeout(window._t);window._t=setTimeout(()=>{inbox();const s=$('#sq');s.focus();s.setSelectionRange(s.value.length,s.value.length)},300)};
+ $('.chips').onclick=e=>{const b=e.target.closest('button');if(b){filt=b.dataset.f;inbox()}};
+ const c=$('#clr');if(c)c.onclick=e=>{e.preventDefault();filt='All';q='';inbox()};
+ $$('tr[data-r]').forEach(r=>{r.onclick=()=>openApp(r.dataset.r);r.onkeydown=e=>{if(e.key==='Enter')openApp(r.dataset.r)}})}
+
+function openApp(ref){const a=S.apps.find(x=>x.ref===ref);const R=role();
+ const docs=DOCS.filter(d=>a.docs[d.k]||d.req);const canVer=R==='so'&&a.status==='Submitted';
+ const allVer=DOCS.filter(d=>d.req||(d.part&&a.type==='partnership')).every(d=>a.ver[d.k]);
+ const sim=similar(a.name,a);
+ let act='';
+ if(R==='so'&&a.status==='Submitted')act=`<div class="f"><label for="rr">Reason (only if returning to applicant)</label><input id="rr" placeholder="e.g. Trade licence copy not clear"></div><div class="row"><button class="btn p" id="toGN" ${allVer?'':'disabled'}>Send to Grama Niladhari</button><button class="btn bad" id="ret">Return to applicant</button></div>${allVer?'':'<p class="hint">Tick every required document to send it on.</p>'}`;
+ else if(R==='gn'&&a.status==='With GN')act=`<h3>Field report</h3><div class="grid g2"><div class="f"><label for="g1">Premises exists at the address?</label><select id="g1"><option>Yes</option><option>No</option></select></div><div class="f"><label for="g2">Business matches the application?</label><select id="g2"><option>Yes</option><option>No</option></select></div></div><div class="f"><label for="g3">Objections from neighbours</label><select id="g3"><option>None</option><option>Yes, noted in remarks</option></select></div><div class="f"><label for="g4">Remarks</label><textarea id="g4">Business is running at the given address.</textarea></div><button class="btn p" id="gnSub">Submit field report</button>`;
+ else if(R==='ds'&&a.status==='Ready for DS')act=`<div class="row"><button class="btn ok" id="appr">Approve and issue certificate</button><button class="btn bad" id="rej">Reject</button></div><div class="f" style="margin-top:12px"><label for="rjr">Reason (only if rejecting)</label><input id="rjr"></div>`;
+ else if(a.status==='Approved')act=`<button class="btn p" id="cert">View certificate</button>`;
+ else act=`<p class="mut">No action for ${RN[R]} at this stage. Switch the role at the top to continue the demo.</p>`;
+ const who={Submitted:'Subject Officer','With GN':'Grama Niladhari','Ready for DS':'Divisional Secretary'}[a.status];
+ $('#dT').textContent=a.name+' · '+a.ref;
+ $('#dB').innerHTML=`<div class="row" style="margin-bottom:12px"><span class="pill s-${a.status.replace(/ /g,'')}">${a.status}</span>${who?`<span class="hint">Next: ${who}</span>`:''}${a.regNo?`<span class="hint">${a.regNo}, valid until ${fmtD(a.exp)}</span>`:''}</div>
+ <div class="grid g2"><div><h3>Business</h3><dl class="kv"><dt>Type</dt><dd>${a.type==='sole'?'Sole proprietor':'Partnership'}</dd><dt>Nature</dt><dd>${esc(a.nature)}</dd><dt>Category</dt><dd>${esc(a.cat)}</dd><dt>Address</dt><dd>${esc(a.addr)}</dd><dt>GN division</dt><dd>${esc(a.gn)}</dd><dt>Started</dt><dd>${fmtD(a.start)}</dd><dt>Fee</dt><dd>${rs(CFG.fee[a.type==='sole'?'sole':'partnership'])} · ${a.paid?'Paid':'To pay at counter'}</dd></dl></div>
+ <div><h3>Owner${a.owners.length>1?'s':''}</h3>${a.owners.map(o=>`<div style="margin-bottom:8px"><b>${esc(o.name)}</b><div class="hint">NIC ${esc(o.nic)} · ${esc(o.addr)}</div></div>`).join('')}
+ <h3 style="margin-top:12px">Name check</h3>${sim.length?`<div class="note">Similar registered names: ${sim.map(o=>`<b>${esc(o.x.name)}</b> (${o.x.regNo})`).join(', ')}</div>`:'<div class="okbox">No similar registered names.</div>'}</div></div>
+ <h3 style="margin-top:18px">Documents</h3>${docs.map(d=>`<div class="doc"><span class="tick ${a.ver[d.k]?'y':''}">${a.ver[d.k]?'✓':''}</span><div class="nm">${esc(d.en)}<div class="hint">${a.docs[d.k]?(typeof a.docs[d.k]==='string'?esc(a.docs[d.k]):'Uploaded'):'Missing'}</div></div>${canVer?`<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:500"><input type="checkbox" data-v="${d.k}" ${a.ver[d.k]?'checked':''} style="width:22px;min-height:22px"> Verified</label>`:''}</div>`).join('')}
+ ${a.gnReport?`<h3 style="margin-top:18px">Grama Niladhari report</h3><dl class="kv"><dt>Premises exists</dt><dd>${esc(a.gnReport.exists)}</dd><dt>Business matches</dt><dd>${esc(a.gnReport.match)}</dd><dt>Objections</dt><dd>${esc(a.gnReport.obj)}</dd><dt>Remarks</dt><dd>${esc(a.gnReport.rem)}</dd><dt>By</dt><dd>${esc(a.gnReport.by)}, ${fmtD(a.gnReport.d)}</dd></dl>`:''}
+ <div class="card" style="margin-top:18px;background:var(--sf2)">${act}</div>
+ <h3 style="margin-top:18px">Audit trail</h3><ol class="tl">${a.history.map(h=>`<li class="d"><b>${esc(h.a)}</b><div class="hint">${esc(h.by)} · ${fmtD(h.d)}</div></li>`).join('')}</ol>`;
+ const dlg=$('#dlg');if(!dlg.open)dlg.showModal();
+ const log=(by,txt)=>a.history.push({d:today(),by,a:txt});
+ const done=m=>{save();toast(m);openApp(ref);staff(sv)};
+ $$('[data-v]').forEach(c=>c.onchange=()=>{a.ver[c.dataset.v]=c.checked?1:0;save();openApp(ref)});
+ const on=(id,fn)=>{const e=$('#'+id);if(e)e.onclick=fn};
+ on('toGN',()=>{a.status='With GN';log('Subject Officer','Documents verified, sent to GN '+a.gn);done('Sent to Grama Niladhari')});
+ on('ret',()=>{const r=$('#rr').value.trim();if(!r){$('#rr').focus();toast('Add a reason so the applicant knows what to fix');return}a.status='Returned';a.ret=r;log('Subject Officer','Returned: '+r);done('Returned to applicant. They get an SMS (in the real system).')});
+ on('gnSub',()=>{a.gnReport={exists:$('#g1').value,match:$('#g2').value,obj:$('#g3').value,rem:$('#g4').value,by:'GN '+a.gn,d:today()};a.status='Ready for DS';log('GN '+a.gn,'Field report submitted');done('Report sent to the Divisional Secretary')});
+ on('appr',()=>{S.seq=(S.seq||142)+1;const y=new Date().getFullYear();a.regNo=`TG/BR/${y}/${String(S.seq).padStart(4,'0')}`;a.issued=today();const d=new Date();d.setFullYear(d.getFullYear()+CFG.validityYears);d.setDate(d.getDate()-1);a.exp=d.toISOString().slice(0,10);a.status='Approved';log('Divisional Secretary','Approved, certificate '+a.regNo+' issued');save();toast('Approved. Certificate '+a.regNo+' issued');staff(sv);cert(a)});
+ on('rej',()=>{const r=$('#rjr').value.trim();if(!r){$('#rjr').focus();toast('Add a reason for rejecting');return}a.status='Rejected';a.ret=r;log('Divisional Secretary','Rejected: '+r);done('Rejected')});
+ on('cert',()=>cert(a));
+}
+$('#dX').onclick=()=>$('#dlg').close();
+
+function cert(a){$('#dT').textContent='Certificate · '+a.regNo;
+ $('#dB').innerHTML=`<div class="cert"><div class="wm">SAMPLE · PROTOTYPE · NOT VALID</div><h2>Certificate of Business Registration</h2><div style="font-size:14px">Divisional Secretariat, Town &amp; Gravets, Trincomalee</div><div class="bn">${esc(a.name)}</div><table><tr><td>Registration no.</td><td><b>${a.regNo}</b></td></tr><tr><td>Type</td><td>${a.type==='sole'?'Sole proprietorship':'Partnership'}</td></tr><tr><td>Nature of business</td><td>${esc(a.nature)}</td></tr><tr><td>Principal place</td><td>${esc(a.addr)}</td></tr><tr><td>Owner${a.owners.length>1?'s':''}</td><td>${a.owners.map(o=>esc(o.name)).join(', ')}</td></tr><tr><td>Issued</td><td>${fmtD(a.issued)}</td></tr><tr><td>Valid until</td><td>${fmtD(a.exp)}</td></tr></table><div class="q"><div id="qr"></div><div style="text-align:end;font-size:13px"><div style="border-top:1px solid #999;padding-top:4px;min-width:180px">Divisional Secretary<br>(digital approval)</div></div></div><div style="font-size:12px;margin-top:10px;color:#555">Scan the QR code or enter the number on the verify page to check this certificate.</div></div><div class="row" style="margin-top:14px"><button class="btn" id="cp">Copy verify text</button><span class="hint">In the real system this downloads as a PDF and is sent by SMS/email.</span></div>`;
+ const txt=`DS-BR VERIFY ${a.regNo} | ${a.name} | valid to ${a.exp}`;
+ try{const qr=qrcode(0,'M');qr.addData(txt);qr.make();$('#qr').innerHTML=qr.createSvgTag({cellSize:3,margin:2})}catch(e){$('#qr').innerHTML='<div style="width:110px;height:110px;border:2px dashed #999;display:grid;place-items:center;font-size:12px">QR</div>'}
+ $('#cp').onclick=()=>navigator.clipboard?.writeText(txt).then(()=>toast('Copied')).catch(()=>toast('Copy not allowed here'));
+ const dlg=$('#dlg');if(!dlg.open)dlg.showModal()}
+
+function reg(){const list=S.apps.filter(a=>a.status==='Approved'&&(!q||(a.name+a.regNo+a.gn+a.cat+a.owners.map(o=>o.name+o.nic).join()).toLowerCase().includes(q.toLowerCase())));
+ $('#sBody').innerHTML=`<div class="row" style="margin-bottom:12px"><input id="rq" placeholder="Search by name, registration no., NIC, GN division or category" value="${esc(q)}" style="flex:1 1 260px"></div><div class="card" style="padding:4px 16px"><table class="tbl stack"><thead><tr><th>Reg. no.</th><th>Business</th><th>Category</th><th>GN division</th><th>Valid until</th></tr></thead><tbody>${list.map(a=>`<tr class="click" data-r="${a.ref}" tabindex="0"><td>${a.regNo}</td><td><b>${esc(a.name)}</b><div class="hint">${esc(a.owners.map(o=>o.name).join(', '))}</div></td><td>${esc(a.cat)}</td><td>${esc(a.gn)}</td><td>${fmtD(a.exp)} ${a.exp<today()?'<span class="pill s-Rejected">Expired</span>':''}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">No match. Try another word.</td></tr>'}</tbody></table></div><p class="hint" style="margin-top:8px">${list.length} of ${S.apps.filter(a=>a.status==='Approved').length} registered businesses. The real register would include all old paper records after data entry.</p>`;
+ $('#rq').oninput=e=>{q=e.target.value;clearTimeout(window._t);window._t=setTimeout(()=>{reg();const s=$('#rq');s.focus();s.setSelectionRange(s.value.length,s.value.length)},300)};
+ $$('tr[data-r]').forEach(r=>{r.onclick=()=>openApp(r.dataset.r)})}
+
+function renewS(){const lim=new Date();lim.setDate(lim.getDate()+60);const L2=lim.toISOString().slice(0,10);
+ const list=S.apps.filter(a=>a.status==='Approved'&&a.exp<=L2).sort((a,b)=>a.exp.localeCompare(b.exp));
+ $('#sBody').innerHTML=`<div class="card"><h3>Expired or expiring in the next 60 days</h3><p class="mut">The real system sends an SMS reminder 30 days before expiry.</p><table class="tbl stack"><thead><tr><th>Business</th><th>Reg. no.</th><th>Expires</th><th>Status</th></tr></thead><tbody>${list.map(a=>`<tr><td><b>${esc(a.name)}</b></td><td>${a.regNo}</td><td>${fmtD(a.exp)}</td><td>${a.exp<today()?'<span class="pill s-Rejected">Expired</span>':'<span class="pill s-WithGN">Due soon</span>'}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Nothing due.</td></tr>'}</tbody></table></div>`}
+
+function rep(){const A=S.apps.filter(a=>a.status==='Approved');const m={};A.forEach(a=>{const k=a.issued.slice(0,7);m[k]=(m[k]||0)+1});
+ $('#sBody').innerHTML=`<div class="grid g2"><div class="card"><h3>By category</h3><div class="bars">${bars(groupBy(A,'cat'))}</div></div><div class="card"><h3>By month issued</h3><div class="bars">${bars(Object.entries(m).sort().map(([k,v])=>[fmtD(k+'-01').slice(2),v]))}</div></div><div class="card"><h3>All applications by status</h3><div class="bars">${bars(groupBy(S.apps,'status'))}</div></div><div class="card"><h3>Fees</h3><p class="kpi"><span class="n">${rs(A.length*CFG.fee.sole)}</span></p><p class="mut">Estimated from demo registrations at the sample fee. Exports to Excel/PDF in the real system.</p></div></div>`}
+
+function set(){$('#sBody').innerHTML=`<div class="grid g2"><div class="card"><h3>Fees (sample values)</h3><dl class="kv"><dt>Sole proprietor</dt><dd>${rs(CFG.fee.sole)}</dd><dt>Partnership</dt><dd>${rs(CFG.fee.partnership)}</dd><dt>Renewal</dt><dd>${rs(CFG.fee.renew)}</dd><dt>Validity</dt><dd>${CFG.validityYears} year</dd></dl><p class="hint">Set by the DS office to match the provincial rules.</p></div><div class="card"><h3>Required documents</h3><ul>${DOCS.map(d=>`<li>${esc(d.en)} ${d.req?'':'<span class="hint">(if applicable)</span>'}</li>`).join('')}</ul></div><div class="card"><h3>Users and roles</h3><p>Subject Officer, Grama Niladhari (one per GN division), Divisional Secretary, System Admin. Each sees only the steps they are allowed to act on, and every action goes into the audit trail.</p></div><div class="card"><h3>Demo data</h3><p class="mut">Put the demo back to its starting state.</p><button class="btn bad" id="rst">Reset demo data</button></div></div>`;
+ $('#rst').onclick=()=>{S={apps:SEED(),seq:142};save();filt='All';q='';toast('Demo data reset');staff('set')}}
+
+/* ---------- verify ---------- */
+function verify(){const v=$('#vIn').value.trim().toLowerCase();const a=S.apps.find(x=>x.regNo&&x.regNo.toLowerCase()===v);
+ $('#vOut').innerHTML=!a?`<div class="badbox"><b>Not found.</b> Check the number and try again.</div>`:a.exp<today()?`<div class="badbox"><b>Registered, but expired on ${fmtD(a.exp)}.</b><div>${esc(a.name)} · ${esc(a.addr)}</div></div>`:`<div class="okbox"><b>Valid registration</b><div style="font-size:20px;font-weight:700;margin:4px 0">${esc(a.name)}</div><div>${a.regNo} · valid until ${fmtD(a.exp)}</div><div class="mut">${esc(a.addr)}</div></div>`}
+$('#vBtn').onclick=verify;$('#vIn').onkeydown=e=>{if(e.key==='Enter')verify()};
+
+overview();
+}
+</script>
+</body>
+</html>

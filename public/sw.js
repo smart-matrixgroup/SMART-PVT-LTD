@@ -44,6 +44,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Firebase / fonts: never cached
   if (url.pathname.startsWith('/__/')) return;     // dev/analytics helpers
+  if (url.pathname.startsWith('/ds-portal/')) return; // standalone DS prototype page
 
   // SPA navigations — fresh page when online, cached shell when not.
   if (req.mode === 'navigate') {
