@@ -8,7 +8,7 @@ export const company = {
   description: "SMART Pvt Ltd is a technology and business solutions company providing software development, ERP & POS systems, website & mobile app development, along with accounting, tax and audit services — all under one roof.",
   mission: "To empower businesses with technology and professional services for a smarter future.",
   vision: "To be the most trusted and innovative business solutions provider in Sri Lanka and beyond.",
-  website: "https://smartpvtltd.com",
+  website: "https://findoursmart.com",
   values: "Integrity, Innovation, Client Success, Continuous Improvement.",
   
   // ⚠️ CONFIGURE_REAL_NUMBERS — these were placeholder marketing figures
@@ -39,7 +39,7 @@ export const company = {
     phoneDisplay: "+94 26 222 1234",
     whatsapp: "+94770000000",
     whatsappDisplay: "+94 77 000 0000",
-    email: "info@smartpvtltd.com",
+    email: "info@findoursmart.com",
     address: "135, 2nd Floor, Inner Harbour Rd, Orrshill, Trincomalee 31000, Sri Lanka",
     country: "Sri Lanka",
     currency: "LKR",
@@ -131,7 +131,7 @@ export const QUOTATION_LETTERHEAD = {
   addressLine1: "135, 2nd Floor, Inner Harbour Road, Orr's Hill,",
   addressLine2: 'Trincomalee 31000, Sri Lanka.',
   phones: '+94 78 9999 786 | +94 26 222 7878',
-  webLine: 'info@findmysmart.com | www.findmysmart.com',
+  webLine: 'info@findoursmart.com | findoursmart.com',
   regNo: 'Company Reg. No. PV 0027791',
   footerLine: 'SMART (PVT) LTD | INTELLIGENT SOLUTIONS. SMARTER FUTURE.',
   signatoryName: 'Sanjeev T',

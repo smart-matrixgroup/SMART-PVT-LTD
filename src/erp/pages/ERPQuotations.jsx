@@ -55,7 +55,7 @@ const fmtStamp = (t) => {
 };
 
 // Auto-incrementing document numbers via counters/{name} transaction.
-// Returns e.g. Q-2026-0001. Falls back to a timestamp number so a save
+// Returns e.g. R-2026-0001. Falls back to a timestamp number so a save
 // is never blocked by a counter failure.
 async function nextNumber(counterName, prefix) {
   const year = new Date().getFullYear();
@@ -71,6 +71,51 @@ async function nextNumber(counterName, prefix) {
   } catch (e) {
     console.error('counter transaction failed', e);
     return `${prefix}-${Date.now()}`;
+  }
+}
+
+// Service-based Quotation code: SMART/<SERVICE>/<YYYY>/<NNN>
+// e.g. SMART/WEB/2026/011 — year rolls over automatically in 2027+.
+function serviceCodeOf(text) {
+  const s = String(text || '').toLowerCase();
+  if (/\b(web|website|web\s*site|portfolio|landing|ecommerce|e-commerce|domain|hosting)\b/.test(s)) return 'WEB';
+  if (/\b(mobile|android|ios|flutter|react\s*native|app)\b/.test(s)) return 'APP';
+  if (/\b(pos|point\s*of\s*sale)\b/.test(s)) return 'POS';
+  if (/\b(erp|crm|software|system|portal|dashboard)\b/.test(s)) return 'ERP';
+  if (/\b(marketing|social|smm|ads|campaign|digital)\b/.test(s)) return 'MKT';
+  if (/\b(seo|search\s*engine)\b/.test(s)) return 'SEO';
+  if (/\b(ui|ux|design|logo|branding|graphic)\b/.test(s)) return 'DSN';
+  if (/\b(account|audit|tax|bookkeeping|payroll)\b/.test(s)) return 'ACC';
+  if (/\b(ai|bot|chatbot|automation|whatsapp)\b/.test(s)) return 'AI';
+  return 'GEN';
+}
+
+async function nextQuotationNumber(serviceText, existingQuotes = [], isLive = true) {
+  const year = new Date().getFullYear();
+  const code = serviceCodeOf(serviceText);
+  const existingSeqs = (existingQuotes || [])
+    .map(q => {
+      const m = String(q?.quotationNo || '').match(/^(?:SMART\/[A-Z]+\/|Q-)(\d{4})[\/-](\d+)$/);
+      return m && Number(m[1]) === year ? Number(m[2]) : 0;
+    });
+  const maxExisting = existingSeqs.length ? Math.max(...existingSeqs) : 0;
+
+  if (!isLive) {
+    return `SMART/${code}/${year}/${String(maxExisting + 1).padStart(3, '0')}`;
+  }
+  try {
+    const counterRef = doc(db, 'counters', `quotations_${year}`);
+    const val = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(counterRef);
+      const stored = snap.exists() ? toInt(snap.data().value) : 0;
+      const next = Math.max(stored, maxExisting) + 1;
+      tx.set(counterRef, { value: next, year, updatedAt: serverTimestamp() });
+      return next;
+    });
+    return `SMART/${code}/${year}/${String(val).padStart(3, '0')}`;
+  } catch (e) {
+    console.error('quotation counter transaction failed', e);
+    return `SMART/${code}/${year}/${String(maxExisting + 1).padStart(3, '0')}`;
   }
 }
 
@@ -116,23 +161,22 @@ const paymentKindOf = (q, amt) => {
 };
 const KIND_LABEL = { Advance:'Advance payment', Part:'Part payment', Final:'Final / balance payment' };
 
-// Linked invoices use the same INV-<year>-<n> running number as the Invoices
-// module (it scans the collection rather than a shared counter, so the two
-// pages can never hand out the same number twice).
+// Linked invoices use SMART/INV/<year>/<NNN> (scans existing invoices so
+// legacy INV-YYYY-NNN and new SMART/INV/YYYY/NNN never collide).
 async function nextInvoiceNumber() {
   const year = new Date().getFullYear();
   try {
     const snap = await getDocs(collection(db, 'invoices'));
     const nums = snap.docs
-      .map(d => String(d.data().invoiceNo || '').match(/^INV-(\d{4})-(\d+)$/))
+      .map(d => String(d.data().invoiceNo || '').match(/^(?:SMART\/)?INV[-\/](\d{4})[-\/](\d+)$/))
       .filter(Boolean)
       .filter(m => Number(m[1]) === year)
       .map(m => Number(m[2]));
     const next = (nums.length ? Math.max(...nums) : 0) + 1;
-    return `INV-${year}-${String(next).padStart(3, '0')}`;
+    return `SMART/INV/${year}/${String(next).padStart(3, '0')}`;
   } catch (e) {
     console.error('invoice number scan failed', e);
-    return `INV-${year}-${Date.now().toString().slice(-4)}`;
+    return `SMART/INV/${year}/${Date.now().toString().slice(-3)}`;
   }
 }
 
@@ -1063,7 +1107,8 @@ We've received your payment — thank you! 🙏
         }
         savedQuote = { ...(current || {}), ...base, ...patch, id: editId };
       } else {
-        const quotationNo = live ? await nextNumber('quotations', 'Q') : `Q-${Date.now().toString().slice(-6)}`;
+        const svcHint = `${form.projectTitle || ''} ${form.serviceCategory || ''} ${form.items?.map(i => i.description).join(' ') || ''}`;
+        const quotationNo = await nextQuotationNumber(svcHint, quotes, live);
         // Link to the client's open pipeline project (created when the lead was accepted)
         const linkedProj = await findLinkedProject(form.clientId, form.projectTitle);
         // Always created as Draft — it flips to Sent only after the
@@ -1190,13 +1235,13 @@ We've received your payment — thank you! 🙏
       validUntil:q.validUntil || '',
       paidTotal:0, paymentsCount:0, status:'Draft', updatedAt: serverTimestamp(),
     };
+    const svcHint = `${q.projectTitle || ''} ${q.serviceCategory || ''}`;
+    const quotationNo = await nextQuotationNumber(svcHint, quotes, live);
     if (live) {
       try {
-        const quotationNo = await nextNumber('quotations', 'Q');
         await addDoc(collection(db, 'quotations'), { ...base, quotationNo, createdAt: serverTimestamp() });
       } catch (e) { console.error(e); setLoadError('Could not duplicate the quotation.'); }
     } else {
-      const quotationNo = `Q-${Date.now().toString().slice(-6)}`;
       setQuotes(p => [{ id:`QT${Date.now()}`, ...base, quotationNo, createdAt: new Date().toISOString() }, ...p]);
     }
   };
@@ -2231,19 +2276,14 @@ We've received your payment — thank you! 🙏
           ) : (
             <div className="qt-split" style={{ display:'grid', gridTemplateColumns: sel ? 'minmax(0,1fr) 430px' : '1fr', gap:16, alignItems:'start' }}>
 
-              {/* Cards */}
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(290px,1fr))', gap:12, minWidth:0 }}>
-                {filtered.length === 0 && (
-                  <ERPPanel style={{ gridColumn:'1 / -1' }}>
-                    <ERPEmpty icon="🔍" title={`No ${filter} quotations`} sub="Try a different status filter."/>
-                  </ERPPanel>
-                )}
-                {filtered.map(q => {
+              {/* Cards — split Active vs Completed when viewing All */}
+              {(() => {
+                const renderQuoteCard = (q) => {
                   const bal = balanceOf(q);
                   return (
                     <ERPPanel key={q.id}
                       onClick={() => setSelected(selected === q.id ? null : q.id)}
-                      style={{ cursor:'pointer', borderColor: selected === q.id ? C.borderHi : C.border }}>
+                      style={{ cursor:'pointer', borderColor: selected === q.id ? C.borderHi : (q.status === 'Completed' ? 'rgba(24,199,122,0.3)' : C.border) }}>
                       <div style={{ padding:14, display:'flex', flexDirection:'column', gap:10 }}>
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                           <span style={{ fontSize:11, fontWeight:800, color:C.cyan }}>{q.quotationNo || q.id}</span>
@@ -2293,8 +2333,42 @@ We've received your payment — thank you! 🙏
                       </div>
                     </ERPPanel>
                   );
-                })}
-              </div>
+                };
+
+                const activeList = filter === 'All' ? filtered.filter(q => q.status !== 'Completed') : filtered;
+                const completedList = filter === 'All' ? filtered.filter(q => q.status === 'Completed') : [];
+
+                return (
+                  <div style={{ display:'flex', flexDirection:'column', gap:18, minWidth:0 }}>
+                    {filtered.length === 0 ? (
+                      <ERPPanel>
+                        <ERPEmpty icon="🔍" title={`No ${filter} quotations`} sub="Try a different status filter."/>
+                      </ERPPanel>
+                    ) : (
+                      <>
+                        {activeList.length > 0 && (
+                          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(290px,1fr))', gap:12, minWidth:0 }}>
+                            {activeList.map(renderQuoteCard)}
+                          </div>
+                        )}
+                        {completedList.length > 0 && (
+                          <div style={{ display:'flex', flexDirection:'column', gap:10, paddingTop: activeList.length ? 8 : 0, borderTop: activeList.length ? `1px solid ${C.border}` : 'none' }}>
+                            <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                              <span style={{ fontSize:12, fontWeight:800, color:C.green }}>✅ Completed / Fully Paid Quotations</span>
+                              <span style={{ fontSize:10, fontWeight:800, padding:'2px 9px', borderRadius:99, background:'rgba(24,199,122,0.14)', color:C.green, border:'1px solid rgba(24,199,122,0.35)' }}>
+                                {completedList.length}
+                              </span>
+                            </div>
+                            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(290px,1fr))', gap:12, minWidth:0 }}>
+                              {completedList.map(renderQuoteCard)}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Detail panel */}
               {sel && (

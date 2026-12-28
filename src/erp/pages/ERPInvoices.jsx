@@ -570,14 +570,15 @@ export default function ERPInvoices() {
     }
   };
 
-  const nextInvoiceNo = () => {    const year = new Date().getFullYear();
+  const nextInvoiceNo = () => {
+    const year = new Date().getFullYear();
     const nums = invoices
-      .map(i => String(i.invoiceNo || '').match(/INV-(\d{4})-(\d+)/))
+      .map(i => String(i.invoiceNo || '').match(/^(?:SMART\/)?INV[-\/](\d{4})[-\/](\d+)$/))
       .filter(Boolean)
       .filter(m => Number(m[1]) === year)
       .map(m => Number(m[2]));
     const next = (nums.length ? Math.max(...nums) : 0) + 1;
-    return `INV-${year}-${String(next).padStart(3, '0')}`;
+    return `SMART/INV/${year}/${String(next).padStart(3, '0')}`;
   };
 
   const handleCreate = async () => {

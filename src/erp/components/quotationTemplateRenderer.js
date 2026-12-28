@@ -579,8 +579,8 @@ export function renderTemplate(canvas, img, d, scale, opts = {}) {
     return t;
   };
 
-  // ── 0. Letterhead address — redrawn with the company's real address ──
-  // Both lines share one font size, shrunk only if a line would overflow.
+  // ── 0. Letterhead address, email & website — redrawn with real company details ──
+  // Both address lines share one font size, shrunk only if a line would overflow.
   {
     const addr1 = '135, 2nd Floor, Inner Harbour Rd, Orrshill,';
     const addr2 = 'Trincomalee 31000, Sri Lanka.';
@@ -595,6 +595,14 @@ export function renderTemplate(canvas, img, d, scale, opts = {}) {
     ctx.textAlign = 'left';
     ctx.fillText(addr1, 643, 32);
     ctx.fillText(addr2, 643, 54);
+
+    // Email & Website rows (replaces info@findmysmart.com / www.findmysmart.com)
+    fillPatch(636, 118, 360, 32, '#FFFFFF');
+    fillPatch(636, 158, 360, 32, '#FFFFFF');
+    setFont(ctx, 16.5, 600);
+    ctx.fillStyle = '#1B4F9C';
+    ctx.fillText('info@findoursmart.com', 643, 141);
+    ctx.fillText('findoursmart.com', 643, 181);
   }
 
   // ── 1. Quotation meta box ──────────────────────────────────────
